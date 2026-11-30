@@ -68,3 +68,10 @@
 - `HistorianPreview` 包含 ProjectId、带哈希的来源、列名和前 24 条原始记录。`HistorianMapping` 接受零基列索引及日期格式、源时区、时间和变量筛选、间隔阈值。
 - `HistorianReport` 区分输入和匹配记录数、诊断分类、重复检测覆盖数及间隔可用状态。样本包含 UTC 原点、数值及源行。报告保留文件格式和映射以供重算。
 - `UflInspection` 保留同项目的工程来源、字段、消息、过滤器位置和检查诊断。未分析语句保留在原文。 [模型规则](../V5-ALPHA5-HISTORIAN.md#判定规则)
+
+## alpha.5.5 工程知识检索
+
+- `KnowledgeSearchOutcome` 是一次不持久化的查询结果，带 `ProjectId`、查询、扫描数、`Incomplete`、词项、命中及问题。
+- `KnowledgeSearchHit` 包含受控完整路径、UI 项目相对路径、解析器定位、原文摘录、文件 SHA-256、匹配词和确定性分数。
+- `KnowledgeSearchIssue` 独立记录单个文件读取错误，避免把解析失败伪装成无匹配。
+- 返回 UI 前按当前项目重新校验来源。SHA-256 用于文件身份核对，不代表不可篡改存储。

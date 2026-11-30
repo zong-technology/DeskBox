@@ -161,21 +161,25 @@ def search(request):
     if not root.exists():
         raise FileNotFoundError('搜索文件或目录不存在')
     keyword = str(request.get('keyword', '')).strip()
-    if not keyword:
+    if not keyword or len(keyword) > 256:
         raise ValueError('内容搜索需要 keyword')
     limit = max(1, min(30, int(request.get('limit', 10))))
-    scanned, hits, errors = 0, [], []
+    terms = list(dict.fromkeys(part for part in re.split(r'\s+', keyword.casefold()) if part))
+    if not terms:
+        raise ValueError('内容搜索需要至少一个有效关键词')
+    scanned, candidates, errors = 0, [], []
+    incomplete = False
     excluded = {os.path.normcase(os.path.abspath(path)) for path in json.loads(request.get("excluded_roots", "[]"))}
     if root.is_file() and root.suffix.lower() not in READ_EXTS:
         raise ValueError('该文件格式不支持内容搜索')
     sources = [(str(root.parent), [], [root.name])] if root.is_file() else os.walk(root, followlinks=False)
     for directory, dirs, files in sources:
-        dirs[:] = [
+        dirs[:] = sorted(
             d for d in dirs if not os.path.islink(Path(directory) / d)
             and not getattr(os.path, 'isjunction', lambda _: False)(Path(directory) / d)
             and os.path.normcase(os.path.abspath(Path(directory) / d)) not in excluded
-        ]
-        for name in files:
+        )
+        for name in sorted(files):
             if name.startswith('.DeskBox-'):
                 continue
             path = Path(directory) / name
@@ -183,17 +187,48 @@ def search(request):
                 continue
             scanned += 1
             if scanned > 100:
-                return {'Ok': True, 'Text': json.dumps({'Hits': hits, 'Scanned': 100, 'Incomplete': True, 'Errors': errors[:10]}, ensure_ascii=False)}
+                incomplete = True
+                break
             try:
+                before = path.stat()
+                document_hits = []
                 for segment in extract(path):
-                    pos = segment.casefold().find(keyword.casefold())
-                    if pos >= 0:
-                        hits.append({'Path': str(path.resolve()), 'Source': segment[:segment.find(']') + 1], 'Excerpt': segment[max(0, pos - 100):pos + len(keyword) + 200]})
-                        if len(hits) >= limit:
-                            return {'Ok': True, 'Text': json.dumps({'Hits': hits, 'Scanned': scanned, 'Incomplete': True, 'Errors': errors[:10]}, ensure_ascii=False)}
+                    marker = segment.find(']')
+                    source = segment[:marker + 1] if marker >= 0 else ''
+                    body = segment[marker + 1:] if marker >= 0 else segment
+                    folded = body.casefold()
+                    positions = [folded.find(term) for term in terms]
+                    matched = [index for index, position in enumerate(positions) if position >= 0]
+                    if not matched:
+                        continue
+                    start = min(positions[index] for index in matched)
+                    end = max(positions[index] + len(terms[index]) for index in matched)
+                    exact = folded.find(keyword.casefold()) >= 0
+                    score = len(matched) * 100 + (50 if exact else 0) + min(sum(folded.count(terms[index]) for index in matched), 20)
+                    excerpt = body[max(0, start - 180):min(len(body), end + 260)].strip()
+                    document_hits.append({'Path': str(path.resolve()), 'Source': source, 'Excerpt': excerpt,
+                        'Score': score, 'MatchedTerms': [terms[index] for index in matched]})
+                    if len(document_hits) >= 3:
+                        break
+                if document_hits:
+                    digest = hashlib.sha256()
+                    with path.open('rb') as source_file:
+                        for block in iter(lambda: source_file.read(1024 * 1024), b''):
+                            digest.update(block)
+                    after = path.stat()
+                    if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+                        raise ValueError('搜索期间文件发生变化；已忽略本次命中')
+                    sha256 = digest.hexdigest()
+                    for hit in document_hits:
+                        hit['Sha256'] = sha256
+                        candidates.append(hit)
             except Exception as exc:
                 errors.append({'Path': str(path), 'Error': str(exc)[:200]})
-    return {'Ok': True, 'Text': json.dumps({'Hits': hits, 'Scanned': scanned, 'Incomplete': False, 'Errors': errors[:10]}, ensure_ascii=False)}
+        if incomplete:
+            break
+    candidates.sort(key=lambda hit: (-hit['Score'], hit['Path'].casefold(), hit['Source']))
+    return {'Ok': True, 'Text': json.dumps({'Hits': candidates[:limit], 'Scanned': min(scanned, 100),
+        'Incomplete': incomplete, 'Errors': errors[:10], 'Terms': terms}, ensure_ascii=False)}
 
 
 def create(request):

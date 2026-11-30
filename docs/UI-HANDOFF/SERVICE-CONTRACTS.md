@@ -50,6 +50,7 @@
 | `CommunicationService.Compare / Locate / Export / DecodeFloat / Restore` | 比较两个同项目版本 ID，按点位 ID 定位校验来源。导出只创建新文件。解码使用手工输入，恢复应用到当前项目并保留损坏原件。 [通信字段与状态](../V5-ALPHA5-COMMUNICATION.md) |
 | `HistorianService.Preview / Analyze / InspectConfiguration` | 当前项目目录内的文件、分隔符、表头、编码、显式字段和时区。输出含 SHA-256 的原始行、质量统计、诊断、实际趋势样本或 UFL 声明，均响应取消。 |
 | `HistorianService.Locate / Export` | 来源定位校验项目归属和哈希。报告原子创建，保留时间和列映射，已有文件触发错误。 [统计及错误范围](../V5-ALPHA5-HISTORIAN.md) |
+| `KnowledgeSearchService.Search(project, root, query, limit, cancellation)` | 已选工程上下文、工程内根目录、1–256 字符查询、结果数及取消令牌 | 本机解析器返回绑定 ProjectId 的 `KnowledgeSearchOutcome`：扫描数、完整性、命中、来源定位、摘录、SHA-256 和逐文件错误。根目录与每条路径均检查工程边界；最多扫描100份文档，达到上限显式标记 `Incomplete`。不调用模型、不写业务数据。 |
 | `ValidationService.CaptureSource(project, path, location, version, token, type)` | 从工程授权路径获取 SHA-256、相对路径、版本和位置。 |
 | `ValidationService.RecordExecution` | 记录人工测试执行或复验，验证用例及步骤版本，保留旧执行。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |

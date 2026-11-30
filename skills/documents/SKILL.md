@@ -7,7 +7,7 @@
 - 添加文档只授权单个文件。搜索目录和创建文件需要“文件与隐私”授权目录。
 - doc.read {path, offset, maxChars}：PDF 正文带页码；Word 带段落；Excel 带工作表/行；Visio 带页面/形状。
 - 输出截断时使用 NextOffset 继续读取，不要把已读片段当作全文。
-- doc.search {root, keyword, limit}：只搜索授权目录中的支持文档，返回文件路径和正文出处。
+- doc.search {root, keyword, limit}：只在授权本地路径搜索支持文档。keyword 可用空格分隔多个检索词；按命中词覆盖、完整短语及出现次数排序，返回页码、段落/表格行、工作表行或文本行出处、原文摘录及 SHA-256。最多扫描目录下100份文档，达到上限会明确标记结果不完整。解析器在本机运行；通过 Agent 调用时，输出遵守项目级外部模型授权。
 - doc.create {path, content}：经确认新建 .docx/.xlsx/.pdf/.txt/.md/.csv；不覆盖现有文件。
   Excel 的 content 使用制表符分列、换行分行。输出是新文档，不保留旧文档的排版或公式。
 - doc.read 返回 SHA256；改写前先读取当前版本，再用 doc.edit {path,find,replacement,expected_sha256}。支持 DOCX 文本片段、XLSX 字符串和 UTF-8 文本，保留其他 Office 压缩部件，备份原文件，拒绝旧版本覆盖。

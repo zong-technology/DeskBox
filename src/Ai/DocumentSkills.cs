@@ -115,7 +115,7 @@ namespace DeskBox.Ai
             {
                 if (_operation == "read") return "读取 PDF/DOCX/XLSX/XLSM/VSDX/TXT/Markdown/CSV 真实正文，返回页码/段落/工作表行；args:{path,offset=0,maxChars=16000}，截断后继续翻页读取。";
                 if (_operation == "ocr") return "扫描PDF按页本地OCR，返回页码与识别文本；args:{path,page=1}，需要Windows OCR语言包。OCR可能误识别，关键数值须核对原文。";
-                if (_operation == "search") return "搜索授权文件或目录中文档正文，返回路径与出处；root可以是所选单个文件；目录最多100个支持文档；args:{root,keyword,limit=10}。";
+                if (_operation == "search") return "在授权本地文件或目录中按空格分隔的多个关键词进行确定性相关度检索，返回 PDF 页码、Word 段落/表格、Excel 行或文本行出处、摘录及 SHA-256；最多扫描100份支持格式文档，可能返回不完整标记；args:{root,keyword,limit=10}。Agent 工具结果沿现有项目级模型授权返回。";
                 if (_operation == "edit") return "经确认定点替换DOCX/XLSX字符串或UTF-8文本，备份原件并检查读取版本。args:{path,find,replacement,expected_sha256}；先doc.read获取SHA256。保留Office其他压缩部件，不跨格式片段，不改公式/数值，不支持PDF原位排版编辑。";
                 return "经用户确认新建 DOCX/XLSX/PDF/TXT/Markdown/CSV，不覆盖旧文件；args:{path,content}，Excel内容用TSV。";
             }

@@ -1,8 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Engineering;
 using DeskBox.Fs;
@@ -17,18 +22,20 @@ namespace DeskBox.UI.Views
         private readonly FileHistory _history;
         private DarkInput _query;
         private DarkSelect _ext, _size, _time, _sort;
-        private DarkButton _btnSearch, _btnRebuild, _btnFavorite, _btnNl;
+        private DarkButton _btnSearch, _btnRebuild, _btnFavorite, _btnNl, _btnKnowledge;
         private DarkList _list;
-        private Label _status;
+        private Label _status, _knowledgeHint;
         private SearchOutcome _last;
         private string _projectRoot;
         private ProjectContext _project;
-        private Timer _indexTimer;
+        private CancellationTokenSource _knowledgeCancellation;
+        private System.Windows.Forms.Timer _indexTimer;
         public void SetProjectContext(ProjectContext project)
         {
             bool same = _project == null ? project == null : _project.SameScope(project);
             _project = project;
             if (same) return;
+            CancelKnowledgeSearch(false);
             _query.Text = "";
             SetProjectScope(project == null ? null : project.Root, project == null ? null : project.Name);
         }
@@ -43,7 +50,7 @@ namespace DeskBox.UI.Views
         {
             base.UseReferenceLayout();if(_referenceFilters!=null)return;
             var oldToolbar=_query.Parent;_referenceFilters=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=true,BackColor=Palette.Bg,Padding=new Padding(0,0,0,6)};
-            foreach(var control in new Control[]{_query,_btnSearch,_ext,_size,_time,_sort,_btnNl,_btnRebuild,_btnFavorite}){control.Margin=new Padding(0,0,8,10);control.Height=34;_referenceFilters.Controls.Add(control);}
+            foreach(var control in new Control[]{_query,_btnSearch,_ext,_size,_time,_sort,_btnNl,_btnRebuild,_btnFavorite,_btnKnowledge,_knowledgeHint}){control.Margin=new Padding(0,0,8,10);control.Height=34;_referenceFilters.Controls.Add(control);}
             _status.AutoSize=true;_status.Margin=new Padding(0,8,8,4);_referenceFilters.Controls.Add(_status);_referenceFilters.SetFlowBreak(_btnFavorite,true);
             _referenceFilters.Resize+=delegate{_query.Width=Math.Max(180,Math.Min(440,_referenceFilters.Width-100));};Body.Controls.Add(_referenceFilters);oldToolbar.Dispose();_list.BringToFront();
         }
@@ -73,8 +80,9 @@ namespace DeskBox.UI.Views
             _library = library;
             _history = history;
             Build();
+            VisibleChanged += delegate { if (!Visible && _knowledgeCancellation != null) CancelKnowledgeSearch(false); };
             UpdateStatus();
-            _indexTimer = new Timer { Interval = 1500 };
+            _indexTimer = new System.Windows.Forms.Timer { Interval = 1500 };
             _indexTimer.Tick += delegate { UpdateStatus(); if (_index != null && !_index.IsIndexing) { _indexTimer.Stop(); DoSearch(); } };
             _indexTimer.Start();
             if (_index != null) _index.Changed += IndexChanged;
@@ -97,7 +105,7 @@ namespace DeskBox.UI.Views
             Header.Controls.Add(_clearProjectScope);
             Header.Resize += delegate { _clearProjectScope.Left = Math.Max(180, Header.Width - 130); };
             _clearProjectScope.Left = Math.Max(180, Header.Width - 130);
-            var top = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Palette.Bg };
+            var top = new Panel { Dock = DockStyle.Top, Height = 112, BackColor = Palette.Bg };
 
             _query = new DarkInput { Left = 0, Top = 2, Width = 320, Placeholder = "文件名 / 关键词，如 校准 报告" };
             _query.Palette = Palette;
@@ -117,11 +125,18 @@ namespace DeskBox.UI.Views
             _btnRebuild = new DarkButton("重建索引") { Left = 876, Top = 2, Width = 86 };
             _btnNl = new DarkButton("自然语言") { Left = 970, Top = 2, Width = 86 };
             _btnFavorite = new DarkButton("加入收藏") { Left = 1062, Top = 2, Width = 86 };
+            _btnKnowledge = new DarkButton("工程文档正文检索") { Left = 0, Top = 76, Width = 152, Height = 30, AccessibleName = "在当前工程目录中搜索文档正文" };
+            _knowledgeHint = new Label { Left = 162, Top = 82, Width = 720, Height = 22, AutoEllipsis = true,
+                ForeColor = Palette.TextDim, Font = new Font("Microsoft YaHei UI", 8.5F), BackColor = Palette.Bg,
+                Text = "本地检索 · PDF 页码、Word 段落 / 表格、Excel 行、文本行 · 选择工程后可用" };
+            _btnKnowledge.Palette = Palette;
+            _btnKnowledge.Enabled = _project != null;
 
             _btnSearch.Click += delegate { DoSearch(); };
             _btnRebuild.Click += delegate { Rebuild(); };
             _btnNl.Click += delegate { NlSearch(); };
             _btnFavorite.Click += delegate { AddFavorite(); };
+            _btnKnowledge.Click += delegate { StartKnowledgeSearch(); };
 
             _status = new Label
             {
@@ -130,7 +145,7 @@ namespace DeskBox.UI.Views
                 Text = "索引：" + (Store != null ? "准备中" : "")
             };
 
-            top.Controls.AddRange(new Control[] { _query, _ext, _size, _time, _sort, _btnSearch, _btnRebuild, _btnNl, _btnFavorite, _status });
+            top.Controls.AddRange(new Control[] { _query, _ext, _size, _time, _sort, _btnSearch, _btnRebuild, _btnNl, _btnFavorite, _status, _btnKnowledge, _knowledgeHint });
 
             _list = new DarkList { Dock = DockStyle.Fill };
             _list.Palette = Palette;
@@ -155,6 +170,7 @@ namespace DeskBox.UI.Views
                 _ext.Left = _size.Left - 124;
                 _query.Width = Math.Max(160, _ext.Left - 12);
                 _status.Top = 44;
+                _knowledgeHint.Width = Math.Max(120, w - _knowledgeHint.Left - 8);
             };
         }
 
@@ -182,7 +198,7 @@ namespace DeskBox.UI.Views
             if (_index == null) return;
             _status.Text = "正在重建索引…";
             _index.Rebuild();
-            var t = new Timer { Interval = 700 };
+            var t = new System.Windows.Forms.Timer { Interval = 700 };
             t.Tick += delegate
             {
                 UpdateStatus();
@@ -252,6 +268,7 @@ namespace DeskBox.UI.Views
         {
             if (disposing)
             {
+                CancelKnowledgeSearch(false);
                 if (_index != null) _index.Changed -= IndexChanged;
                 if (_indexTimer != null) { _indexTimer.Dispose(); _indexTimer = null; }
             }
@@ -339,6 +356,162 @@ namespace DeskBox.UI.Views
             var q = DeskBox.Ai.NlQuery.Parse(text);
             _status.Text = DeskBox.Ai.NlQuery.Explain(q);
             DoSearch(q);
+        }
+
+        private void StartKnowledgeSearch()
+        {
+            if (_knowledgeCancellation != null)
+            {
+                CancelKnowledgeSearch(true);
+                return;
+            }
+            var project = _project;
+            if (project == null)
+            {
+                _status.Text = "请先在顶部选择当前工程，再进行工程知识检索。";
+                return;
+            }
+            string query = (_query.Text ?? "").Trim();
+            if (query.Length == 0)
+            {
+                _status.Text = "输入需要检索的工程术语，再选择“工程文档正文检索”。";
+                _query.Inner.Focus();
+                return;
+            }
+            var cancellation = new CancellationTokenSource();
+            var token = cancellation.Token;
+            _knowledgeCancellation = cancellation;
+            _btnKnowledge.Text = "取消正文搜索";
+            _knowledgeHint.Text = "正在当前工程目录中读取本地资料…";
+            _status.Text = "正文检索在后台运行；取消后不会保留迟到结果。";
+            Task.Run(() =>
+            {
+                try { return KnowledgeSearchService.Search(project, project.Root, query, 20, token); }
+                finally { cancellation.Dispose(); }
+            })
+                .ContinueWith(task => SafeUi(delegate { CompleteKnowledgeSearch(task, project, cancellation, token); }));
+        }
+
+        private void CancelKnowledgeSearch(bool updateStatus)
+        {
+            var running = _knowledgeCancellation;
+            if (running == null) return;
+            try { running.Cancel(); } catch { }
+            _btnKnowledge.Text = "正在取消…";
+            _btnKnowledge.Enabled = false;
+            _knowledgeHint.Text = "已请求停止本地解析，正在等待子进程退出。";
+            if (updateStatus) _status.Text = "取消请求已发送；后台解析退出后会更新状态。";
+        }
+
+        private void CompleteKnowledgeSearch(Task<KnowledgeSearchOutcome> task, ProjectContext project, CancellationTokenSource cancellation, CancellationToken token)
+        {
+            if (!ReferenceEquals(_knowledgeCancellation, cancellation)) { cancellation.Dispose(); return; }
+            _knowledgeCancellation = null;
+            _btnKnowledge.Text = "工程文档正文检索";
+            _btnKnowledge.Enabled = _project != null;
+            if (_project == null || !_project.SameScope(project))
+            {
+                _status.Text = "工程已切换；已忽略旧工程的检索结果。";
+                _knowledgeHint.Text = "请在当前工程中重新搜索。";
+                return;
+            }
+            if (token.IsCancellationRequested)
+            {
+                _status.Text = "工程资料检索已取消。";
+                _knowledgeHint.Text = "没有保留已取消的检索结果。";
+                return;
+            }
+            if (task.IsFaulted)
+            {
+                _status.Text = "工程资料检索失败：" + (task.Exception == null ? "未知错误" : task.Exception.GetBaseException().Message);
+                _knowledgeHint.Text = "请检查文件权限、解析环境及原始资料。";
+                return;
+            }
+            var result = task.IsCanceled ? null : task.Result;
+            if (result == null || !result.Ok)
+            {
+                _status.Text = result == null ? "工程资料检索已取消。" : result.Error;
+                _knowledgeHint.Text = "没有生成检索结果。";
+                return;
+            }
+            _status.Text = "正文检索完成 · 扫描 " + result.Scanned + " 份文档 · 命中 " + result.Hits.Count +
+                (result.Incomplete ? " · 已达 100 份扫描上限，结果不完整" : "") +
+                (result.Issues.Count > 0 ? " · 读取失败 " + result.Issues.Count + " 份" : "");
+            _knowledgeHint.Text = "结果保留原始来源位置与文件 SHA-256；DeskBox 不会把资料发送给外部模型。";
+            ShowKnowledgeResults(result, project);
+        }
+
+        private void ShowKnowledgeResults(KnowledgeSearchOutcome result, ProjectContext project)
+        {
+            using (var dialog = new Form
+            {
+                Text = "工程知识检索 · " + project.Name,
+                ClientSize = new Size(980, 590), MinimumSize = new Size(760, 440),
+                StartPosition = FormStartPosition.CenterParent, BackColor = Palette.Bg, ForeColor = Palette.Text,
+                Font = new Font("Microsoft YaHei UI", 9F), AutoScaleMode = AutoScaleMode.Dpi
+            })
+            {
+                var header = new Label { Dock = DockStyle.Top, Height = 48, Padding = new Padding(14, 12, 10, 6),
+                    Text = "“" + result.Query + "” · 本机内容搜索 · 每条命中带来源定位及 SHA-256",
+                    ForeColor = Palette.Text, BackColor = Palette.HeaderBg, AutoEllipsis = true };
+                var footer = new Panel { Dock = DockStyle.Bottom, Height = 48, BackColor = Palette.HeaderBg };
+                var status = new Label { Dock = DockStyle.Fill, Padding = new Padding(12, 13, 4, 4), ForeColor = Palette.TextDim,
+                    Text = result.Hits.Count == 0 ? "没有匹配资料。确认索引目录内有支持格式且包含可提取的文字。" :
+                    result.Hits.Count + " 条相关命中 · 相同文件最多展示 3 个位置" + (result.Incomplete ? " · 扫描到 100 份文档后停止，结果不完整" : "") +
+                    (result.Issues.Count > 0 ? " · 读取失败 " + result.Issues.Count + " 份" : "") };
+                var close = new DarkButton("关闭") { Dock = DockStyle.Right, Width = 92, Palette = Palette };
+                close.Click += delegate { dialog.Close(); };
+                var showIssues = new DarkButton("查看读取错误") { Dock = DockStyle.Right, Width = 116, Palette = Palette, Visible = result.Issues.Count > 0 };
+                showIssues.Click += delegate
+                {
+                    var text = string.Join("\r\n\r\n", result.Issues.Take(10).Select(issue => issue.Path + "\r\n" + issue.Error).ToArray());
+                    MessageBox.Show(dialog, text + (result.Issues.Count > 10 ? "\r\n\r\n其余读取问题未显示。" : ""),
+                        "文档读取错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                };
+                footer.Controls.Add(status); footer.Controls.Add(close); footer.Controls.Add(showIssues);
+
+                var detail = new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.FixedSingle,
+                    BackColor = Palette.Panel, ForeColor = Palette.Text, Font = new Font("Microsoft YaHei UI", 9.5F),
+                    DetectUrls = false, WordWrap = true, AccessibleName = "检索命中原文摘录和来源",
+                    Text = result.Hits.Count == 0 ? "没有正文命中。\r\n\r\n确认当前工程目录下有支持格式且包含可提取文字的文件。扫描件 PDF 不在正文检索中运行 OCR。" : "选择一条命中以查看原文摘录。" };
+                var openFolder = new DarkButton("定位原文件") { Dock = DockStyle.Bottom, Height = 38, Palette = Palette };
+                var right = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10, 10, 10, 10), BackColor = Palette.Bg };
+                right.Controls.Add(detail); right.Controls.Add(openFolder);
+                var rows = new DarkList { Dock = DockStyle.Left, Width = 420, Palette = Palette, AutoFitColumns = true, RowHeight = 42 };
+                rows.AccessibleName = "工程知识检索结果";
+                rows.SetColumns(new[] { "文件", "原文位置", "匹配度" }, new[] { 210, 130, 72 });
+                rows.SetRows(result.Hits.Select(hit => new ListRow
+                {
+                    Cells = new[] { hit.DisplayPath, hit.Source, hit.Score.ToString() }, Tag = hit,
+                    Tip = hit.DisplayPath + " · " + hit.Source + " · " + string.Join("、", hit.MatchedTerms.ToArray())
+                }).ToList());
+                Action showSelected = delegate
+                {
+                    var hit = rows.SelectedRow == null ? null : rows.SelectedRow.Tag as KnowledgeSearchHit;
+                    if (hit == null) { detail.Text = "选择一条命中以查看原文摘录。"; openFolder.Enabled = false; return; }
+                    detail.Text = hit.DisplayPath + "\r\n原文位置：" + hit.Source + "\r\n匹配词：" + string.Join("、", hit.MatchedTerms.ToArray()) +
+                        "\r\n确定性相关度分数：" + hit.Score + "\r\n\r\n原文摘录\r\n" + hit.Excerpt +
+                        "\r\n\r\nSHA-256\r\n" + hit.Sha256 +
+                        "\r\n\r\nSHA-256 用于识别本次搜索读取的文件版本，不代表该文件具有防篡改存储或合规签名。";
+                    openFolder.Enabled = true;
+                };
+                rows.SelectionChanged += delegate { showSelected(); };
+                openFolder.Enabled = false;
+                Action locate = delegate
+                {
+                    var hit = rows.SelectedRow == null ? null : rows.SelectedRow.Tag as KnowledgeSearchHit;
+                    if (hit == null) return;
+                    if (!_project.SameScope(project) || !project.CanAccessPath(hit.Path) || !File.Exists(hit.Path))
+                    { MessageBox.Show(dialog, "工程已切换或原文件已移动；请重新运行检索。", "来源不可用", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+                    try { Process.Start("explorer.exe", "/select,\"" + hit.Path + "\""); }
+                    catch (Exception ex) { MessageBox.Show(dialog, "无法定位原文件：" + ex.Message, "定位失败", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                };
+                openFolder.Click += delegate { locate(); };
+                rows.RowActivated += delegate { locate(); };
+                dialog.Controls.Add(right); dialog.Controls.Add(rows); dialog.Controls.Add(footer); dialog.Controls.Add(header);
+                if (rows.RowCount > 0) rows.SelectIndex(0);
+                dialog.ShowDialog(this);
+            }
         }
 
         protected override void OnResize(EventArgs e)

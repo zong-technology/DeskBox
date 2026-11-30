@@ -161,6 +161,17 @@ jobs:
           name: DeskBox-V5-Validation
           path: dist/validation-qa/
           retention-days: 7
+      - name: Verify project-scoped local engineering knowledge search
+        timeout-minutes: 3
+        shell: powershell
+        run: |
+          $env:DESKBOX_DOCUMENT_PYTHON = (Get-Command python).Source
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\knowledge-search-accept.exe tools\knowledge-search-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Engineering knowledge acceptance compile failed' }
+          New-Item -ItemType Directory -Force dist\v5-qa | Out-Null
+          & .\dist\knowledge-search-accept.exe | Tee-Object dist\v5-qa\knowledge-search-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Engineering knowledge acceptance failed' }
       - name: Verify Engineering OS project isolation and capture native WinForms routes
         id: v5_ui
         continue-on-error: true

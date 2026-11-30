@@ -232,6 +232,8 @@ public static class V5ContextAcceptance
             Check(issues.Rows.Count == 1 && ((SyncRecord)issues.Rows[0].Tag).Id == "incident-b", "incident page follows selected project");
             form.SwitchView("search");
             var search = Descendants(Find(workspace, "page-search")).OfType<SearchView>().Single();
+            var knowledge = Descendants(search).OfType<DarkButton>().FirstOrDefault(button => button.Text == "工程文档正文检索");
+            Check(knowledge != null && knowledge.Enabled && knowledge.AccessibleName.Contains("当前工程"), "knowledge search entry is available for the active project");
             search.SetProjectScope(a.Root, "foreign folder");
             Check(search.FolderScope == b.Root && ((DarkList)Field(search, "_list")).Rows.All(row => ((FileEntry)row.Tag).Path != aFile), "search cannot keep scope from A");
             form.SwitchView("dcs");
