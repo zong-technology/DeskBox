@@ -14,7 +14,7 @@
 | Modbus RTU/TCP、OPC UA 离线资料台账 | VERIFIED | alpha.5.3 原生 Windows 验证预览、错误拦截、版本、确定性差异、Tag 引用及恢复。在线诊断和其他协议的工程资料留待后续。 [通信资料验收](V5-ALPHA5-COMMUNICATION.md#验收) |
 | PI 历史数据预览和质量报告 | VERIFIED | alpha.5.4 原生 Windows 与 Mono 验证分隔文本、DAT、时区和列映射、数据质量、趋势、行级出处及 JSON 导出。 [专项验收](V5-ALPHA5-HISTORIAN.md#验收) |
 | UFL 配置 | PARTIAL | alpha.5.4 已实现静态字段及消息检查、有行号的诊断和报告。厂商环境中的脚本语义和实际归档等待独立验收。 [支持范围](V5-ALPHA5-HISTORIAN.md#ufl-静态检查) |
-| 项目工程知识正文检索 | IMPLEMENTED | alpha.5.5 增加当前项目内本地多词检索、词项相关度排序、PDF 页/Word 段落及表格/Excel 行/文本行定位、原文摘录和 SHA-256。每次运行最多检查 100 份支持文档；搜索为确定性词项匹配，不是语义问答。持久全文索引、OCR 搜索和更大资料集分页仍待实现。 [操作与边界](V5-ALPHA5-KNOWLEDGE.md) |
+| 项目工程知识正文检索 | VERIFIED | alpha.5.5 Windows 原生候选运行 `46472474963`：本地检索服务 10/10、UTF-8 BOM 管道夹具通过、96/120/144 DPI 下工程上下文 UI 各 152 项通过。支持当前项目内本地多词检索、词项相关度排序、PDF 页/Word 段落及表格/Excel 行/文本行定位、摘录和 SHA-256。每次最多扫描 100 份支持文档；这是确定性词项搜索，不是语义问答。持久全文索引、OCR 和大目录分页仍未实现。 [操作、边界及验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |
 
 [仪表操作与验收](V5-ALPHA5-INSTRUMENTS.md)
 

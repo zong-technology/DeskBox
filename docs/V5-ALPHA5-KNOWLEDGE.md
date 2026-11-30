@@ -35,3 +35,13 @@
 `tools/knowledge-search-accept.cs` 使用合成的两个嵌套项目测试：本地多词检索、排序、行位置、原始哈希、相对路径、损坏文件诊断、嵌套项目隔离、越界拒绝、预先取消及工程切换，共 10 条。`tools/knowledge-worker-accept.py` 验证 Windows 管道的 UTF-8 BOM 输入、来源定位和 SHA-256。`tools/v5-context-accept.cs` 检查当前工程选择后检索入口存在、启用且作用域正确。Windows GitHub Workflow 编译并运行知识服务验收，也会在原生 UI 验收步骤检查该入口。
 
 各项运行环境、源码提交、Windows UI 与安装包 SHA 以[版本证据](V5-BUILD-PROVENANCE.md)及下方更新的验收章节为准。未完成 Windows 原生运行时不得将 Linux 交叉构建描述为 Windows 实测。
+
+## alpha.5.5 Windows 验收
+
+受测源码为 `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40`，Windows 工作流 [46472474963](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) 成功。知识检索服务 10/10 通过，UTF-8 BOM 管道请求、来源引用和 SHA-256 夹具通过。工程上下文原生 UI 在 96、120、144 DPI（100%、125%、150% 缩放）各通过 152 项，安装/升级/回滚/卸载 85 项、原生应用检查 138 项。工作流另有针对已安装真实进程的键鼠和剪贴板操作结果，详见安装报告。
+
+已从工作流归档下载并重新校验安装器、便携 ZIP、原生程序及逐文件校验清单：程序 SHA-256 `4c84ae94ab536891ac9a6f264ea734787191124c3601a6e931717ea7efa2eeab`，安装器 `cf7dc253bb6f3abb1349acce986f6c5da1e6ec59edb0a9ccdd045fba9511647a`，便携 ZIP `01c830fd973e0377b5a575e0c0df101ab2d842e7ecf006ef8b4125af349b89e6`。安装报告和清单中的程序、便携 ZIP 内的程序及原生归档程序字节一致。该流程验证包内容与已安装程序一致，但**没有单独启动便携 ZIP**。
+
+UI 归档含 159 张 PNG。[搜索页截图（1600×900，96 DPI）与验收日志](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15402389907) 显示选定项目、检索入口、命中结果、原文摘录和来源路径均可见，未发现遮挡或截断。该自动化运行器只有 1920×1080 物理显示器，2K/4K 捕获请求记录为阻塞；不得将其称为 2K/4K 实屏验收。
+
+成功运行还包含既有 alpha.4 验证、备份恢复及安装/TIA 离线回归归档；本次只对报告中实际列出的范围作结论。持证 TIA Portal V20、真实 DeltaV 样本、便携独立启动、200% DPI、多屏和 2K/4K 实屏仍未验证。全部归档及 SHA 见[版本证据](V5-BUILD-PROVENANCE.md#alpha55-工程知识检索候选-sha-256)。

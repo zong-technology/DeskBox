@@ -11,6 +11,7 @@
 | 5.0.0-alpha.5.2 仪表关联候选 | `a206cf251e92009a6ef885489213157dd0582786` | 关联指南、功能矩阵与 UI 交接增量随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46353843216) · [关联验收](V5-ALPHA5-INSTRUMENTS.md#alpha52-现场与验证关联) |
 | 5.0.0-alpha.5.3 离线通信候选 | `4fe28afb0e8dcca57cca84c904c123033c83c86e` | 通信指南、接口、功能矩阵和 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46383132040) · [通信验收](V5-ALPHA5-COMMUNICATION.md#验收) |
 | 5.0.0-alpha.5.4 PI/UFL 候选 | `bc2bf0e3834655e35ef7dbe5015ebb4f9fb14b57` | 历史数据指南、接口、功能矩阵及 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46396853675) · [PI/UFL 验收](V5-ALPHA5-HISTORIAN.md#验收) |
+| 5.0.0-alpha.5.5 工程知识检索候选 | `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40` | 本验收之后的文档补录提交单独记录；受测源码未被文档提交替换 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) · [工程知识验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |
 
 ## alpha.2 安装哈希复核
 
@@ -88,3 +89,17 @@ alpha.3 开始前从开发分支得到了上述文档提交，并对工作区已
 | `DeskBox-5.0.0-alpha.5.4-Portable.zip` | `f813b53eb61856fd40b58216cd6c3929a6cb70eb9ea3bb14bad351168ce85f17` |
 
 校验同一次 Windows 运行的服务端 ZIP 摘要、安装报告的载荷哈希和便携包内程序。便携 ZIP 与手册在工作区组装。 [安装包](https://github.com/zong-technology/DeskBox/actions/runs/46396853675/artifacts/15368126777) · [原生候选](https://github.com/zong-technology/DeskBox/actions/runs/46396853675/artifacts/15368241533) · [文档提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-BUILD-PROVENANCE.md)
+
+## alpha.5.5 工程知识检索候选 SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-alpha.5.5-Setup.exe` | `cf7dc253bb6f3abb1349acce986f6c5da1e6ec59edb0a9ccdd045fba9511647a` |
+| `DeskBox.exe` | `4c84ae94ab536891ac9a6f264ea734787191124c3601a6e931717ea7efa2eeab` |
+| `DeskBox-5.0.0-alpha.5.5-Portable.zip` | `01c830fd973e0377b5a575e0c0df101ab2d842e7ecf006ef8b4125af349b89e6` |
+
+Windows 运行 `46472474963` 基于源码 `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40` 并成功完成，记录了 85 项安装/升级/回滚/卸载检查及 138 项原生检查。构建清单与安装报告中的载荷哈希一致。逐项重新计算 `SHA256SUMS.txt` 中文件，摘要均匹配；已安装程序、原生归档程序和便携 ZIP 内的 `DeskBox.exe` 均与上述程序哈希相同。便携 ZIP 尚未独立启动实测。运行器物理显示器为 1920×1080，因此 2560×1440 和 3840×2160 捕获请求明确为阻塞。
+
+运行产物：[安装包、便携包、清单与哈希](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15403732991) · [原生程序与测试日志](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15401909973) · [159 张 UI 截图与验收日志](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15402389907) · [安装与升级证据](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15402384555) · [验证回归证据](https://github.com/zong-technology/DeskBox/actions/runs/46472474963/artifacts/15404301627)
+
+以下为 Windows 受测源码提交之后的文档补录。文档提交号在本次更新后由 Git 单独记录，不属于该 Windows 二进制的构建来源。
