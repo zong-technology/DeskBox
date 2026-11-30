@@ -13,7 +13,7 @@ using DeskBox.Engineering;
 
 namespace DeskBox.UI
 {
-    internal sealed class EngineeringDataForm : Form
+    internal sealed partial class EngineeringDataForm : Form
     {
         private readonly ProjectContext project;
         private readonly Func<ProjectContext> active;
@@ -129,17 +129,26 @@ namespace DeskBox.UI
             Fill(files, records, documentDetails, imports, inputs, location, fileActions);
             tabs.TabPages.Add(files);
 
+            communicationTab = CreateCommunicationTab();
+            tabs.TabPages.Add(communicationTab);
             path = initial;
-            if (category != null) tabs.SelectedIndex = 1;
+            if (category == "通信资料") tabs.SelectedTab = communicationTab;
+            else if (category != null) tabs.SelectedIndex = 1;
             location.Text = path ?? "请选择当前工程范围内的资料文件。";
             scopeTimer.Tick += delegate { if (!project.SameScope(active())) { if (work != null) work.Cancel(); Close(); } };
             Shown += delegate
             {
                 scopeTimer.Start();
-                if (tabs.SelectedIndex == 0) RefreshTags(0);
+                if (tabs.SelectedTab == communicationTab) LoadCommunication();
+                else if (tabs.SelectedIndex == 0) RefreshTags(0);
                 else if (!string.IsNullOrEmpty(path)) ReadDocument();
             };
-            tabs.SelectedIndexChanged += delegate { if (tabs.SelectedIndex == 0 && work == null) RefreshTags(0); };
+            tabs.SelectedIndexChanged += delegate
+            {
+                if (work != null) return;
+                if (tabs.SelectedTab == communicationTab && !communicationLoaded) LoadCommunication();
+                else if (tabs.SelectedIndex == 0) RefreshTags(0);
+            };
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
@@ -153,7 +162,7 @@ namespace DeskBox.UI
         private EngineeringTag SelectedTag { get { return tagList.SelectedItems.Count == 0 ? null : tagList.SelectedItems[0].Tag as EngineeringTag; } }
         private EngineeringRecord SelectedRecord { get { return records.SelectedItems.Count == 0 ? null : records.SelectedItems[0].Tag as EngineeringRecord; } }
 
-        private async void Run<T>(string activity, Func<CancellationToken, T> action, Action<T> show)
+        private async void Run<T>(string activity, Func<CancellationToken, T> action, Action<T> show, bool publishCommitted = false)
         {
             if (work != null) { status.Text = "操作正在运行，可以先取消。"; return; }
             if (!project.SameScope(active())) return;
@@ -166,7 +175,7 @@ namespace DeskBox.UI
                 var data = await Task.Run(() => action(operation.Token), operation.Token);
                 if (!IsDisposed && project.SameScope(active()))
                 {
-                    if (operation.IsCancellationRequested) status.Text = "操作已取消。";
+                    if (operation.IsCancellationRequested && !publishCommitted) status.Text = "操作已取消。";
                     else
                     {
                         status.Text = activity + "完成。";

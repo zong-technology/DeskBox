@@ -309,6 +309,7 @@ public static class V5ContextAcceptance
             instruments.Record(scopes.Context, new InstrumentActivity { AssetId = asset.Id, Kind = "calibration", Date = date, DueDate = date,
                 Notes = "Synthetic native UI record." }, CancellationToken.None);
             form.SwitchView("incidents");
+            CheckCommunicationUi(workspace, scopes.Context, output, dpi);
             UseDialog(Find(workspace, "instrument-workbench-open"), "instrument-workbench", panel =>
             {
                 var list = (DataGridView)Find(panel, "instrument-assets");
@@ -455,6 +456,52 @@ public static class V5ContextAcceptance
         var table = (DataGridView)Find(panel, "instrument-assets");
         WaitFor(() => table.Rows.Count == 1, label, true);
         Check(Convert.ToString(table.Rows[0].Cells[0].Value) == "PT-UI", label + " shows the persisted instrument ID");
+    }
+
+    private static void CheckCommunicationUi(ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
+    {
+        string head = "PointId,Protocol,Device,UnitId,Table,Offset,Width,NodeId,DataType,ByteOrder\r\n";
+        string v1 = Path.Combine(project.Root, "communication-ui-r1.csv");
+        string v2 = Path.Combine(project.Root, "communication-ui-r2.csv");
+        string modbus = "Pressure,Modbus TCP,Test rig,1,holding,0,2,,FLOAT32,CDAB\r\n";
+        string opc = "Flow,OPC UA,Test rig,,,,,ns=2;s=Flow,Double,\r\n";
+        File.WriteAllText(v1, head + modbus + opc);
+        File.WriteAllText(v2, head + modbus.Replace("holding,0", "holding,14") + opc);
+        UseDialog(Find(workspace, "communication-workbench-open"), "engineering-data-dialog", panel =>
+        {
+            var file = (TextBox)Find(panel, "communication-path");
+            var version = (TextBox)Find(panel, "communication-input-version");
+            var preview = (Button)Find(panel, "communication-preview");
+            var add = (Button)Find(panel, "communication-commit");
+            var rows = (ListView)Find(panel, "communication-records");
+            var current = (ComboBox)Find(panel, "communication-current");
+            var details = (TextBox)Find(panel, "communication-details");
+            WaitFor(() => !Find(panel, "engineering-data-cancel").Enabled && details.Text.Contains("PointId"), "communication empty state loads", true);
+            Check(file.CanSelect && file.Focus(), "communication source field is keyboard accessible");
+            file.Text = v1;
+            version.Text = "R1";
+            preview.PerformClick();
+            WaitFor(() => add.Enabled && rows.Items.Count == 2, "communication preview validates actual Modbus and OPC source", true);
+            add.PerformClick();
+            WaitFor(() => current.Text == "R1" && !Find(panel, "engineering-data-cancel").Enabled, "communication first revision persisted", true);
+            rows.Items[0].Selected = true;
+            ((Button)Find(panel, "communication-locate")).PerformClick();
+            WaitFor(() => details.Text.Contains(modbus.Trim()), "communication opens hashed source excerpt", true);
+            file.Text = v2;
+            version.Text = "R2";
+            preview.PerformClick();
+            WaitFor(() => add.Enabled, "communication second preview", true);
+            add.PerformClick();
+            WaitFor(() => current.Text == "R2" && !Find(panel, "engineering-data-cancel").Enabled, "communication second revision persisted", true);
+            Check(rows.Items.Count == 2 && rows.Items[1].SubItems[3].Text == "ns=2;s=Flow", "communication workbench lists canonical NodeId");
+            rows.Items[1].Selected = true;
+            Pump();
+            CaptureWindow(panel, Path.Combine(output, "communication-register-dpi" + dpi + ".png"));
+            ((Button)Find(panel, "communication-compare")).PerformClick();
+            WaitFor(() => rows.Items.Count == 1 && rows.Items[0].SubItems[2].Text == "Offset", "communication diff shows changed offset", true);
+            Check(rows.Items[0].SubItems[3].Text == "0 → 14", "communication diff identifies both field values");
+            CaptureWindow(panel, Path.Combine(output, "communication-diff-dpi" + dpi + ".png"));
+        });
     }
 
     private static void VerifyThirdPartyDialog(Control entry, string output, uint dpi, string python)

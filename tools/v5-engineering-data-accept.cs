@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
+using DeskBox;
 using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Domain;
@@ -35,6 +36,7 @@ public static class EngineeringDataAcceptance
             TestFhx();
             TestPlc();
             TestTags();
+            TestCommunications();
             Console.WriteLine("PASS " + checks + " engineering data checks using isolated offline engineering-format fixtures.");
             return 0;
         }
@@ -230,6 +232,109 @@ AREA NAME=""Line 1"" {
         Throws<IOException>(() => new TagCenter(badDisk).Save(a, new EngineeringTag { TagName = "X", SystemId = "S" }, 0, None),
             "storage I/O error prevents mutation");
         Check(File.ReadAllText(badDisk) == "held", "storage error retains existing bytes");
+    }
+
+    private static void TestCommunications()
+    {
+        string previousData = AppPaths.DataDir;
+        AppPaths.DataDir = DeskBox.Store.DataDir = Directory.CreateDirectory(Path.Combine(root, "isolated-communication")).FullName;
+        try
+        {
+            var app = new Store();
+            app.Init();
+            app.Save();
+            var service = new CommunicationService();
+            var tags = new TagCenter();
+            var tag = tags.Save(a, new EngineeringTag { SystemId = "Fixture", TagName = "P-101" }, 0, None);
+            var otherTag = tags.Save(b, new EngineeringTag { SystemId = "Fixture", TagName = "P-101" }, 0, None);
+            string header = "PointId,Protocol,Device,UnitId,Table,Offset,Width,NodeId,DataType,ByteOrder,TagId,Description\r\n";
+            string beforeText = header + "P-101,Modbus RTU,fixture-A,01,holding,0000,2,,FLOAT32,CDAB," + tag.TagId + ",Synthetic pressure point\r\n"
+                + "Alias,Modbus RTU,fixture-A,1,holding,1,1,,,,,Synthetic overlapping register\r\n"
+                + "Flow,OPC UA,fixture-B,,,,,ns=002;s=Flow,Double,,,\r\n"
+                + "FLOW-UPPER,OPC UA,fixture-B,,,,,ns=2;s=FLOW,Double,,,\r\n";
+            var firstFile = Write(a, "communication.csv", beforeText);
+            var otherFile = Write(b, "communication.csv", beforeText.Replace(tag.TagId, otherTag.TagId));
+            Check(service.Read(a, None).Revisions.Count == 0, "communication register opens empty");
+            Throws<UnauthorizedAccessException>(() => service.Preview(a, otherFile, "R1", None), "foreign source with same filename rejected");
+            var first = service.Preview(a, firstFile, "R1", None);
+            Check(first.Document.Records.Count == 4 && first.Document.Issues.Single().Location == "L3" && !first.Document.Issues.Single().Blocking &&
+                first.Document.Source.Sha256.Length == 64, "modbus interval overlap warns with source row and source hash");
+            var pressure = first.Document.Records.First();
+            Check(pressure.Fields["Offset"] == "0" && pressure.Fields["UnitId"] == "1" && pressure.Fields["TagId"] == tag.TagId &&
+                CommunicationService.DecodeFloat(pressure, "0x0000", "0x3f80") == 1, "zero-base offset, stable Tag ID and CDAB sample decode");
+            Check(first.Document.Records.Single(row => row.Key == "Flow").Fields["NodeId"] == "ns=2;s=Flow" &&
+                first.Document.Records.Any(row => row.Fields["NodeId"] == "ns=2;s=FLOW"), "NodeId normalization preserves case-sensitive string identifiers");
+            Throws<UnauthorizedAccessException>(() => service.Commit(b, first, None), "foreign sealed preview rejected");
+            var saved = service.Commit(a, first, None);
+            var foreign = service.Commit(b, service.Preview(b, otherFile, "R1", None), None);
+            Check(foreign.Id != saved.Id && new CommunicationService().Read(a, None).Revisions.Single().Document.Source.Document == "communication.csv" &&
+                File.ReadAllText(firstFile) == beforeText, "same version and filename isolated and original bytes untouched");
+            Check(service.Locate(a, saved.Id, "P-101", None).Contains("L2") && service.Locate(a, saved.Id, "P-101", None).Contains("Synthetic pressure point"),
+                "location reopens the exact hashed CSV source");
+            Throws<ArgumentException>(() => service.Compare(a, saved.Id, foreign.Id, None), "diff cannot use a foreign revision ID");
+            var bad = Write(a, "bad-communication.csv", header + "Bad,Modbus RTU,fixture,0,holding,65535,2,,FLOAT32,ABCD,,\n"
+                + "WrongTag,OPC UA,fixture,,,,,i=1,,," + otherTag.TagId + ",\n"
+                + "O1,OPC UA,fixture,,,,,i=002,,,,\nO2,OPC UA,fixture,,,,,ns=0;i=2,,,,\n"
+                + "BadGuid,OPC UA,fixture,,,,,g=broken,,,,\n");
+            var blocked = service.Preview(a, bad, "R2", None);
+            Check(blocked.Document.Issues.Count(issue => issue.Blocking) == 4 && blocked.Document.Issues.Any(issue => issue.Location == "L5"),
+                "invalid RTU ID, foreign Tag, duplicate normalized NodeId and malformed GUID diagnosed");
+            Throws<InvalidOperationException>(() => service.Commit(a, blocked, None), "bad preview leaves no revision");
+            var changed = Write(a, "communication-v2.csv", header + "P-101,Modbus RTU,fixture-A,1,holding,14,2,,FLOAT32,CDAB," + tag.TagId + ",Synthetic pressure point\r\n"
+                + "Flow,OPC UA,fixture-B,,,,,ns=2;s=Flow,Double,,,\r\n"
+                + "FLOW-UPPER,OPC UA,fixture-B,,,,,ns=2;s=FLOW,Double,,,\r\n"
+                + "Recipe,OPC UA,fixture-B,,,,,nsu=urn:deskbox:fixture;b=AQID,ByteString,,,\r\n");
+            var tampered = service.Preview(a, changed, "R2", None);
+            tampered.Document.Records[0].Fields["Offset"] = "17";
+            Throws<InvalidOperationException>(() => service.Commit(a, tampered, None), "post-preview edit detected");
+            var outdated = service.Preview(a, changed, "R2", None);
+            File.AppendAllText(changed, "\r\n");
+            Throws<IOException>(() => service.Commit(a, outdated, None), "changed source cannot be silently committed");
+            var secondDraft = service.Preview(a, changed, "R2", None);
+            var concurrent = service.Preview(a, changed, "R3", None);
+            var next = service.Commit(a, secondDraft, None);
+            Throws<InvalidOperationException>(() => service.Commit(a, concurrent, None), "competing imports detect stale revision stamp");
+            Throws<InvalidOperationException>(() => service.Commit(a, service.Preview(a, changed, "r2", None), None), "version number cannot be overwritten");
+            var comparison = service.Compare(a, saved.Id, next.Id, None);
+            Check(comparison.Added == 1 && comparison.Removed == 1 && comparison.Modified == 1 &&
+                comparison.Changes.Single(row => row.Field == "Offset").AfterLocation == "L2" &&
+                comparison.Before.Sha256 == saved.Document.Source.Sha256, "diff compares stable point IDs and retains both file locations and hashes");
+            var xlsx = Path.Combine(a.Root, "communication-copy.xlsx");
+            var csv = Path.Combine(a.Root, "exported-communication.csv");
+            service.Export(a, next.Id, xlsx, None);
+            service.Export(a, next.Id, csv, None);
+            Check(service.Preview(a, xlsx, "copy", None, "Communication").Document.Records.Count == 4 &&
+                File.ReadAllText(csv).Contains(saved.Document.Records[0].Fields["TagId"]) &&
+                File.ReadAllText(csv).Contains(next.Document.Source.Sha256), "XLSX and CSV preserve rows and source identity");
+            Throws<IOException>(() => service.Export(a, next.Id, csv, None), "export protects existing files");
+            using (var cancellation = new CancellationTokenSource())
+            {
+                cancellation.Cancel();
+                Throws<OperationCanceledException>(() => service.Commit(a, concurrent, cancellation.Token), "cancelled import does not create a revision");
+            }
+            File.AppendAllText(firstFile, "\r\n");
+            Throws<IOException>(() => service.Locate(a, saved.Id, "P-101", None), "changed original is detected during location");
+            string path = Directory.GetFiles(Path.Combine(AppPaths.DataDir, "communication-catalog"), "*.json")
+                .Single(file => File.ReadAllText(file).Contains(saved.Id));
+            var backup = DataBackupService.CreateBackup("communication-fixture");
+            Check(backup.Ok && File.Exists(Path.Combine(backup.Directory, "communication-catalog", Path.GetFileName(path))),
+                "application backup includes communication metadata");
+            File.WriteAllText(path, "{corrupt communication ledger");
+            Check(service.Read(a, None).Recovered && service.Read(a, None).Revisions.Single().Id == saved.Id &&
+                service.Read(b, None).Revisions.Single().Id == foreign.Id, "damaged catalog falls back inside the same project");
+            Throws<InvalidOperationException>(() => service.Commit(a, service.Preview(a, changed, "R3", None), None), "backup catalog is read-only");
+            service.Restore(a, None);
+            Check(!service.Read(a, None).Recovered && Directory.GetFiles(Path.GetDirectoryName(path), "*.damaged-*").Length == 1,
+                "recovery keeps damaged input and reopens verified snapshot");
+            string status;
+            Check(DataBackupService.ScheduleRestore(backup.Directory).Ok && DataBackupService.ApplyPendingRestore(out status) &&
+                service.Read(a, None).Revisions.Last().Id == next.Id, "application restore reopens both communication revisions");
+            var repeat = new StringBuilder(header);
+            for (int i = 0; i < 4000; i++) repeat.AppendLine("Bulk" + i + ",Modbus TCP,bulk,255,input," + i + ",1,,UINT16,,,fixture");
+            var large = service.Preview(a, Write(a, "bulk-communication.csv", repeat.ToString()), "bulk", None);
+            Check(large.Document.Records.Count == 4000 && large.Document.Issues.Count == 0, "large imported register list retains all rows");
+        }
+        finally { AppPaths.DataDir = DeskBox.Store.DataDir = previousData; }
     }
 
     private static string Write(ProjectContext project, string name, string body, Encoding encoding = null)

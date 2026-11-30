@@ -62,7 +62,9 @@ namespace DeskBox.UI.Views
                 }
                 InstrumentRegisterForm.Open(FindForm(), () => _projects.Context, targetKind: InstrumentService.IncidentTarget, targetId: record.Id);
             };
-            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,_search,_filter});
+            var communications = new DarkButton("通信资料…") { Name = "communication-workbench-open", Width = 105, Palette = Palette };
+            communications.Click += delegate { EngineeringDataForm.Open(FindForm(), () => _projects.Context, category: "通信资料"); };
+            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,communications,_search,_filter});
             _summary=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=Palette.TextDim};
             _list=new DarkList{Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
             _list.SetColumns(new[]{"状态","级别","项目 / 设备","事件描述","负责人","更新时间"},new[]{90,60,210,340,100,150});
