@@ -326,9 +326,11 @@ AREA NAME=""Line 1"" {
             service.Restore(a, None);
             Check(!service.Read(a, None).Recovered && Directory.GetFiles(Path.GetDirectoryName(path), "*.damaged-*").Length == 1,
                 "recovery keeps damaged input and reopens verified snapshot");
+            var scheduled = DataBackupService.ScheduleRestore(backup.Directory);
+            if (!scheduled.Ok) throw new IOException(scheduled.Message);
             string status;
-            Check(DataBackupService.ScheduleRestore(backup.Directory).Ok && DataBackupService.ApplyPendingRestore(out status) &&
-                service.Read(a, None).Revisions.Last().Id == next.Id, "application restore reopens both communication revisions");
+            if (!DataBackupService.ApplyPendingRestore(out status)) throw new IOException(status);
+            Check(service.Read(a, None).Revisions.Last().Id == next.Id, "application restore reopens both communication revisions");
             var repeat = new StringBuilder(header);
             for (int i = 0; i < 4000; i++) repeat.AppendLine("Bulk" + i + ",Modbus TCP,bulk,255,input," + i + ",1,,UINT16,,,fixture");
             var large = service.Preview(a, Write(a, "bulk-communication.csv", repeat.ToString()), "bulk", None);

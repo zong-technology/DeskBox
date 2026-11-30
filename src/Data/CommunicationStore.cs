@@ -19,7 +19,7 @@ namespace DeskBox.Data
 
         internal T Access<T>(string id, CancellationToken token, Func<string, T> action)
         {
-            string path = Path.Combine(root, PlcEngineering.Hash(id) + ".json");
+            string path = Path.Combine(root, PlcEngineering.Hash(id).Substring(0, 32) + ".json");
             string lockPath = Path.DirectorySeparatorChar == '\\' ? path.ToUpperInvariant() : path;
             using (var gate = new Mutex(false, "DeskBox.Communication." + PlcEngineering.Hash(lockPath)))
             {
