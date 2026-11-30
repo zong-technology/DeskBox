@@ -1,24 +1,41 @@
-# Windows 全息测试版：安装、升级和回退
+# DeskBox Windows 安装与便携版
 
-本安装包面向 Windows 10/11 64 位，检查 .NET Framework 4.8 或更新版本。主程序、角色与两种全息风格均已打入包内，无需 Node、Electron 或浏览器。安装包是未签名的测试版本；Windows 可能显示发布者无法验证。
+## 系统要求
+
+- Windows 10 或 Windows 11，64 位。
+- Microsoft .NET Framework 4.8 或更高版本。
+- 测试包为未签名候选版本，Windows 可能提示发布者无法验证。
+
+具体版本和源码提交以包内 `BUILD-MANIFEST.json` 为准。安装测试报告和 SHA-256 清单随候选包提供。
 
 ## 安装或升级
 
-1. 从 GitHub Release 下载 `DeskBox-2.1.0-hologram.4-Setup.exe`。已有 DeskBox 时，先从系统托盘右键退出，结束当前通话。
-2. 双击安装包。新电脑默认安装到当前用户的 `%LOCALAPPDATA%\Programs\DeskBox`，不要求管理员权限。已有 `D:\DeskBox\DeskBox.exe` 时默认选择该目录；已使用本安装器安装过时沿用原路径。升级时请核对目录指向正在使用的版本。
-3. 安装器替换程序前保留 `DeskBox.previous.exe`。用户数据目录不会打入安装包，也不会在升级或卸载中删除。自定义安装目录需要当前用户有写入权限。
-4. 从开始菜单启动 DeskBox，首次在「功能与设置 → 全息语音」保存实时服务与模型。打开 AI&SI / AI 助手 → 全息 AI 通话后直接进入投影与字幕；外观在常规设置中调整，Esc 返回。
+1. 通过系统托盘退出正在运行的 DeskBox。安装器检测到应用运行时会阻止替换。
+2. 运行 `DeskBox-<版本>-Setup.exe`。首次安装默认使用当前 Windows 用户的 `%LOCALAPPDATA%\Programs\DeskBox`。已有 `D:\DeskBox\DeskBox.exe` 时优先使用该目录；已由此安装器登记的安装会沿用原目录。
+3. 安装器在替换不同版本前备份旧程序。相同程序哈希的重复安装保留已有回退副本。
+4. 从开始菜单启动 DeskBox。卸载和程序回退不会删除用户数据。
 
-程序的数据位置继续按既有规则解析：`DESKBOX_HOME` → `D:\DeskBox\data` → `%LOCALAPPDATA%\DeskBox\data`。安装目录与数据目录可以不同，升级不改变这个规则。
+## 便携版
 
-未配置服务时可查看纯投影，麦克风不会开启。实时通话需可用的千问 Omni Realtime 或 Gemini Live 服务、模型权限、网络和麦克风。密钥由本机 Windows 用户加密保存，换电脑或换 Windows 用户后需要重新配置。文档解析扩展另需 Python 3.12+，可用安装目录中的 `tools\install-document-skills.ps1` 配置；它不是全息预览和实时通话的前置条件。
+解压 `DeskBox-<版本>-Portable.zip`，进入 `DeskBox` 文件夹并运行 `DeskBox.exe`。安装器不是运行便携版的前置条件。数据目录按以下顺序解析：
 
-## 回退
+1. 环境变量 `DESKBOX_HOME`。
+2. `D:\DeskBox\data`。
+3. 当前用户的 `%LOCALAPPDATA%\DeskBox\data`。
+4. 如果以上目录均不可写，使用程序目录旁的 `data` 作为最后回退位置。
 
-升级后如需回到升级前的程序，先从托盘退出 DeskBox，再运行开始菜单「DeskBox → 回退到升级前版本」，或安装目录的 `rollback.cmd`。它恢复 `DeskBox.previous.exe`，并将本次候选程序保留为 `DeskBox.before-rollback.exe`。回退只替换程序，不回退或删除用户数据；首次安装没有上一版时会直接提示。
+便携版与安装版使用相同的数据目录规则。只在可信的 Windows 用户账户和本地工程目录中保存敏感工程资料。
 
-## 卸载与测试反馈
+## 可选文档解析依赖
 
-从 Windows「已安装的应用」或开始菜单「卸载 DeskBox」移除程序，用户数据与升级前程序备份会保留。运行中会要求先退出，不会强杀桌面进程。
+普通桌面、文件管理及工程服务不依赖 Python。PDF 解析需要本机 Python 3.12+ 和 PyMuPDF；XLSX/XLSM 需要 openpyxl。DOCX、CSV 与文本解析使用随 Python 提供的 ZIP/XML/CSV 能力。可在安装目录运行 `tools\install-document-skills.ps1` 安装及检查依赖，或通过 `DESKBOX_DOCUMENT_PYTHON` 指定 Python 完整路径。没有依赖时界面会报告解析器不可用；不会将其显示为已解析。
 
-建议测试：首次启动、原画 / 光粒子切换、通话与打断、静音 / 挂断、升级后项目和配置保留、托盘退出及桌面图标恢复。反馈时提供安装包版本、Windows 版本、显示比例和现象；不要提交 API 密钥或用户数据文件。
+## 回退和卸载
+
+- 回退前先退出 DeskBox，再从开始菜单选择“回退到升级前版本”，或运行安装目录的 `rollback.cmd`。回退只更换程序，不回退项目和用户数据。
+- 从 Windows“已安装的应用”卸载。卸载不会删除用户数据目录。
+- 覆盖升级前备份重要资料，并检查安装目录及回退副本所在磁盘的可用空间。
+
+## 验收边界
+
+安装报告列明对应 Windows 运行的自动验收范围。自动化测试使用合成数据；安装验收不代表持证 TIA Portal V20 实机、DeltaV 生产环境、商业模型语音或任何生产控制操作已验收。生产 PLC/DCS 功能仍按离线资料分析及授权只读边界使用。

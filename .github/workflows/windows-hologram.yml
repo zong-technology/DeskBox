@@ -284,6 +284,10 @@ jobs:
           Copy-Item -LiteralPath .\dist\installer-qa\installed-tia-environment.json -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-tia-dpi-*.png | Copy-Item -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-v43-*.png | Copy-Item -Destination .\dist\installer
+      - name: Package verified portable distribution and checksums
+        id: portable_package
+        shell: powershell
+        run: .\tools\package-portable.ps1 | Tee-Object .\dist\installer\PORTABLE-PACKAGE-ACCEPT.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -304,9 +308,9 @@ jobs:
             dist/ui-qa-*/*.log
             dist/ui-qa-*/**/*.png
       - name: Require successful Engineering OS acceptance
-        if: always() && steps.v5_ui.outcome != 'success'
+        if: always() && (steps.v5_ui.outcome != 'success' || steps.portable_package.outcome != 'success')
         shell: powershell
-        run: throw 'Engineering OS acceptance did not pass; inspect the captured evidence.'
+        run: throw 'Engineering OS or verified portable package acceptance did not pass; inspect the captured evidence.'
   publish:
     if: inputs.publish && inputs.comparison_release == ''
     needs: native
