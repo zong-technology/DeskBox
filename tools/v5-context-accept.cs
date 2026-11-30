@@ -340,6 +340,9 @@ public static class V5ContextAcceptance
                     Check(history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("URS-UI"))
                         && history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("Issue A")),
                         "saved sources appear in link history");
+                    var empty = Find(linked, "instrument-link-empty");
+                    Check(empty.Visible && empty.ClientSize.Width >= TextRenderer.MeasureText(empty.Text, empty.Font).Width + empty.Padding.Horizontal,
+                        "instrument association empty-state guidance fits without clipping");
                     CaptureWindow(linked, Path.Combine(output, "instrument-links-dpi" + dpi + ".png"));
                 });
             });

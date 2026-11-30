@@ -18,6 +18,8 @@ namespace DeskBox.UI
         private readonly string assetId;
         private readonly DataGridView links = InstrumentRegisterForm.Grid("instrument-link-history", "关联对象", "状态");
         private readonly DataGridView options = InstrumentRegisterForm.Grid("instrument-link-candidates", "当前项目记录", "状态");
+        private readonly Label empty = new Label { Dock = DockStyle.Fill, Padding = new Padding(7), Name = "instrument-link-empty",
+            Text = "没有可添加的记录。可清除筛选，或先创建来源记录。", UseMnemonic = false, Visible = false };
         private readonly TextBox filter = new TextBox { Width = 180, AccessibleName = "筛选可关联记录", Name = "instrument-link-filter" };
         private readonly TextBox detail = new TextBox { Dock = DockStyle.Fill, Height = 76, Multiline = true,
             ReadOnly = true, ScrollBars = ScrollBars.Vertical, AccessibleName = "关联详情" };
@@ -42,7 +44,13 @@ namespace DeskBox.UI
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Font;
             MinimumSize = new Size(565, 420);
-            ClientSize = new Size(790, 540);
+            var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
+            ClientSize = new Size(Math.Min(790, screen.Width - 35), Math.Min(540, screen.Height - 60));
+            foreach (var grid in new[] { links, options })
+            {
+                grid.Columns[0].FillWeight = 78;
+                grid.Columns[1].FillWeight = 22;
+            }
             var reload = ActionButton("重新读取", "instrument-link-reload");
             var close = ActionButton("关闭", "instrument-link-close");
             close.DialogResult = DialogResult.Cancel;
@@ -57,7 +65,10 @@ namespace DeskBox.UI
             candidates.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             candidates.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             candidates.Controls.Add(Bar(new Label { Text = "筛选项目记录", AutoSize = true, Margin = new Padding(3, 7, 8, 3) }, filter, append), 0, 0);
-            candidates.Controls.Add(options, 0, 1);
+            var candidateList = new Panel { Dock = DockStyle.Fill };
+            candidateList.Controls.Add(options);
+            candidateList.Controls.Add(empty);
+            candidates.Controls.Add(candidateList, 0, 1);
             var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(6) };
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
             body.RowStyles.Add(new RowStyle(SizeType.Absolute, 82));
@@ -172,7 +183,8 @@ namespace DeskBox.UI
                 string label = target.Kind == InstrumentService.IncidentTarget ? "现场事件 · " + target.Label : target.Label;
                 options.Rows[options.Rows.Add(label, target.Status)].Tag = target;
             }
-            if (options.Rows.Count == 0) options.Rows.Add("没有可添加的记录，试试清除筛选或先创建来源记录。", "");
+            empty.Visible = options.Rows.Count == 0;
+            options.Visible = !empty.Visible;
             UpdateActions();
         }
 
