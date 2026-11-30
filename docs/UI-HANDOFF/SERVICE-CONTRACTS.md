@@ -44,6 +44,8 @@
 | --- | --- |
 | `ValidationService.Read / Save / Link / WithdrawLink` | 读取项目记录、校验当前修订、保存实体，以及按项目稳定 ID 建立或撤回有效关系。 |
 | `ValidationService.LinkTask / LinkIncident` | 为 Punch Item 关联当前项目的已有任务和现场事件。调用方从相应模块选择现有记录。 |
+| `InstrumentService.ReadLinks / AssetsLinkedTo` | 通过当前项目、资产或来源 ID 查询。读取返回历史、来源检测结果、候选记录和恢复状态。反查返回有效关联的资产 ID。 |
+| `InstrumentService.AddLink / WithdrawLink / RestoreLinks` | 人工选择同项目真实来源。写入校验资产、项目和当前存储状态。撤回保存记录人、时间和历史，显式恢复保留原损坏文件。异步界面向全部接口传取消令牌。 |
 | `ValidationService.CaptureSource(project, path, location, version, token, type)` | 从工程授权路径获取 SHA-256、相对路径、版本和位置。 |
 | `ValidationService.RecordExecution` | 记录人工测试执行或复验，验证用例及步骤版本，保留旧执行。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |

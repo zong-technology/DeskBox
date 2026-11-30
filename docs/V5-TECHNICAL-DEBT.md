@@ -56,3 +56,10 @@
 | BLOCKED | 持证 TIA Portal V20、授权 DeltaV 版本样本、200% DPI、4K、多屏和 iPhone 真机沿用既有环境限制。 |
 
 [验证操作及边界](V5-ALPHA4-GUIDE.md) · [alpha.5 路线](V5-DEVELOPMENT-ROADMAP.md#alpha5-工程效率开发顺序)
+
+## alpha.5.2 保留事项
+
+- 仪表关联随 Windows 本地备份恢复。移动端同步模型和现有台账导出格式尚未包含这类关系。
+- 当前关联窗口可核对来源 ID、实时状态和版本。来源详细处理仍使用现场事件或验证中心。正式仪表审批及企业级审计留待后续。
+
+[关联操作与验收](V5-ALPHA5-INSTRUMENTS.md#alpha52-现场与验证关联)
