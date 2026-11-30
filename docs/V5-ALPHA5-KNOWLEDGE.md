@@ -32,6 +32,6 @@
 
 ## 验收
 
-`tools/knowledge-search-accept.cs` 使用合成的两个嵌套项目测试：本地多词检索、排序、行位置、原始哈希、相对路径、损坏文件诊断、嵌套项目隔离、越界拒绝、预先取消及工程切换，共 10 条。`tools/v5-context-accept.cs` 检查当前工程选择后检索入口存在且可用。Windows GitHub Workflow 编译并运行知识服务验收，也会在原生 UI 验收步骤检查该入口。
+`tools/knowledge-search-accept.cs` 使用合成的两个嵌套项目测试：本地多词检索、排序、行位置、原始哈希、相对路径、损坏文件诊断、嵌套项目隔离、越界拒绝、预先取消及工程切换，共 10 条。`tools/knowledge-worker-accept.py` 验证 Windows 管道的 UTF-8 BOM 输入、来源定位和 SHA-256。`tools/v5-context-accept.cs` 检查当前工程选择后检索入口存在且可用。Windows GitHub Workflow 编译并运行知识服务验收，也会在原生 UI 验收步骤检查该入口。
 
 各项运行环境、源码提交、Windows UI 与安装包 SHA 以[版本证据](V5-BUILD-PROVENANCE.md)及下方更新的验收章节为准。未完成 Windows 原生运行时不得将 Linux 交叉构建描述为 Windows 实测。

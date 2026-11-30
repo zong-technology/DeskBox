@@ -169,7 +169,8 @@ def search(request):
         raise ValueError('内容搜索需要至少一个有效关键词')
     scanned, candidates, errors = 0, [], []
     incomplete = False
-    excluded = {os.path.normcase(os.path.abspath(path)) for path in json.loads(request.get("excluded_roots", "[]"))}
+    excluded_json = str(request.get("excluded_roots", "[]")).lstrip('\ufeff')
+    excluded = {os.path.normcase(os.path.abspath(path)) for path in json.loads(excluded_json)}
     if root.is_file() and root.suffix.lower() not in READ_EXTS:
         raise ValueError('该文件格式不支持内容搜索')
     sources = [(str(root.parent), [], [root.name])] if root.is_file() else os.walk(root, followlinks=False)
@@ -360,7 +361,8 @@ def edit(request):
 
 
 def main():
-    request = json.loads(sys.stdin.read(2_000_000))
+    payload = sys.stdin.read(2_000_000).lstrip('\ufeff')
+    request = json.loads(payload)
     op = request.get('op', '')
     if op == 'support':
         return {'Ok': True, 'Text': json.dumps({x: importlib.util.find_spec(x) is not None for x in ['pypdf', 'openpyxl', 'pymupdf']}, ensure_ascii=False)}

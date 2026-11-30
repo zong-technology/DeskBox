@@ -172,6 +172,8 @@ jobs:
           New-Item -ItemType Directory -Force dist\v5-qa | Out-Null
           & .\dist\knowledge-search-accept.exe | Tee-Object dist\v5-qa\knowledge-search-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Engineering knowledge acceptance failed' }
+          & python tools\knowledge-worker-accept.py | Tee-Object dist\v5-qa\knowledge-worker-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Document worker BOM compatibility acceptance failed' }
       - name: Verify Engineering OS project isolation and capture native WinForms routes
         id: v5_ui
         continue-on-error: true
