@@ -68,8 +68,8 @@ try {
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($portable)
 try {
-    $entry = $archive.GetEntry('DeskBox/DeskBox.exe')
-    if (-not $entry) { throw 'Portable ZIP does not contain DeskBox/DeskBox.exe.' }
+    $entry = $archive.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'DeskBox/DeskBox.exe' } | Select-Object -First 1
+    if (-not $entry) { throw 'Portable ZIP does not contain the expected DeskBox executable.' }
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
         $stream = $entry.Open()
@@ -77,7 +77,7 @@ try {
         finally { $stream.Dispose() }
     } finally { $sha.Dispose() }
     if ($zipPayloadHash -ne $payloadHash) { throw 'Portable ZIP payload differs from the installed and verified executable.' }
-    $metadataEntry = $archive.GetEntry('DeskBox/BUILD-MANIFEST.json')
+    $metadataEntry = $archive.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'DeskBox/BUILD-MANIFEST.json' } | Select-Object -First 1
     if (-not $metadataEntry) { throw 'Portable ZIP is missing its build manifest.' }
     $metadataStream = $metadataEntry.Open()
     $reader = [IO.StreamReader]::new($metadataStream)
