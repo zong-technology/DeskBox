@@ -34,6 +34,8 @@ namespace DeskBox.UI.Views
         {
             bool same = _project == null ? project == null : _project.SameScope(project);
             _project = project;
+            if (_btnKnowledge != null && _knowledgeCancellation == null)
+                _btnKnowledge.Enabled = _project != null;
             if (same) return;
             CancelKnowledgeSearch(false);
             _query.Text = "";
