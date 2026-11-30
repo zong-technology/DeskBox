@@ -124,6 +124,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Engineering data acceptance compile failed' }
           & .\dist\v5-engineering-data-accept.exe | Tee-Object dist\hologram-qa\v5-engineering-data-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Engineering data acceptance failed' }
+      - name: Verify offline PI historian streaming and UFL configuration inspection
+        timeout-minutes: 3
+        shell: powershell
+        run: |
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-historian-accept.exe tools\v5-historian-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Historian acceptance compile failed' }
+          & .\dist\v5-historian-accept.exe | Tee-Object dist\hologram-qa\v5-historian-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Historian and UFL acceptance failed' }
       - name: Verify validation records, RTM, evidence, recovery and report samples
         timeout-minutes: 4
         shell: powershell

@@ -44,7 +44,8 @@ namespace DeskBox.Integration
             return table;
         }
 
-        private static string[] ReadDelimitedRow(TextReader reader, char separator, ref int line, ref int characters, CancellationToken token)
+        internal static string[] ReadDelimitedRow(TextReader reader, char separator, ref int line, ref int characters, CancellationToken token,
+            int maxCharacters = MaxCharacters, bool rejectBinary = false)
         {
             var cells = new List<string>();
             var text = new StringBuilder();
@@ -53,7 +54,9 @@ namespace DeskBox.Integration
             while ((c = reader.Read()) >= 0)
             {
                 if ((++characters & 4095) == 0) token.ThrowIfCancellationRequested();
-                if (characters > MaxCharacters) throw new InvalidDataException("CSV/TSV 内容超出解析限额。");
+                if (characters > maxCharacters) throw new InvalidDataException("分隔文本内容超出解析限额。");
+                if (rejectBinary && c < 32 && c != '\r' && c != '\n' && c != '\t')
+                    throw new InvalidDataException("资料含二进制控制字符，位置 L" + line + "。请选择文本导出或核对编码。");
                 bool newline = c == '\r' || c == '\n';
                 if (newline)
                 {

@@ -255,6 +255,7 @@ public static class V5ContextAcceptance
                 Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
                 CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
             });
+            CheckHistorianUi(workspace, scopes.Context, output, dpi);
             form.SwitchView("tia");
             var tia = (TiaEngineerView)Find(workspace, "page-tia");
             tia.LoadExports(new[] { bFile });
@@ -456,6 +457,62 @@ public static class V5ContextAcceptance
         var table = (DataGridView)Find(panel, "instrument-assets");
         WaitFor(() => table.Rows.Count == 1, label, true);
         Check(Convert.ToString(table.Rows[0].Cells[0].Value) == "PT-UI", label + " shows the persisted instrument ID");
+    }
+
+    private static void CheckHistorianUi(ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
+    {
+        string input = Path.Combine(project.Root, "historian-ui.csv");
+        string ufl = Path.Combine(project.Root, "historian-ui.ini");
+        File.WriteAllText(input, "Timestamp,Tag,Value,Quality\r\n" +
+            "2026-11-30T09:00:00Z,Flow,10,Good\r\n2026-11-30T09:01:00Z,Flow,12,Good\r\n" +
+            "2026-11-30T09:01:00Z,Flow,,Good\r\n2026-11-30T09:02:00Z,Flow,13,Good\r\n" +
+            "2026-11-30T09:00:00Z,Pressure,20,Good\r\n2026-11-30T09:01:00Z,Pressure,21,Good\r\n" +
+            "2026-11-30T09:02:00Z,Pressure,22,Good\r\n");
+        File.WriteAllText(ufl, "[FIELD]\r\nFIELD(1).NAME=Clock\r\nFIELD(1).TYPE=DateTime\r\n" +
+            "FIELD(1).FORMAT=\"yyyy-MM-dd HH:mm:ss\"\r\n[MSG]\r\nMSG(1).NAME=Reading\r\n[Reading]\r\nReading.FILTER=C1==\"D*\"\r\n");
+        UseDialog(Find(workspace, "dcs-historian-open"), "engineering-data-dialog", panel =>
+        {
+            var file = (TextBox)Find(panel, "historian-path");
+            var rows = (ListView)Find(panel, "historian-records");
+            var details = (TextBox)Find(panel, "historian-details");
+            var view = (ComboBox)Find(panel, "historian-view");
+            var preview = (Button)Find(panel, "historian-preview");
+            var analyze = (Button)Find(panel, "historian-analyze");
+            string path = Path.GetFileName(input);
+            Check(file.CanSelect && file.Focus() && !analyze.Enabled, "historian file input has keyboard focus and no implicit mapping");
+            file.Text = path;
+            preview.PerformClick();
+            WaitFor(() => analyze.Enabled && rows.Items.Count == 7, "historian previews real rows", true);
+            Check(rows.Items[0].Text == "L2" && rows.Items[0].SubItems[1].Text.Contains("Flow"), "historian preview retains physical source line");
+            UseDialog(analyze, "historian-mapping-dialog", mapping =>
+            {
+                var timestamp = Descendants(mapping).OfType<ComboBox>().Single(control => control.AccessibleName == "时间戳列");
+                var value = Descendants(mapping).OfType<TextBox>().Single(control => control.AccessibleName == "值列号（逗号分隔）");
+                Check(timestamp.Text == "1 · Timestamp" && value.Text == "3", "historian mapping suggests explicit actual columns");
+                ((Button)mapping.AcceptButton).PerformClick();
+            });
+            WaitFor(() => view.Text == "质量统计" && rows.Items.Count == 2, "historian analysis reads two real series", true);
+            Check(rows.Items[0].SubItems[2].Text == "1" && rows.Items[0].SubItems[4].Text == "1" &&
+                Find(panel, "historian-export").Enabled, "historian exposes actual missing and duplicate counts");
+            CaptureWindow(panel, Path.Combine(output, "historian-quality-dpi" + dpi + ".png"));
+            view.SelectedIndex = view.FindStringExact("趋势");
+            Pump();
+            Check(Find(panel, "historian-plot").Visible && ((CheckedListBox)Find(panel, "historian-series")).CheckedItems.Count == 2,
+                "historian trend displays two selected variables");
+            CaptureWindow(panel, Path.Combine(output, "historian-trend-dpi" + dpi + ".png"));
+            view.SelectedIndex = view.FindStringExact("趋势样本");
+            Check(rows.Items.Count == 6 && rows.Items[0].SubItems[3].Text == "L2", "trend sample table has actual source rows");
+            view.SelectedIndex = view.FindStringExact("诊断");
+            var missing = rows.Items.Cast<ListViewItem>().Single(row => row.Text == "缺值");
+            missing.Selected = true;
+            ((Button)Find(panel, "historian-locate")).PerformClick();
+            WaitFor(() => details.Text.Contains("4  2026-11-30T09:01:00Z,Flow,,Good"), "historian diagnostic locates hashed raw source", true);
+            file.Text = ufl;
+            preview.PerformClick();
+            WaitFor(() => view.Text == "UFL 定义" && rows.Items.Count == 2, "UFL inspection renders real definitions", true);
+            Check(rows.Items[1].SubItems[3].Text == "L8", "UFL message filter shows its actual location");
+            CaptureWindow(panel, Path.Combine(output, "historian-ufl-dpi" + dpi + ".png"));
+        });
     }
 
     private static void CheckCommunicationUi(ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)

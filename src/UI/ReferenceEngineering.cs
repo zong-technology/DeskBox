@@ -317,6 +317,16 @@ namespace DeskBox.UI
             }, true, 139);
             analyze.Name = "dcs-structured-analysis";
             toolbar.Controls.Add(analyze);
+            var historian = Button("PI/UFL 分析…", () =>
+            {
+                var selected = documentList.SelectedRow;
+                var file = selected == null ? null : selected.Tag as string;
+                if (file != null && !new[] { ".csv", ".tsv", ".dat", ".ufl", ".ini" }.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
+                    file = null;
+                EngineeringDataForm.Open(FindForm(), () => _projects.Context, file, "PI/UFL");
+            }, false, 135);
+            historian.Name = "dcs-historian-open";
+            toolbar.Controls.Add(historian);
             var preview = new RichTextBox { Dock = DockStyle.Fill, BackColor = _p.CardBg, ForeColor = _p.Text,
                 ReadOnly = true, DetectUrls = false, WordWrap = false, BorderStyle = BorderStyle.None, Font = FontOf(10), Name = "dcs-export-preview" };
             Label listHint, previewHint;
@@ -350,7 +360,7 @@ namespace DeskBox.UI
             {
                 var scope = _projects.Context;
                 var root = scope == null ? null : string.IsNullOrEmpty(scope.DcsPath) ? scope.Root : scope.DcsPath;
-                var entries = ScopedFiles(scope, root, new[] { ".fhx", ".csv", ".txt", ".log", ".xml", ".dat", ".ufl" }, 250);
+                var entries = ScopedFiles(scope, root, new[] { ".fhx", ".csv", ".tsv", ".txt", ".log", ".xml", ".dat", ".ufl", ".ini" }, 250);
                 string projectId = scope == null ? "" : scope.Id;
                 var fileBefore = displayedFiles.FirstOrDefault(file => file.Path == displayedPath);
                 var fileNow = entries.FirstOrDefault(file => file.Path == displayedPath);

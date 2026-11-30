@@ -56,7 +56,8 @@ namespace DeskBox.UI
             project = scope;
             active = current;
             Name = "engineering-data-dialog";
-            Text = (category == "通信资料" ? "离线通信资料" : category == null ? "统一工程 Tag" : category + " · 只读资料") + " · " + scope.Name;
+            Text = (category == "通信资料" ? "离线通信资料" : category == "PI/UFL" ? "PI/UFL 离线分析" :
+                category == null ? "统一工程 Tag" : category + " · 只读资料") + " · " + scope.Name;
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(960, 630);
@@ -131,8 +132,11 @@ namespace DeskBox.UI
 
             communicationTab = CreateCommunicationTab();
             tabs.TabPages.Add(communicationTab);
-            path = initial;
-            if (category == "通信资料") tabs.SelectedTab = communicationTab;
+            var historianTab = CreateHistorianTab(category == "PI/UFL" ? initial : null);
+            tabs.TabPages.Add(historianTab);
+            path = category == "PI/UFL" ? null : initial;
+            if (category == "PI/UFL") tabs.SelectedTab = historianTab;
+            else if (category == "通信资料") tabs.SelectedTab = communicationTab;
             else if (category != null) tabs.SelectedIndex = 1;
             location.Text = path ?? "请选择当前工程范围内的资料文件。";
             scopeTimer.Tick += delegate { if (!project.SameScope(active())) { if (work != null) work.Cancel(); Close(); } };

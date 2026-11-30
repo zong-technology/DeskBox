@@ -58,11 +58,16 @@ namespace DeskBox.AppServices
 
         public static string Excerpt(ProjectContext project, EngineeringSource source, int firstLine, int maxLines, CancellationToken token)
         {
+            return Excerpt(project, source, firstLine, maxLines, token, DocumentLimit);
+        }
+
+        internal static string Excerpt(ProjectContext project, EngineeringSource source, int firstLine, int maxLines, CancellationToken token, long sizeLimit)
+        {
             if (source == null || firstLine < 1 || maxLines < 1) throw new ArgumentException("资料位置无效。");
             if (source.Type == "xlsx") throw new InvalidOperationException("XLSX 使用工作表和行号定位。");
             EngineeringSource current;
             var file = Path.Combine(project.Root, source.Document);
-            using (var stream = EngineeringFiles.Open(project, file, source.Type, source.Version, DocumentLimit, token, out current))
+            using (var stream = EngineeringFiles.Open(project, file, source.Type, source.Version, sizeLimit, token, out current))
             {
                 if (current.Sha256 != source.Sha256) throw new IOException("原始文件已更改，请重新读取资料。");
                 using (var reader = EngineeringFiles.Text(stream, source.Encoding, current))
