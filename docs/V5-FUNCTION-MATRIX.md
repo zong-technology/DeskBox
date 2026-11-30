@@ -12,6 +12,8 @@
 | 校准到期通知 | VERIFIED | alpha.5.1 通过 30 天边界、到期与逾期、按项目隔离、重启去重及重新校准清理的业务验收。 |
 | 资产与现场事件或验证记录直接关联 | VERIFIED | alpha.5.2 通过同项目关联、版本追溯、并发去重、撤回与异常恢复检查。Windows 验证实际关联和双向查询入口。 |
 | Modbus RTU/TCP、OPC UA 离线资料台账 | VERIFIED | alpha.5.3 原生 Windows 验证预览、错误拦截、版本、确定性差异、Tag 引用及恢复。在线诊断和其他协议的工程资料留待后续。 [通信资料验收](V5-ALPHA5-COMMUNICATION.md#验收) |
+| PI 历史数据预览和质量报告 | VERIFIED | alpha.5.4 原生 Windows 与 Mono 验证分隔文本、DAT、时区和列映射、数据质量、趋势、行级出处及 JSON 导出。 [专项验收](V5-ALPHA5-HISTORIAN.md#验收) |
+| UFL 配置 | PARTIAL | alpha.5.4 已实现静态字段及消息检查、有行号的诊断和报告。厂商环境中的脚本语义和实际归档等待独立验收。 [支持范围](V5-ALPHA5-HISTORIAN.md#ufl-静态检查) |
 
 [仪表操作与验收](V5-ALPHA5-INSTRUMENTS.md)
 

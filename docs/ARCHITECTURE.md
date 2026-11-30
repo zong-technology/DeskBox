@@ -23,6 +23,7 @@
 - 人工审核绑定当前授权账户及目标版本。偏差关闭保留实际批准记录 ID。业务修订、运行日志和摘要各有用途，正式电子签名与受监管审计追踪需要部署验证。
 - 统计、RTM、基线和变更影响从台账及实际工程差异计算。历史 ValidationProgress 继续显示阶段计划。AI 协助查阅和生成待审核文字，工程统计由确定性服务计算。
 - 离线通信目录通过 `CommunicationService` 读取已授权表格，复用工程差异、来源校验和本项目 Tag 稳定 ID。`communication-catalog/` 保存完整版本快照，由项目锁、原子写入和校验备份保护。 [通信资料](V5-ALPHA5-COMMUNICATION.md)
+- `HistorianService` 使用项目文件边界、共享分隔文本读取及 SHA-256。质量统计流式计算，报告给出重复窗口和趋势下采样范围。UFL 静态检查在集成层，仅解析配置声明，WinForms 提供字段映射、提要、趋势及原文入口。 [PI/UFL](V5-ALPHA5-HISTORIAN.md)
 
 [验证指南](V5-ALPHA4-GUIDE.md) · [统计口径](V5-VALIDATION-METRICS.md) · [工程资料指南](V5-ALPHA3-GUIDE.md)
 

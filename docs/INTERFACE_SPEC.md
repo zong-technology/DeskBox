@@ -29,6 +29,8 @@
 | `InstrumentService.ReadCalibrationReminder / NotificationStore.UpdateCalibration` | 后台读取指定项目和日期，以最近实际校准和到期状态计算汇总及去重键。通知中心只接收当前项目结果，保留已读或已清理状态。台账备份视图不更新提醒。 |
 | `CommunicationService.Read / Preview / Commit / Restore` | 接收项目与取消令牌。标准表头、文本编码及可选工作表生成含行号诊断的预览。确认时检查来源 SHA-256、预览内容、Tag 项目归属和台账修订，再追加独立版本。 |
 | `CommunicationService.Compare / Locate / Export / DecodeFloat` | 按当前项目内版本 ID 和点位编号读取历史、字段差异、校验来源和导出。解码复用工程计算，仅接收手工提供的两个寄存器。 [字段格式](V5-ALPHA5-COMMUNICATION.md#表头与识别范围) |
+| `HistorianService.Preview / Analyze` | 从项目目录的 CSV、TSV 或文本 DAT 建立带文件哈希的预览。分析显式接收列序号、日期格式、源时区、筛选和间隔阈值，返回统计、逐项诊断和限量实际趋势样本。来源变化时重新预览。 |
+| `HistorianService.InspectConfiguration / Locate / Export` | 静态检查同项目 UFL 配置。原文定位复核 SHA-256。导出版本化 JSON 到指定项目的新文件，保留解析配置和真实来源。 [格式和统计定义](V5-ALPHA5-HISTORIAN.md#判定规则) |
 
 [业务接口、参数和错误](UI-HANDOFF/SERVICE-CONTRACTS.md) · [领域模型](UI-HANDOFF/DATA-MODELS.md) · [统计定义](V5-VALIDATION-METRICS.md)
 

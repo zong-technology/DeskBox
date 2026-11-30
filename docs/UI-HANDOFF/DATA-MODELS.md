@@ -62,3 +62,9 @@
 - `CommunicationCatalog` 按项目保留版本列表、修订令牌及恢复状态。`CommunicationRevision` 有独立 ID、ProjectId、导入时间、人员及快照。
 - 快照沿用 `EngineeringDocument`、`EngineeringSource` 和 `EngineeringRecord`。点位键为资料 `PointId`，原文位置来自实际表格，`TagId` 引用同工程的 Tag。差异报告复用 `EngineeringDiff`。
 - `CommunicationPreview` 包含已验证的文档、字段及诊断，应用服务校验预览完整性、输入来源和台账修订后发布。 [字段表](../V5-ALPHA5-COMMUNICATION.md#表头与识别范围)
+
+## alpha.5.4 历史数据
+
+- `HistorianPreview` 包含 ProjectId、带哈希的来源、列名和前 24 条原始记录。`HistorianMapping` 接受零基列索引及日期格式、源时区、时间和变量筛选、间隔阈值。
+- `HistorianReport` 区分输入和匹配记录数、诊断分类、重复检测覆盖数及间隔可用状态。样本包含 UTC 原点、数值及源行。报告保留文件格式和映射以供重算。
+- `UflInspection` 保留同项目的工程来源、字段、消息、过滤器位置和检查诊断。未分析语句保留在原文。 [模型规则](../V5-ALPHA5-HISTORIAN.md#判定规则)

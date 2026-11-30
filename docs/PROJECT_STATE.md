@@ -6,14 +6,14 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.5.3` 离线通信 Windows 候选，WinForms / .NET Framework 4.8 |
-| Windows 受测源码 | `4fe28afb0e8dcca57cca84c904c123033c83c86e`，从 `5040ea0` 增量开发 |
-| Windows 构建与验收 | GitHub 托管 Windows 运行 `46383132040` 成功。工程数据 74 项，仪表 56 项，安装、升级、回滚及卸载 85 项 |
-| 原生 UI | 100%、125%、150% 各 142 项工程上下文和界面断言，归档 150 张截图 |
+| 最新验收版本 | `5.0.0-alpha.5.4` PI/UFL 离线分析 Windows 候选，WinForms / .NET Framework 4.8 |
+| Windows 受测源码 | `bc2bf0e3834655e35ef7dbe5015ebb4f9fb14b57`，从 `afcb7bb` 增量开发 |
+| Windows 构建与验收 | GitHub 托管 Windows 运行 `46396853675` 成功。PI/UFL 34 项、工程数据 74 项、安装升级回滚及卸载 85 项 |
+| 原生 UI | 100%、125%、150% 各 151 项工程上下文和界面断言，归档 159 张截图 |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
-| 用户可用入口 | 「现场工程 → 通信资料」或统一工程 Tag 的「通信资料」标签 |
+| 用户可用入口 | 「DCS Studio → PI/UFL 分析」或统一工程资料工作台的「PI/UFL」标签 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46383132040) · [本轮验收](V5-ALPHA5-COMMUNICATION.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46396853675) · [本轮验收](V5-ALPHA5-HISTORIAN.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 
@@ -26,6 +26,8 @@ alpha.5.1 接通当前项目的校准到期汇总、跨重启去重、通知快�
 alpha.5.2 支持同项目的仪表、现场事件及验证记录双向查询。机器可读的稳定 ID 和建立版本保存在独立关联文件，撤回记录继续可读，来源跨项目时立即隐藏详情。资产台账和现有同步格式保持兼容。 [关联操作和测试](V5-ALPHA5-INSTRUMENTS.md#alpha52-现场与验证关联)
 
 alpha.5.3 通过标准表格导入 Modbus RTU/TCP 寄存器和 OPC UA 节点资料，按项目保留来源、行级诊断、Tag 关联及历史版本。可离线解码已采集的 FLOAT32 样本。在线诊断及厂商互操作需要独立验收。 [表头、示例和操作](V5-ALPHA5-COMMUNICATION.md)
+
+alpha.5.4 支持分隔历史数据预览、显式列和源时区映射、数据质量与趋势分析、UFL 字段和消息静态检查。数据流式处理，报告保留源文件 SHA-256、行号、列映射、时间范围和覆盖状态。真实厂商导出及运行环境未验收。 [PI/UFL 操作和测试](V5-ALPHA5-HISTORIAN.md)
 
 ## DeskBox 专属规范与 ECO 准备
 
@@ -47,6 +49,6 @@ alpha.5.3 通过标准表格导入 Modbus RTU/TCP 寄存器和 OPC UA 节点资�
 
 ## 下一阶段与本文件维护
 
-alpha.5.3 完成离线通信资料台账。下一批推进 PI/UFL 的离线 CSV、DAT 和 UFL 配置检查，优先交付流式读取、字段和时区映射、行级来源及数据质量报告。工程知识和现场证据按路线继续。任务结束时更新本文件的版本、分支、提交、测试环境、实际结果、数据兼容、阻塞和后续阶段。需要详细复现时链接验收报告，保留历史版本证据。
+alpha.5.4 已完成 PI/UFL 首批离线分析。下一批推进工程知识检索，优先复用本地文档解析与项目边界，输出可定位的页、段、表格或行号。现场证据、故障经验和工作记录按路线继续。任务结束时更新本文件的版本、分支、提交、测试环境、实际结果、数据兼容、阻塞和后续阶段。需要详细复现时链接验收报告，保留历史版本证据。
 
 [路线](ROADMAP.md) · [变更记录](../CHANGELOG.md)

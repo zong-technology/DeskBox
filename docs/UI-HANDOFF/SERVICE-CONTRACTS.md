@@ -48,6 +48,8 @@
 | `InstrumentService.AddLink / WithdrawLink / RestoreLinks` | 人工选择同项目真实来源。写入校验资产、项目和当前存储状态。撤回保存记录人、时间和历史，显式恢复保留原损坏文件。异步界面向全部接口传取消令牌。 |
 | `CommunicationService.Preview / Commit / Read` | 预览输入工程内表格、版本、可选工作表及编码。输出点位、逐行诊断及来源。确认返回独立版本 ID，预览过期或含阻塞项时拒绝写入。读取返回版本列表与只读恢复状态。 |
 | `CommunicationService.Compare / Locate / Export / DecodeFloat / Restore` | 比较两个同项目版本 ID，按点位 ID 定位校验来源。导出只创建新文件。解码使用手工输入，恢复应用到当前项目并保留损坏原件。 [通信字段与状态](../V5-ALPHA5-COMMUNICATION.md) |
+| `HistorianService.Preview / Analyze / InspectConfiguration` | 当前项目目录内的文件、分隔符、表头、编码、显式字段和时区。输出含 SHA-256 的原始行、质量统计、诊断、实际趋势样本或 UFL 声明，均响应取消。 |
+| `HistorianService.Locate / Export` | 来源定位校验项目归属和哈希。报告原子创建，保留时间和列映射，已有文件触发错误。 [统计及错误范围](../V5-ALPHA5-HISTORIAN.md) |
 | `ValidationService.CaptureSource(project, path, location, version, token, type)` | 从工程授权路径获取 SHA-256、相对路径、版本和位置。 |
 | `ValidationService.RecordExecution` | 记录人工测试执行或复验，验证用例及步骤版本，保留旧执行。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |
