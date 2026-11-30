@@ -56,3 +56,9 @@
 - `tag` 连接同项目的稳定 Tag ID。`document` 指向项目内验证文档。
 - `impact` 连接已记录的变更影响与需求、用例、证据或风险。`task` 和 `incident` 通过专用入口关联 Punch Item 与现有模块记录。
 - 测试执行自身保存 TestCaseId 及 TestCaseRevision。证据、偏差和人工审核另外保存实际目标 ID。图和报告须同时读取这些直接引用与追踪边。
+
+## alpha.5.3 通信资料
+
+- `CommunicationCatalog` 按项目保留版本列表、修订令牌及恢复状态。`CommunicationRevision` 有独立 ID、ProjectId、导入时间、人员及快照。
+- 快照沿用 `EngineeringDocument`、`EngineeringSource` 和 `EngineeringRecord`。点位键为资料 `PointId`，原文位置来自实际表格，`TagId` 引用同工程的 Tag。差异报告复用 `EngineeringDiff`。
+- `CommunicationPreview` 包含已验证的文档、字段及诊断，应用服务校验预览完整性、输入来源和台账修订后发布。 [字段表](../V5-ALPHA5-COMMUNICATION.md#表头与识别范围)

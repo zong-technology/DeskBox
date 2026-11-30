@@ -27,6 +27,8 @@
 | `InstrumentService.ReadLinks / AddLink / WithdrawLink / AssetsLinkedTo / RestoreLinks` | 参数以 `ProjectContext` 和取消令牌限定范围。目标种类为 `incident` 或 `validation`，使用来源稳定 ID。历史含创建与撤回记录、建立时版本及实时解析状态。重复活动关联返回原 ID，反查只返回有效关联的仪表 ID。恢复只更新当前项目的关联存储。 |
 | `InstrumentService.VerifyAttachment / Export / Restore` | 按资产 ID 和可选活动 ID 查验来源哈希。普通原件返回项目内路径，已归档证据返回校验成功和空路径。项目根下可生成 CSV 或 XLSX。主台账损坏时显式从上一版恢复。 |
 | `InstrumentService.ReadCalibrationReminder / NotificationStore.UpdateCalibration` | 后台读取指定项目和日期，以最近实际校准和到期状态计算汇总及去重键。通知中心只接收当前项目结果，保留已读或已清理状态。台账备份视图不更新提醒。 |
+| `CommunicationService.Read / Preview / Commit / Restore` | 接收项目与取消令牌。标准表头、文本编码及可选工作表生成含行号诊断的预览。确认时检查来源 SHA-256、预览内容、Tag 项目归属和台账修订，再追加独立版本。 |
+| `CommunicationService.Compare / Locate / Export / DecodeFloat` | 按当前项目内版本 ID 和点位编号读取历史、字段差异、校验来源和导出。解码复用工程计算，仅接收手工提供的两个寄存器。 [字段格式](V5-ALPHA5-COMMUNICATION.md#表头与识别范围) |
 
 [业务接口、参数和错误](UI-HANDOFF/SERVICE-CONTRACTS.md) · [领域模型](UI-HANDOFF/DATA-MODELS.md) · [统计定义](V5-VALIDATION-METRICS.md)
 

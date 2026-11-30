@@ -9,6 +9,7 @@
 | 5.0.0-alpha.5 仪表候选 | `2497092fe0f73509985acb9c3f986111a0ff41df` | 仪表指南、接口和验收记录随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46134844982) · [仪表验收](V5-ALPHA5-INSTRUMENTS.md) |
 | 5.0.0-alpha.5.1 校准提醒候选 | `b3188abdab1133d7aff344eb33e086419d4d09a4` | 校准提醒、原生 UI 及安装记录随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46145171210) · [校准提醒验收](V5-ALPHA5-INSTRUMENTS.md#alpha51-校准到期提醒) |
 | 5.0.0-alpha.5.2 仪表关联候选 | `a206cf251e92009a6ef885489213157dd0582786` | 关联指南、功能矩阵与 UI 交接增量随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46353843216) · [关联验收](V5-ALPHA5-INSTRUMENTS.md#alpha52-现场与验证关联) |
+| 5.0.0-alpha.5.3 离线通信候选 | `4fe28afb0e8dcca57cca84c904c123033c83c86e` | 通信指南、接口、功能矩阵和 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46383132040) · [通信验收](V5-ALPHA5-COMMUNICATION.md#验收) |
 
 ## alpha.2 安装哈希复核
 
@@ -64,3 +65,14 @@ alpha.3 开始前从开发分支得到了上述文档提交，并对工作区已
 | `DeskBox-5.0.0-alpha.5.2-Portable.zip` | `3e8f6c75da699cce8f005fca32db1b0ba0c1e1c98a10d66986e30aa4bf881e04` |
 
 从最终 Windows 运行核对工作流 ZIP 的服务端摘要、安装载荷、原生应用和便携版程序。便携包在工作区组装，使用同一次 Windows 构建的 EXE。 [安装包](https://github.com/zong-technology/DeskBox/actions/runs/46353843216/artifacts/15347283947) · [原生程序](https://github.com/zong-technology/DeskBox/actions/runs/46353843216/artifacts/15348210062) · [本版文档提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-BUILD-PROVENANCE.md)
+
+## alpha.5.3 离线通信候选 SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-alpha.5.3-Setup.exe` | `92b099ec1aa22dd75b9f428b67af2bfd6a7e6140d106ae015a372fae0a9a1485` |
+| `DeskBox.exe` | `acab5504f6f1d03c4f52062275731bed95701847962e3e8bcab1b287e87df26e` |
+| `DeskBox-5.0.0-alpha.5.3-Windows-Setup.zip` | `6859c0f74f5908f93df604d2b8d2ff4f4d7c542eeb898c8c665bc8e5af4c66e0` |
+| `DeskBox-5.0.0-alpha.5.3-Portable.zip` | `3ae7e5a6cdfc2a838500b6e240bd5fb1f93baa392a22d480fae999a81fea7721` |
+
+最终 Windows 运行的 ZIP 服务端摘要、安装报告里的载荷哈希与便携版中的 EXE 均已复核。便携 ZIP 在工作区组装。 [安装包](https://github.com/zong-technology/DeskBox/actions/runs/46383132040/artifacts/15360071903) · [原生候选](https://github.com/zong-technology/DeskBox/actions/runs/46383132040/artifacts/15359218718) · [文档提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-BUILD-PROVENANCE.md)

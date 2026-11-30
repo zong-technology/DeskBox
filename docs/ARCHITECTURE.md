@@ -1,6 +1,6 @@
 # DeskBox 当前架构
 
-以 5.0.0-alpha.4 为当前基线。Windows 候选的受测源码为 `5f9c95c5f5c256082797325fa6f146ad2452bf9a`。各阶段的构建、文档提交、安装哈希及验收证据独立留档。 [基线与产物](V5-BUILD-PROVENANCE.md) · [alpha.4 验收](V5-ALPHA4-VERIFICATION.md) · [Windows 构建](https://github.com/zong-technology/DeskBox/actions/runs/46036702085)
+当前受测源码及运行证据见项目状态。各阶段的构建、文档提交、安装哈希及验收证据独立留档。 [项目状态](PROJECT_STATE.md) · [基线与产物](V5-BUILD-PROVENANCE.md)
 
 ## 职责与依赖
 
@@ -22,6 +22,7 @@
 - 新验证数据按项目写入 `validation/`。元数据记录 Schema、校验和、业务修订及上个快照。证据字节独立保存，衍生件有自己的 ID。落盘和恢复按项目锁保护，证据通过校验后才发布引用它的快照。
 - 人工审核绑定当前授权账户及目标版本。偏差关闭保留实际批准记录 ID。业务修订、运行日志和摘要各有用途，正式电子签名与受监管审计追踪需要部署验证。
 - 统计、RTM、基线和变更影响从台账及实际工程差异计算。历史 ValidationProgress 继续显示阶段计划。AI 协助查阅和生成待审核文字，工程统计由确定性服务计算。
+- 离线通信目录通过 `CommunicationService` 读取已授权表格，复用工程差异、来源校验和本项目 Tag 稳定 ID。`communication-catalog/` 保存完整版本快照，由项目锁、原子写入和校验备份保护。 [通信资料](V5-ALPHA5-COMMUNICATION.md)
 
 [验证指南](V5-ALPHA4-GUIDE.md) · [统计口径](V5-VALIDATION-METRICS.md) · [工程资料指南](V5-ALPHA3-GUIDE.md)
 

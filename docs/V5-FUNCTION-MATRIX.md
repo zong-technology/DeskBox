@@ -11,6 +11,7 @@
 | CSV/XLSX、备份与恢复 | VERIFIED | 业务套件验证真实台账导出、禁止覆盖、损坏回退、并发令牌与应用备份。 |
 | 校准到期通知 | VERIFIED | alpha.5.1 通过 30 天边界、到期与逾期、按项目隔离、重启去重及重新校准清理的业务验收。 |
 | 资产与现场事件或验证记录直接关联 | VERIFIED | alpha.5.2 通过同项目关联、版本追溯、并发去重、撤回与异常恢复检查。Windows 验证实际关联和双向查询入口。 |
+| Modbus RTU/TCP、OPC UA 离线资料台账 | VERIFIED | alpha.5.3 原生 Windows 验证预览、错误拦截、版本、确定性差异、Tag 引用及恢复。在线诊断和其他协议的工程资料留待后续。 [通信资料验收](V5-ALPHA5-COMMUNICATION.md#验收) |
 
 [仪表操作与验收](V5-ALPHA5-INSTRUMENTS.md)
 
