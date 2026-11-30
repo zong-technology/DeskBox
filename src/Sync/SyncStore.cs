@@ -13,7 +13,8 @@ namespace DeskBox.Sync
         private List<SyncRecord> _records;
         private List<SyncQueueItem> _queue;
         private List<SyncConflict> _conflicts;
-        private string RecordsFile { get { return Path.Combine(AppPaths.DataDir, "sync-records.json"); } }
+        private string RecordsFile { get { return RecordPath(AppPaths.DataDir); } }
+        internal static string RecordPath(string dataDirectory) { return Path.Combine(dataDirectory, "sync-records.json"); }
         private string QueueFile { get { return Path.Combine(AppPaths.DataDir, "sync-queue.json"); } }
         private string ConflictsFile { get { return Path.Combine(AppPaths.DataDir, "sync-conflicts.json"); } }
 

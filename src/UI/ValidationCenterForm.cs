@@ -241,6 +241,13 @@ namespace DeskBox.UI
 
         private void ConfigureRecordActions(Type type)
         {
+            if (InstrumentService.SupportsValidationLink(type))
+                Add(actions, "关联仪表…", () =>
+                {
+                    var record = SelectedRecord;
+                    if (record == null || !project.SameScope(activeProject())) return;
+                    InstrumentRegisterForm.Open(this, activeProject, targetKind: InstrumentService.ValidationTarget, targetId: record.Id);
+                });
             bool special = type == typeof(TestExecution) || type == typeof(Evidence) || type == typeof(ReviewRecord) ||
                 type == typeof(TraceLink) || type == typeof(ChangeImpact) || type == typeof(ValidationBaseline);
             if (!special)

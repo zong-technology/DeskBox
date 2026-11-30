@@ -8,6 +8,7 @@ using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Domain;
 using DeskBox.Engineering;
+using DeskBox.Sync;
 
 internal static class InstrumentAcceptance
 {
@@ -127,6 +128,7 @@ internal static class InstrumentAcceptance
                 && service.Read(first, None).Assets.Single().Location == "Fixture skid A"
                 && service.Read(second, None).Assets.Any(item => item.Id == other.Id),
                 "whole-app restore restores both project histories and preserves identities");
+            CheckLinks(service, first, second, asset.Id, other.Id, proof.Id);
 
             Console.WriteLine("PASS " + count + " instrument acceptance checks (isolated synthetic fixtures).");
             return 0;
@@ -139,6 +141,73 @@ internal static class InstrumentAcceptance
     {
         return new InstrumentAsset { Number = "PT-010", Name = "Synthetic pressure transmitter", Kind = "压力变送器",
             Manufacturer = "Fixture", RangeLow = 0, RangeHigh = 10, Unit = "bar", TagId = tag };
+    }
+
+    private static void CheckLinks(InstrumentService service, ProjectContext first, ProjectContext second, string assetId, string otherId, string proofId)
+    {
+        var sync = new SyncStore();
+        var incident = new IncidentDto { Id = "fixture-linked-incident", ProjectId = first.Id, Description = "Observed pressure drift" };
+        sync.UpsertLocal("incident", incident.Id, Json.ToJson(incident), "fixture");
+        var validation = new ValidationService();
+        var requirement = (ValidationRequirement)validation.Save(first, new ValidationRequirement
+            { Number = "URS-001", Stage = "URS", Description = "First project pressure range" }, 0, None);
+        var foreign = validation.Save(second, new ValidationRequirement
+            { Number = requirement.Number, Stage = "URS", Description = "Second project pressure range" }, 0, None);
+        var candidates = service.ReadLinks(first, assetId, None);
+        Check(candidates.Rows.Count == 0 && candidates.Candidates.Select(row => row.Id).OrderBy(x => x)
+            .SequenceEqual(new[] { incident.Id, requirement.Id, proofId }.OrderBy(x => x)), "picker uses the current project's incident, requirement and archive");
+        Throws<InvalidOperationException>(() => service.AddLink(first, assetId, "validation", foreign.Id, None),
+            "foreign requirement with same number rejected");
+        Throws<InvalidOperationException>(() => service.AddLink(second, otherId, "incident", incident.Id, None), "foreign incident rejected");
+        Throws<InvalidOperationException>(() => service.AddLink(first, otherId, "incident", incident.Id, None), "foreign instrument rejected");
+        var simultaneous = Enumerable.Range(0, 4).Select(_ => System.Threading.Tasks.Task.Run(
+            () => service.AddLink(first, assetId, "incident", incident.Id, None))).ToArray();
+        System.Threading.Tasks.Task.WaitAll(simultaneous);
+        var link = simultaneous[0].Result;
+        Check(simultaneous.All(task => task.Result.Id == link.Id) && link.TargetRevisionAtLink == 1 && link.RecordedAt > 0
+            && link.RecordedBy.Length > 0, "concurrent retries preserve one active link and original revision");
+        var trace = service.AddLink(first, assetId, "validation", requirement.Id, None);
+        Check(new InstrumentService().AssetsLinkedTo(first, "validation", requirement.Id, None).Single() == assetId
+            && service.AssetsLinkedTo(second, "validation", requirement.Id, None).Count == 0, "reverse lookup persists and remains project scoped");
+        requirement.Description = "Fixture revision";
+        validation.Save(first, requirement, requirement.Revision, None);
+        var resolved = service.ReadLinks(first, assetId, None).Rows.Single(row => row.Link.Id == trace.Id);
+        Check(resolved.Target.Revision == 2 && resolved.Link.TargetRevisionAtLink == 1, "current source revision resolves without changing the link baseline");
+        var archiveLink = service.AddLink(first, assetId, "validation", proofId, None);
+        Check(service.ReadLinks(first, assetId, None).Rows.Single(row => row.Link.Id == archiveLink.Id).Target.Source.Length > 0,
+            "archive link includes source and hash");
+        incident.ProjectId = second.Id;
+        incident.Description = "Foreign revised description";
+        sync.UpsertLocal("incident", incident.Id, Json.ToJson(incident), "fixture");
+        Check(service.ReadLinks(first, assetId, None).Rows.Single(row => row.Link.Id == link.Id).Target == null &&
+            service.AssetsLinkedTo(first, "incident", incident.Id, None).Count == 0 &&
+            service.AssetsLinkedTo(second, "incident", incident.Id, None).Count == 0, "moved incident is unavailable without disclosing the other project");
+        var withdrawn = service.WithdrawLink(first, assetId, link.Id, None);
+        Check(withdrawn.WithdrawnAt > 0 && withdrawn.WithdrawnBy.Length > 0 &&
+            service.ReadLinks(first, assetId, None).Rows.Any(row => row.Link.Id == link.Id && row.Link.WithdrawnAt > 0),
+            "unavailable incident link can be withdrawn with history");
+        using (var cancel = new CancellationTokenSource())
+        {
+            cancel.Cancel();
+            Throws<OperationCanceledException>(() => service.WithdrawLink(first, assetId, trace.Id, cancel.Token), "cancelled withdrawal leaves active link");
+        }
+        Check(service.AssetsLinkedTo(first, "validation", requirement.Id, None).Single() == assetId, "cancelled link write does not commit");
+        var backup = DataBackupService.CreateBackup("synthetic-links");
+        string path = Directory.GetFiles(Path.Combine(AppPaths.DataDir, "instruments"), "*.links.json").Single();
+        Check(backup.Ok && File.Exists(Path.Combine(backup.Directory, "instruments", Path.GetFileName(path))), "backup contains the separate link sidecar");
+        service.WithdrawLink(first, assetId, trace.Id, None);
+        var relink = service.AddLink(first, assetId, "validation", requirement.Id, None);
+        Check(relink.Id != trace.Id && relink.TargetRevisionAtLink == 2, "re-link creates a new auditable ID");
+        File.WriteAllText(path, "{damaged links");
+        Check(service.ReadLinks(first, assetId, None).Recovered && !service.Read(first, None).Recovered, "damaged link sidecar falls back independently");
+        Throws<InvalidOperationException>(() => service.AddLink(first, assetId, "validation", requirement.Id, None), "recovered link view refuses writes");
+        service.RestoreLinks(first, None);
+        Check(!service.ReadLinks(first, assetId, None).Recovered && File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(path),
+            "*.links.json.damaged-*").Single()) == "{damaged links", "explicit link recovery retains corrupt input");
+        string message;
+        Check(DataBackupService.ScheduleRestore(backup.Directory).Ok && DataBackupService.ApplyPendingRestore(out message) &&
+            service.AssetsLinkedTo(first, "validation", requirement.Id, None).Single() == assetId &&
+            service.ReadLinks(first, assetId, None).Rows.All(row => row.Link.Id != relink.Id), "whole-app restore restores sidecar links with their sources");
     }
 
     private static void CheckReminders(InstrumentService service, Store store, ProjectContext first, ProjectContext second, DateTime today)

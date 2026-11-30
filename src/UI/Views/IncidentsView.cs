@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Engineering;
 using DeskBox.Sync;
@@ -48,7 +49,20 @@ namespace DeskBox.UI.Views
             _filter=new DarkSelect(new[]{"全部状态","待处理","调查中","已解决","已关闭"}){Width=120,Palette=Palette};_filter.SelectedIndex=0;_filter.SelectedIndexChanged+=delegate{ReloadData();};
             var instruments = new DarkButton("仪表资产…") { Name = "instrument-workbench-open", Width = 105, Palette = Palette };
             instruments.Click += delegate { InstrumentRegisterForm.Open(FindForm(), () => _projects.Context); };
-            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,_search,_filter});
+            var linked = new DarkButton("关联仪表…") { Name = "instrument-incident-reverse", Width = 105, Palette = Palette };
+            linked.Click += delegate
+            {
+                var record = _list.SelectedRow == null ? null : _list.SelectedRow.Tag as SyncRecord;
+                var item = record == null ? null : Json.FromJson<IncidentDto>(record.Json);
+                var project = _projects.Context;
+                if (item == null || project == null || item.ProjectId != project.Id)
+                {
+                    _summary.Text = "请在当前工程项目内选择现场事件。";
+                    return;
+                }
+                InstrumentRegisterForm.Open(FindForm(), () => _projects.Context, targetKind: InstrumentService.IncidentTarget, targetId: record.Id);
+            };
+            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,_search,_filter});
             _summary=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=Palette.TextDim};
             _list=new DarkList{Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
             _list.SetColumns(new[]{"状态","级别","项目 / 设备","事件描述","负责人","更新时间"},new[]{90,60,210,340,100,150});

@@ -319,6 +319,45 @@ public static class V5ContextAcceptance
                     "instrument ledger shows the recorded calibration due date");
                 WaitFor(() => records.Rows.Count == 1, "instrument calibration history is visible", true);
                 CaptureWindow(panel, Path.Combine(output, "instrument-ledger-dpi" + dpi + ".png"));
+                var entryButton = Find(panel, "instrument-links-open");
+                Check(entryButton.CanSelect && entryButton.Focus(), "instrument link entry accepts keyboard focus");
+                UseDialog(entryButton, "instrument-links", linked =>
+                {
+                    var filter = (TextBox)Find(linked, "instrument-link-filter");
+                    var add = (Button)Find(linked, "instrument-link-add");
+                    var candidates = (DataGridView)Find(linked, "instrument-link-candidates");
+                    var history = (DataGridView)Find(linked, "instrument-link-history");
+                    WaitFor(() => candidates.Rows.Count == 2, "project link options load", true);
+                    filter.Text = "Issue A";
+                    WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current incident", true);
+                    add.PerformClick();
+                    WaitFor(() => history.Rows.Count == 1, "incident link was saved", true);
+                    filter.Text = "URS-UI";
+                    WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current validation requirement", true);
+                    add.PerformClick();
+                    WaitFor(() => history.Rows.Count == 2, "validation link was saved", true);
+                    filter.Clear();
+                    Check(history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("URS-UI"))
+                        && history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("Issue A")),
+                        "saved sources appear in link history");
+                    CaptureWindow(linked, Path.Combine(output, "instrument-links-dpi" + dpi + ".png"));
+                });
+            });
+            var incidentList = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>()
+                .Single(list => list.Rows.Any(row => row.Tag is SyncRecord));
+            incidentList.SelectIndex(0);
+            UseDialog(Find(workspace, "instrument-incident-reverse"), "instrument-workbench", table =>
+                CheckLinkedAsset(table, "field-event reverse route"));
+            form.SwitchView("validation");
+            UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
+            {
+                var sectionPicker = (ComboBox)Find(panel, "validation-section");
+                var table = (DataGridView)Find(panel, "validation-records");
+                WaitFor(() => sectionPicker.Enabled && table.Rows.Count >= 14, "validation overview reload", true);
+                sectionPicker.SelectedIndex = sectionPicker.FindStringExact("需求管理");
+                WaitFor(() => table.Rows.Count == 1, "validation requirement reload", true);
+                var reverse = Descendants(panel).OfType<Button>().Single(button => button.Text == "关联仪表…");
+                UseDialog(reverse, "instrument-workbench", linked => CheckLinkedAsset(linked, "validation reverse route"));
             });
             var notices = (NotificationStore)Field(form, "_notifications");
             scopes.SetCurrent(b.Id);
@@ -406,6 +445,13 @@ public static class V5ContextAcceptance
             }
             form.Close();
         }
+    }
+
+    private static void CheckLinkedAsset(Form panel, string label)
+    {
+        var table = (DataGridView)Find(panel, "instrument-assets");
+        WaitFor(() => table.Rows.Count == 1, label, true);
+        Check(Convert.ToString(table.Rows[0].Cells[0].Value) == "PT-UI", label + " shows the persisted instrument ID");
     }
 
     private static void VerifyThirdPartyDialog(Control entry, string output, uint dpi, string python)

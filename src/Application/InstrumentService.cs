@@ -13,7 +13,7 @@ using DeskBox.Integration;
 
 namespace DeskBox.AppServices
 {
-    public sealed class InstrumentService
+    public sealed partial class InstrumentService
     {
         private const long MaxDocument = 512L * 1024 * 1024;
         private readonly InstrumentStore store;
@@ -24,6 +24,7 @@ namespace DeskBox.AppServices
 
         public InstrumentService(string dataDirectory)
         {
+            this.dataDirectory = Path.GetFullPath(dataDirectory);
             store = new InstrumentStore(dataDirectory);
             tags = new TagCenter(dataDirectory);
             evidence = new ValidationService(dataDirectory);

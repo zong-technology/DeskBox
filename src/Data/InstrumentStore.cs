@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -14,6 +15,13 @@ namespace DeskBox.Data
         {
             public int Version;
             public string Payload, Sha256;
+        }
+
+        internal sealed class LinkData
+        {
+            public string ProjectId;
+            public List<InstrumentLink> Links = new List<InstrumentLink>();
+            internal bool Recovered;
         }
 
         private readonly string root;
@@ -50,12 +58,7 @@ namespace DeskBox.Data
 
         private static InstrumentRegister Read(string path, string projectId)
         {
-            var envelope = Json.Load<Envelope>(path, null);
-            if (envelope == null) return null;
-            if (envelope.Version > 1) throw new InvalidDataException("仪表台账来自更高版本。");
-            if (envelope.Version != 1 || string.IsNullOrEmpty(envelope.Payload) ||
-                PlcEngineering.Hash(envelope.Payload) != envelope.Sha256) return null;
-            var data = Json.FromJson<InstrumentRegister>(envelope.Payload);
+            var data = ReadEnvelope<InstrumentRegister>(path);
             if (data == null || data.ProjectId != projectId || data.Assets == null || data.History == null || data.Activities == null)
                 return null;
             if (data.Assets.Concat(data.History).Any(asset => asset == null || asset.ProjectId != projectId ||
@@ -77,8 +80,54 @@ namespace DeskBox.Data
 
         internal static void Save(string path, InstrumentRegister data, CancellationToken token, bool backup)
         {
+            SaveEnvelope(path, data, token, backup);
+        }
+
+        internal static LinkData LoadLinks(string path, string projectId)
+        {
+            var current = ReadLinks(path, projectId);
+            if (current != null) return current;
+            var previous = ReadLinks(path + ".bak", projectId);
+            if (previous != null) { previous.Recovered = true; return previous; }
+            if (File.Exists(path) || File.Exists(path + ".bak") || Directory.Exists(path) || Directory.Exists(path + ".bak"))
+                throw new InvalidDataException("无法校验仪表关联，且没有可读取的上一版。原文件已保留。");
+            return new LinkData { ProjectId = projectId };
+        }
+
+        private static LinkData ReadLinks(string path, string projectId)
+        {
+            var data = ReadEnvelope<LinkData>(path);
+            if (data == null || data.ProjectId != projectId || data.Links == null) return null;
+            if (data.Links.Any(link => link == null || link.ProjectId != projectId || !ValidId(link.Id) ||
+                !ValidId(link.AssetId) || string.IsNullOrWhiteSpace(link.TargetId) ||
+                (link.TargetKind != "incident" && link.TargetKind != "validation") || link.TargetRevisionAtLink < 1 ||
+                link.RecordedAt < 1 || string.IsNullOrWhiteSpace(link.RecordedBy) ||
+                (link.WithdrawnAt != 0 && (link.WithdrawnAt < link.RecordedAt || string.IsNullOrWhiteSpace(link.WithdrawnBy))))) return null;
+            if (data.Links.Select(link => link.Id).Distinct().Count() != data.Links.Count ||
+                data.Links.Where(link => link.WithdrawnAt == 0).GroupBy(link => new { link.AssetId, link.TargetKind, link.TargetId })
+                    .Any(group => group.Count() > 1)) return null;
+            return data;
+        }
+
+        internal static void SaveLinks(string path, LinkData data, CancellationToken token, bool backup)
+        {
+            SaveEnvelope(path, data, token, backup);
+        }
+
+        private static T ReadEnvelope<T>(string path) where T : class
+        {
+            var envelope = Json.Load<Envelope>(path, null);
+            if (envelope == null) return null;
+            if (envelope.Version > 1) throw new InvalidDataException("仪表数据来自更高版本。");
+            if (envelope.Version != 1 || string.IsNullOrEmpty(envelope.Payload) ||
+                PlcEngineering.Hash(envelope.Payload) != envelope.Sha256) return null;
+            return Json.FromJson<T>(envelope.Payload);
+        }
+
+        private static void SaveEnvelope<T>(string path, T data, CancellationToken token, bool backup)
+        {
             string payload = Json.ToJson(data);
-            if (payload.Length > 16 * 1024 * 1024) throw new IOException("仪表台账达到单项目容量上限。");
+            if (payload.Length > 16 * 1024 * 1024) throw new IOException("仪表数据达到单项目容量上限。");
             token.ThrowIfCancellationRequested();
             Json.SaveAtomic(path, new Envelope { Version = 1, Payload = payload, Sha256 = PlcEngineering.Hash(payload) }, backup);
         }

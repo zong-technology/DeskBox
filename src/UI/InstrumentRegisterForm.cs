@@ -30,9 +30,12 @@ namespace DeskBox.UI
         private Dictionary<string, string> tagLabels = new Dictionary<string, string>();
         private CancellationTokenSource work;
         private readonly string tagFilter;
+        private readonly string targetKind, targetId;
+        private HashSet<string> matchingAssets;
         private bool binding;
 
-        internal static void Open(IWin32Window owner, Func<ProjectContext> active, string tagFilter = "", bool dueOnly = false)
+        internal static void Open(IWin32Window owner, Func<ProjectContext> active, string tagFilter = "", bool dueOnly = false,
+            string targetKind = null, string targetId = null)
         {
             var project = active();
             if (project == null)
@@ -40,16 +43,19 @@ namespace DeskBox.UI
                 MessageBox.Show(owner, "请先选择工程项目。", "仪表资产");
                 return;
             }
-            using (var form = new InstrumentRegisterForm(project, active, tagFilter, dueOnly)) form.ShowDialog(owner);
+            using (var form = new InstrumentRegisterForm(project, active, tagFilter, dueOnly, targetKind, targetId)) form.ShowDialog(owner);
         }
 
-        private InstrumentRegisterForm(ProjectContext project, Func<ProjectContext> active, string tagFilter, bool dueOnly)
+        private InstrumentRegisterForm(ProjectContext project, Func<ProjectContext> active, string tagFilter, bool dueOnly,
+            string targetKind, string targetId)
         {
             this.project = project;
             this.active = active;
             this.tagFilter = tagFilter;
+            this.targetKind = targetKind;
+            this.targetId = targetId;
             Name = "instrument-workbench";
-            Text = "仪表资产 · " + project.Name + (tagFilter.Length == 0 ? "" : " · 关联 Tag");
+            Text = "仪表资产 · " + project.Name + (targetKind != null ? " · 关联记录" : tagFilter.Length == 0 ? "" : " · 关联 Tag");
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Font;
             MinimumSize = new Size(630, 425);
@@ -57,7 +63,7 @@ namespace DeskBox.UI
             ClientSize = new Size(Math.Min(970, screen.Width - 35), Math.Min(645, screen.Height - 60));
 
             var actions = Bar();
-            Button(actions, "新建", delegate { EditAsset(null); });
+            if (targetKind == null) Button(actions, "新建", delegate { EditAsset(null); });
             Button(actions, "编辑", delegate { if (SelectedAsset != null) EditAsset(SelectedAsset); });
             Button(actions, "设置手册附件…", SetManual);
             Button(actions, "核验或定位手册", delegate { Verify(false); });
@@ -75,6 +81,14 @@ namespace DeskBox.UI
             Button(entryActions, "追加校准…", delegate { Record("calibration"); });
             Button(entryActions, "追加维护…", delegate { Record("maintenance"); });
             Button(entryActions, "核验或定位记录附件", delegate { Verify(true); });
+            var links = new Button { Text = "关联记录…", Name = "instrument-links-open", AutoSize = true };
+            links.Click += delegate
+            {
+                if (work != null || !project.SameScope(active()) || SelectedAsset == null) return;
+                using (var form = new InstrumentLinksForm(project, active, service, SelectedAsset)) form.ShowDialog(this);
+                if (targetKind != null && !IsDisposed) Reload();
+            };
+            entryActions.Controls.Add(links);
             var body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
             body.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
             body.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -144,11 +158,13 @@ namespace DeskBox.UI
             Run("读取仪表台账", token => new
             {
                 Register = service.Read(project, token),
-                Tags = new TagCenter().Snapshot(project, token).Items.ToDictionary(row => row.TagId, row => row.SystemId + " / " + row.TagName)
+                Tags = new TagCenter().Snapshot(project, token).Items.ToDictionary(row => row.TagId, row => row.SystemId + " / " + row.TagName),
+                Matches = targetKind == null ? null : new HashSet<string>(service.AssetsLinkedTo(project, targetKind, targetId, token))
             }, result =>
             {
                 register = result.Register;
                 tagLabels = result.Tags;
+                matchingAssets = result.Matches;
                 ShowAssets(selectId);
             });
         }
@@ -165,7 +181,7 @@ namespace DeskBox.UI
             foreach (var row in register.Assets.OrderBy(item => item.Number, StringComparer.OrdinalIgnoreCase))
             {
                 string tag = TagLabel(row.TagId);
-                if ((tagFilter.Length > 0 && tagFilter != row.TagId) ||
+                if ((matchingAssets != null && !matchingAssets.Contains(row.Id)) || (tagFilter.Length > 0 && tagFilter != row.TagId) ||
                     (row.Number + " " + row.Name + " " + row.Kind + " " + row.SerialNumber + " " + tag)
                         .IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var latest = InstrumentService.LatestCalibration(entries[row.Id]);
@@ -213,7 +229,8 @@ namespace DeskBox.UI
             }
             var row = history.CurrentRow == null ? null : history.CurrentRow.Tag as InstrumentAsset;
             row = row ?? SelectedAsset;
-            details.Text = row == null ? "当前范围没有仪表。" : "资产 ID " + row.Id + " · v" + row.Revision + " · " + row.UpdatedBy
+            details.Text = row == null ? (targetKind == null ? "当前范围没有仪表。" : "当前筛选范围没有关联仪表。可在现场工程的仪表台账中添加关联。")
+                : "资产 ID " + row.Id + " · v" + row.Revision + " · " + row.UpdatedBy
                 + "\r\n" + row.Manufacturer + " " + row.Model + " / " + row.SerialNumber + " / " + row.Location
                 + "\r\n信号 " + row.Signal + " · 量程 " + row.RangeLow + " 至 " + row.RangeHigh + " " + row.Unit
                 + "\r\nTag " + TagLabel(row.TagId) + " " + row.TagId + "\r\n" + DescribeSource(row.Manual);
@@ -383,7 +400,7 @@ namespace DeskBox.UI
             bar.Controls.Add(button);
         }
 
-        private static DataGridView Grid(string name, params string[] columns)
+        internal static DataGridView Grid(string name, params string[] columns)
         {
             var grid = new DataGridView { Name = name, Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false,
                 AllowUserToDeleteRows = false, RowHeadersVisible = false, MultiSelect = false,

@@ -39,4 +39,31 @@ namespace DeskBox.Domain
         public int DueToday { get; internal set; }
         public int DueSoon { get; internal set; }
     }
+
+    public sealed class InstrumentLink
+    {
+        public string Id = "", ProjectId = "", AssetId = "", TargetKind = "", TargetId = "";
+        public string RecordedBy = "", WithdrawnBy = "";
+        public long RecordedAt, WithdrawnAt, TargetRevisionAtLink;
+    }
+
+    public sealed class InstrumentLinkTarget
+    {
+        public string Kind = "", Id = "", Label = "", Status = "", Source = "";
+        public long Revision;
+    }
+
+    public sealed class InstrumentLinkView
+    {
+        public InstrumentLink Link;
+        public InstrumentLinkTarget Target;
+    }
+
+    public sealed class InstrumentLinks
+    {
+        public string ProjectId = "";
+        public List<InstrumentLinkView> Rows = new List<InstrumentLinkView>();
+        public List<InstrumentLinkTarget> Candidates = new List<InstrumentLinkTarget>();
+        public bool Recovered, LinkBackup;
+    }
 }
