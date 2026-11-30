@@ -22,7 +22,7 @@ namespace DeskBox.UI
             AccessibleName = "差异基线版本" };
         private readonly ComboBox communicationCurrent = new ComboBox { Width = 108, DropDownStyle = ComboBoxStyle.DropDownList,
             AccessibleName = "当前浏览版本" };
-        private readonly ListView communicationRows = Grid("通信点位", "点位／状态", "协议／字段", "设备", "离线地址／NodeId", "来源位置");
+        private readonly ListView communicationRows = Grid("通信点位", "点位", "协议", "设备", "离线地址／NodeId", "来源位置");
         private readonly TextBox communicationDetails = Detail("通信资料详情与诊断");
         private readonly List<CommunicationRevision> communicationRevisions = new List<CommunicationRevision>();
         private TabPage communicationTab;
@@ -184,21 +184,36 @@ namespace DeskBox.UI
 
         private void RenderCommunicationRows()
         {
+            string query = communicationFilter.Text.Trim();
+            var headers = communicationDiff == null ? new[] { "点位", "协议", "设备", "离线地址／NodeId", "来源位置" } :
+                new[] { "点位", "变更状态", "变更字段", "旧值 → 新值", "来源位置" };
+            for (int i = 0; i < headers.Length; i++) communicationRows.Columns[i].Text = headers[i];
             if (communicationDiff != null)
             {
-                string term = communicationFilter.Text.Trim();
-                Rows(communicationRows, communicationDiff.Changes.Where(row => (row.Key + " " + row.Field + " " + row.State)
-                    .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0).Take(500).Select(row => Entry(row, row.Key, row.State,
+                var changes = communicationDiff.Changes.Where(row => (row.Key + " " + row.Field + " " + row.State + " " + ChangeLabel(row.State))
+                    .IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+                Rows(communicationRows, changes.Take(500).Select(row => Entry(row, row.Key, ChangeLabel(row.State),
                         row.Field, row.Before + " → " + row.After, row.BeforeLocation + " → " + row.AfterLocation)));
+                ShowFilterResult(query, changes.Count);
                 return;
             }
             var doc = communicationPreview != null ? communicationPreview.Document : CurrentCommunication == null ? null : CurrentCommunication.Document;
-            var query = communicationFilter.Text.Trim();
             var matching = doc == null ? new List<EngineeringRecord>() : doc.Records.Where(row =>
                 (row.Name + " " + row.Kind + " " + row.Parent + " " + Address(row) + " " + row.Fields["TagId"])
                     .IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             Rows(communicationRows, matching.Take(500).Select(row => Entry(row, row.Name, row.Kind, row.Parent, Address(row), row.Location)));
-            if (matching.Count > 500) status.Text = "符合 " + matching.Count + " 项，显示前 500 项。可继续缩小筛选范围。";
+            ShowFilterResult(query, matching.Count);
+        }
+
+        private void ShowFilterResult(string query, int count)
+        {
+            if (count > 500) status.Text = "符合 " + count + " 项，显示前 500 项。可继续缩小筛选范围。";
+            else if (query.Length > 0) status.Text = count == 0 ? "没有匹配项。可清除筛选条件。" : "符合 " + count + " 项。";
+        }
+
+        private static string ChangeLabel(string state)
+        {
+            return state == "added" ? "新增" : state == "removed" ? "删除" : "修改";
         }
 
         private static string Address(EngineeringRecord row)
@@ -225,7 +240,7 @@ namespace DeskBox.UI
             else if (communicationDiff != null && communicationRows.SelectedItems.Count > 0)
             {
                 var change = (EngineeringDelta)communicationRows.SelectedItems[0].Tag;
-                communicationDetails.Text = change.Key + " · " + change.State + " · " + change.Field + "\r\n" +
+                communicationDetails.Text = change.Key + " · " + ChangeLabel(change.State) + " · " + change.Field + "\r\n" +
                     communicationDiff.Before.Document + " · " + change.BeforeLocation + "\r\n" + change.Before + "\r\n\r\n" +
                     communicationDiff.After.Document + " · " + change.AfterLocation + "\r\n" + change.After;
             }

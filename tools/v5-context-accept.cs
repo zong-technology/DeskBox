@@ -463,10 +463,12 @@ public static class V5ContextAcceptance
         string head = "PointId,Protocol,Device,UnitId,Table,Offset,Width,NodeId,DataType,ByteOrder\r\n";
         string v1 = Path.Combine(project.Root, "communication-ui-r1.csv");
         string v2 = Path.Combine(project.Root, "communication-ui-r2.csv");
+        string invalid = Path.Combine(project.Root, "communication-ui-invalid.csv");
         string modbus = "Pressure,Modbus TCP,Test rig,1,holding,0,2,,FLOAT32,CDAB\r\n";
         string opc = "Flow,OPC UA,Test rig,,,,,ns=2;s=Flow,Double,\r\n";
         File.WriteAllText(v1, head + modbus + opc);
         File.WriteAllText(v2, head + modbus.Replace("holding,0", "holding,14") + opc);
+        File.WriteAllText(invalid, head + modbus.Replace("holding,0,2", "holding,65535,2"));
         UseDialog(Find(workspace, "communication-workbench-open"), "engineering-data-dialog", panel =>
         {
             var file = (TextBox)Find(panel, "communication-path");
@@ -478,8 +480,12 @@ public static class V5ContextAcceptance
             var details = (TextBox)Find(panel, "communication-details");
             WaitFor(() => !Find(panel, "engineering-data-cancel").Enabled && details.Text.Contains("PointId"), "communication empty state loads", true);
             Check(file.CanSelect && file.Focus(), "communication source field is keyboard accessible");
-            file.Text = v1;
             version.Text = "R1";
+            file.Text = invalid;
+            preview.PerformClick();
+            WaitFor(() => details.Text.Contains("L2") && details.Text.Contains("65535"), "range error shows source row in the native preview", true);
+            Check(!add.Enabled, "invalid communication preview blocks confirmation");
+            file.Text = v1;
             preview.PerformClick();
             WaitFor(() => add.Enabled && rows.Items.Count == 2, "communication preview validates actual Modbus and OPC source", true);
             add.PerformClick();
@@ -500,6 +506,8 @@ public static class V5ContextAcceptance
             ((Button)Find(panel, "communication-compare")).PerformClick();
             WaitFor(() => rows.Items.Count == 1 && rows.Items[0].SubItems[2].Text == "Offset", "communication diff shows changed offset", true);
             Check(rows.Items[0].SubItems[3].Text == "0 → 14", "communication diff identifies both field values");
+            Check(rows.Columns[2].Text == "变更字段" && rows.Columns[3].Text == "旧值 → 新值",
+                "communication diff labels field and value columns");
             CaptureWindow(panel, Path.Combine(output, "communication-diff-dpi" + dpi + ".png"));
         });
     }

@@ -56,7 +56,7 @@ namespace DeskBox.UI
             project = scope;
             active = current;
             Name = "engineering-data-dialog";
-            Text = (category == null ? "统一工程 Tag" : category + " · 只读资料") + " · " + scope.Name;
+            Text = (category == "通信资料" ? "离线通信资料" : category == null ? "统一工程 Tag" : category + " · 只读资料") + " · " + scope.Name;
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(960, 630);
