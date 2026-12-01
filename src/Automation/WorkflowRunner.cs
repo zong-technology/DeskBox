@@ -6,6 +6,8 @@ using System.Text;
 using System.Threading;
 using DeskBox.Ai;
 using DeskBox.Core;
+using DeskBox.Engineering;
+using DeskBox.Integration;
 
 namespace DeskBox.Automation
 {
@@ -166,11 +168,34 @@ namespace DeskBox.Automation
                 NodeRecords = new List<NodeRecord>()
             };
 
+            if (wf != null && !string.IsNullOrEmpty(wf.ProjectId))
+            {
+                run.Message = "项目流程需要工程授权。";
+                return run;
+            }
+            return RunNodes(wf, nodes, run, null, null, null, CancellationToken.None);
+        }
+
+        internal void RunScoped(Workflow workflow, WorkflowRun run, ProjectContext project, Action requireScope,
+            Func<string, bool> confirm, CancellationToken token)
+        {
+            var nodes = workflow.Nodes.Where(node => node != null && node.Enabled).ToArray();
+            if (nodes.Any(node => node.Type != "action" || !new[] { "search", "read", "write" }.Contains(node.Kind)))
+                throw new InvalidOperationException("项目流程仅支持本机资料检索、文本读取与清单保存。");
+            if (nodes.Take(nodes.Length - 1).Any(node => node.Kind == "write"))
+                throw new InvalidOperationException("项目流程只允许在最后一个节点保存新文件。");
+            RunNodes(workflow, workflow.Nodes, run, project, requireScope, confirm, token);
+        }
+
+        private WorkflowRun RunNodes(Workflow wf, List<WorkflowNode> nodes, WorkflowRun run, ProjectContext project,
+            Action requireScope, Func<string, bool> confirm, CancellationToken token)
+        {
+            bool dryRun = run.DryRun;
             bool acquired = false;
-            var cts = new CancellationTokenSource();
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
             try
             {
-                acquired = _gate.Wait(TimeSpan.FromSeconds(30));
+                acquired = _gate.Wait(TimeSpan.FromSeconds(30), cts.Token);
                 if (!acquired)
                 {
                     run.Ok = false;
@@ -207,7 +232,7 @@ namespace DeskBox.Automation
                     }
 
                     int attempts = 0;
-                    int maxAttempts = Math.Max(1, Math.Min(3, node.Retries + 1));
+                    int maxAttempts = project == null ? Math.Max(1, Math.Min(3, node.Retries + 1)) : 1;
                     Exception lastEx = null;
                     bool ok = false;
                     var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -219,7 +244,13 @@ namespace DeskBox.Automation
                         sw.Restart();
                         try
                         {
-                            ok = ExecuteNode(wf, node, ctx, dryRun, cts.Token, rec, out output);
+                            if (project == null) ok = ExecuteNode(wf, node, ctx, dryRun, cts.Token, rec, out output);
+                            else
+                            {
+                                requireScope();
+                                output = ExecuteScopedNode(project, node, ctx, dryRun, requireScope, confirm, cts.Token, rec);
+                                ok = true;
+                            }
                             lastEx = null;
                             break;
                         }
@@ -241,12 +272,12 @@ namespace DeskBox.Automation
                     rec.Attempts = attempts;
                     rec.ElapsedMs = sw.ElapsedMilliseconds;
                     rec.Ok = ok;
-                    rec.Error = lastEx != null ? Shorten(lastEx.Message, 200) : "";
+                    rec.Error = lastEx == null ? "" : Shorten(project == null ? lastEx.Message : lastEx.Message.Replace(project.Root, "."), 200);
                     if (string.IsNullOrEmpty(rec.OutputSummary)) rec.OutputSummary = Shorten(output, 400);
                     run.NodeRecords.Add(rec);
                     run.Steps.Add(rec.Describe());
 
-                    if (cts.IsCancellationRequested)
+                    if (cts.IsCancellationRequested && !(project != null && node.Kind == "write" && ok && !dryRun))
                     {
                         run.Cancelled = true;
                         run.Ok = false;
@@ -258,7 +289,7 @@ namespace DeskBox.Automation
                     {
                         run.Ok = false;
                         var mode = _store != null ? _store.Settings.WorkflowFailMode : "stop";
-                        if (string.Equals(mode, "skip", StringComparison.OrdinalIgnoreCase))
+                        if (project == null && string.Equals(mode, "skip", StringComparison.OrdinalIgnoreCase))
                         {
                             run.Steps.Add("节点失败，按设置跳过并继续");
                             ctx.LastOk = false;
@@ -269,15 +300,23 @@ namespace DeskBox.Automation
                     }
 
                     ctx.LastOk = true;
-                    if (!string.IsNullOrEmpty(output)) ctx.LastOutput = output;
+                    if (project != null || !string.IsNullOrEmpty(output)) ctx.LastOutput = output;
                 }
 
                 if (string.IsNullOrEmpty(run.Message))
                 {
-                    run.Ok = true;
                     run.Affected = run.NodeRecords.Count(r => r.Ok && !r.Skipped);
-                    run.Message = (dryRun ? "预演完成，未执行实际写入。" : "执行完成。") + "成功节点 " + run.Affected + " 个";
+                    run.Cancelled = cts.IsCancellationRequested && !run.NodeRecords.Any(record => record.Kind == "write" && record.Ok && !dryRun);
+                    run.Ok = !run.Cancelled && run.NodeRecords.All(record => record.Ok || record.Skipped);
+                    run.Message = run.Cancelled ? "已取消工作流。" :
+                        (run.Ok ? (dryRun ? "预演完成，未执行实际写入。" : "执行完成。") : "执行结束，存在失败节点。") + "成功节点 " + run.Affected + " 个";
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                run.Cancelled = true;
+                run.Ok = false;
+                run.Message = "已取消工作流。";
             }
             catch (Exception ex)
             {
@@ -293,13 +332,74 @@ namespace DeskBox.Automation
 
             try
             {
-                if (_store != null)
+                if (_store != null && project == null)
                     _store.Log(run.Ok ? "info" : "warn", "automation",
                         "工作流「" + run.WorkflowName + "」" + (run.DryRun ? "[预演]" : "") + "：" + run.Message
                         + " · 节点 " + run.NodeRecords.Count + " 个 · " + run.Id);
             }
             catch { }
             return run;
+        }
+
+        private static string ExecuteScopedNode(ProjectContext project, WorkflowNode node, WorkflowContext context, bool dryRun,
+            Action requireScope, Func<string, bool> confirm, CancellationToken token, NodeRecord record)
+        {
+            token.ThrowIfCancellationRequested();
+            if (node.Kind == "search")
+            {
+                string root = node.Get("root", "."), pattern = node.Get("pattern", "*");
+                ScopedWorkflowPath.ValidatePattern(pattern);
+                string directory = ScopedWorkflowPath.Resolve(project, root);
+                record.InputSummary = root + " / " + pattern;
+                var files = new List<string>();
+                foreach (var file in Directory.EnumerateFiles(directory, pattern, SearchOption.TopDirectoryOnly))
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (project.CanAccessPath(file)) files.Add(EngineeringFiles.Relative(project, file));
+                }
+                files.Sort(StringComparer.OrdinalIgnoreCase);
+                context.Files = files.Take(200).ToList();
+                record.OutputSummary = "匹配 " + files.Count + " 个项目文件，列出 " + context.Files.Count + " 个。";
+                return files.Count == 0 ? "没有匹配的项目文件。" : string.Join(Environment.NewLine, context.Files);
+            }
+            string relative = node.Kind == "read" ? node.Get("input", "") : node.Get("path", "");
+            if (node.Kind == "read")
+            {
+                string path = ScopedWorkflowPath.Output(project, relative);
+                record.InputSummary = relative;
+                // Raw file text is available downstream but is omitted from the receipt.
+                using (var reader = new StreamReader(path))
+                {
+                    var buffer = new char[16001];
+                    int count = reader.ReadBlock(buffer, 0, buffer.Length);
+                    token.ThrowIfCancellationRequested();
+                    if (count == buffer.Length) throw new IOException("文本超过 16000 字符。");
+                    record.OutputSummary = "读取 " + count + " 个字符。";
+                    return new string(buffer, 0, count);
+                }
+            }
+            string output = ScopedWorkflowPath.Output(project, relative);
+            if (!Directory.Exists(Path.GetDirectoryName(output))) throw new DirectoryNotFoundException("请选择已存在的项目输出目录。");
+            if (File.Exists(output) || Directory.Exists(output)) throw new IOException("输出文件已存在，请选择其它文件名。");
+            string content = context.Render(node.Get("input", "{{prev}}"));
+            if (content.Length > 200000) throw new IOException("输出超过 200000 字符。");
+            record.InputSummary = relative;
+            if (dryRun)
+                record.OutputSummary = "预演将新建 " + relative + "（" + content.Length + " 字符）。";
+            else
+            {
+                if (confirm == null || !confirm("在工程「" + project.Name + "」中新建 " + relative + "？"))
+                    throw new UnauthorizedAccessException("未获得人工写入确认。");
+                token.ThrowIfCancellationRequested();
+                requireScope();
+                EngineeringFiles.Export(project, output, stream =>
+                {
+                    using (var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, true)) writer.Write(content);
+                    requireScope();
+                }, token);
+                record.OutputSummary = "已保存 " + relative + "（" + content.Length + " 字符）。";
+            }
+            return content;
         }
 
         private bool ExecuteNode(Workflow wf, WorkflowNode node, WorkflowContext ctx, bool dryRun, CancellationToken ct, NodeRecord rec, out string output)

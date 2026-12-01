@@ -36,6 +36,7 @@ namespace DeskBox.Automation
         public List<WorkflowNode> Nodes = new List<WorkflowNode>();
         public string Description = "";
         public bool UseNodes = false;
+        public string ProjectId = "", ProjectRoot = "";
     }
 
     public class WorkflowRun
@@ -52,10 +53,12 @@ namespace DeskBox.Automation
         public bool Cancelled = false;
         public List<NodeRecord> NodeRecords = new List<NodeRecord>();
         public long ElapsedMs = 0;
+        public string ProjectId = "", ReceiptState = "";
+        public long FinishedAt;
     }
 
     /// <summary>声明式自动化：触发器 → 条件 → 动作，全部真实执行并记录；删除类动作只能进备份目录。</summary>
-    public class WorkflowEngine
+    public partial class WorkflowEngine
     {
         private readonly Store _store;
         private Timer _timer;
@@ -86,7 +89,11 @@ namespace DeskBox.Automation
         public WorkflowEngine(Store store, WorkspaceStore projects)
         {
             _store = store;
-            if (projects != null) ReportSchedules = new ProjectReportScheduleService(projects, AppPaths.DataDir);
+            if (projects != null)
+            {
+                ReportSchedules = new ProjectReportScheduleService(projects, AppPaths.DataDir);
+                InitializeProjectWorkflows(projects, AppPaths.DataDir);
+            }
             Load();
             try
             {
@@ -100,7 +107,7 @@ namespace DeskBox.Automation
         /// <summary>v2 执行：按 Nodes 顺序执行，支持数据传递/取消/超时/失败策略/重试。</summary>
         public WorkflowRun RunV2(string workflowId, bool dryRun)
         {
-            var wf = Workflows.FirstOrDefault(w => w.Id == workflowId);
+            var wf = ListFor(null).FirstOrDefault(w => w.Id == workflowId);
             if (wf == null)
                 return new WorkflowRun { Id = "r_none", Ok = false, Message = "工作流不存在：" + workflowId, Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds() };
             if (wf.Nodes == null || wf.Nodes.Count == 0)
@@ -145,7 +152,7 @@ namespace DeskBox.Automation
         /// <summary>复制工作流（含节点）。</summary>
         public Workflow Copy(string workflowId)
         {
-            var src = Workflows.FirstOrDefault(w => w.Id == workflowId);
+            var src = ListFor(null).FirstOrDefault(w => w.Id == workflowId);
             if (src == null) return null;
             var copy = new Workflow
             {
@@ -231,7 +238,7 @@ namespace DeskBox.Automation
         /// <summary>执行（dryRun=true 只出计划，不动文件）。</summary>
         public WorkflowRun Run(string workflowId, bool dryRun)
         {
-            var wf = Workflows.FirstOrDefault(w => w.Id == workflowId);
+            var wf = ListFor(null).FirstOrDefault(w => w.Id == workflowId);
             var run = new WorkflowRun
             {
                 Id = "run_" + Guid.NewGuid().ToString("N").Substring(0, 8),

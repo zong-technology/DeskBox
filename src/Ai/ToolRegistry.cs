@@ -339,8 +339,9 @@ namespace DeskBox.Ai
             {
                 if (ctx.Workflows == null) return ToolResult.Fail("自动化引擎不可用");
                 string name; a.TryGetValue("name", out name);
-                var wf = ctx.Workflows.Workflows.FirstOrDefault(w => w.Name == name)
-                      ?? ctx.Workflows.Workflows.FirstOrDefault(w => w.Name.IndexOf(name ?? "", StringComparison.OrdinalIgnoreCase) >= 0);
+                var definitions = ctx.Workflows.ListFor(null);
+                var wf = definitions.FirstOrDefault(w => w.Name == name)
+                      ?? definitions.FirstOrDefault(w => w.Name.IndexOf(name ?? "", StringComparison.OrdinalIgnoreCase) >= 0);
                 if (wf == null) return ToolResult.Fail("找不到工作流：" + name);
                 var useNodes = wf.Nodes != null && wf.Nodes.Count > 0;
                 var dry = useNodes ? ctx.Workflows.RunV2(wf.Id, true) : ctx.Workflows.Run(wf.Id, true);

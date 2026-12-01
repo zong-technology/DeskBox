@@ -97,7 +97,7 @@ namespace DeskBox.Ai
                 if(!ValidProject(ctx,item.ProjectId))return ToolResult.Fail("项目ID无效，请先project.list");
                 ctx.Sync.SaveIncident(item,version);Refresh(ctx);return ToolResult.Success("事件已更新，将通过现有同步服务回传手机");
             }
-            if(Name=="workflow.list")return ctx.Workflows==null?ToolResult.Fail("工作流服务未就绪"):ToolResult.Success(Json.ToJson(ctx.Workflows.Workflows.Select(w=>new{w.Id,w.Name,w.Enabled,w.Trigger,w.IntervalMinutes}).ToArray()));
+            if(Name=="workflow.list")return ctx.Workflows==null?ToolResult.Fail("工作流服务未就绪"):ToolResult.Success(Json.ToJson(ctx.Workflows.ListFor(null).Select(w=>new{w.Id,w.Name,w.Enabled,w.Trigger,w.IntervalMinutes}).ToArray()));
             if (Name == "tia.read")
                 return ctx.TiaRead == null ? ToolResult.Fail("当前入口未提供博图上下文") : ToolResult.Success(ctx.TiaRead(Get(args, "name")));
             if(Name=="app.navigate")

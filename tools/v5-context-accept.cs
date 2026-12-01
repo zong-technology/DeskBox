@@ -424,6 +424,7 @@ public static class V5ContextAcceptance
             VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
             VerifyWorkReportUi(form, workspace, scopes, output, dpi);
             VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
+            VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
 
             foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
                 new Size(2560, 1440), new Size(3840, 2160) })
@@ -697,6 +698,37 @@ public static class V5ContextAcceptance
         scopes.SetCurrent("");
         Check(!entry.Enabled, "work report action is disabled without a project");
         scopes.SetCurrent(a.Id);
+    }
+
+    private static void VerifyProjectWorkflowUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        main.SwitchView("automation");
+        var create = Find(workspace, "project-workflow-create");
+        var rows = (DarkList)Find(workspace, "workflow-list");
+        var preview = Find(workspace, "workflow-preview");
+        var history = (ComboBox)Find(workspace, "workflow-receipts");
+        string relative = "synthetic-workflow-output.txt";
+        UseDialog(create, "project-workflow-form", window =>
+        {
+            Find(window, "project-workflow-name").Text = "Synthetic engineering inventory";
+            Find(window, "project-workflow-pattern").Text = "*.csv";
+            Find(window, "project-workflow-output").Text = relative;
+            CaptureWindow(window, Path.Combine(output, "project-workflow-create-dpi" + dpi + ".png"));
+            ((Button)Find(window, "project-workflow-form-save")).PerformClick();
+        });
+        var selected = (DeskBox.Automation.Workflow)rows.SelectedRow.Tag;
+        Check(rows.Rows.Count == 1 && selected.ProjectId == scopes.Context.Id, "new definition is selected under the current project only");
+        Press(preview, Keys.Enter);
+        WaitFor(() => history.Items.Count == 1 && preview.Enabled, "scoped preview written to durable receipts", true);
+        Check(history.Items[0].ToString().Contains("已完成") && history.Items[0].ToString().Contains("r_") &&
+            !File.Exists(Path.Combine(scopes.Context.Root, relative)), "preview displays a stable receipt without a file write");
+        CaptureWindow(main, Path.Combine(output, "project-workflow-receipt-dpi" + dpi + ".png"));
+        string active = scopes.Context.Id;
+        scopes.SetCurrent(b.Id);
+        WaitFor(() => rows.Rows.Count == 0 && history.Items.Count == 0, "workflow list and preview clear on project change", true);
+        Check(!preview.Enabled, "another project's selected workflow cannot be previewed");
+        scopes.SetCurrent(active);
+        WaitFor(() => rows.Rows.Count == 1 && history.Items.Count == 1, "workflow receipt returns with original project", true);
     }
 
     private static void VerifyReportScheduleUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)

@@ -257,7 +257,8 @@ namespace DeskBox.UI.Views
             if (_engine == null) return;
             var selected = SelectedId();
             var rows = new List<ListRow>();
-            foreach (var w in _engine.Workflows)
+            var definitions = _engine.ListFor(null);
+            foreach (var w in definitions)
                 rows.Add(new ListRow
                 {
                     Icon = w.Enabled ? "⚡" : "·",
@@ -275,14 +276,14 @@ namespace DeskBox.UI.Views
                     Accent = r.Ok ? (Color?)null : Color.FromArgb(248, 113, 113)
                 });
             _runList.SetRows(runs);
-            _status.Text = _engine.Workflows.Count + " 个工作流 · " + _engine.Runs.Count + " 次运行记录";
+            _status.Text = definitions.Count + " 个工作流 · " + _engine.Runs.Count + " 次运行记录";
             ReloadGraph();
         }
 
         private void ReloadGraph()
         {
             if (_graph == null || _engine == null) return;
-            var id = SelectedId(); var workflow = _engine.Workflows.FirstOrDefault(x => x.Id == id);
+            var id = SelectedId(); var workflow = _engine.ListFor(null).FirstOrDefault(x => x.Id == id);
             _graph.SetWorkflow(workflow, _engine.Runs.FirstOrDefault(x => x.WorkflowId == id));
         }
 
@@ -397,7 +398,7 @@ namespace DeskBox.UI.Views
             if (_engine == null) return;
             var id = SelectedId();
             if (id == null) { _status.Text = "先选中一个工作流"; return; }
-            var wf = _engine.Workflows.FirstOrDefault(w => w.Id == id);
+            var wf = _engine.ListFor(null).FirstOrDefault(w => w.Id == id);
             if (wf == null) return;
             if (!dry)
             {
@@ -439,7 +440,7 @@ namespace DeskBox.UI.Views
         {
             var id = SelectedId();
             if (_engine == null || id == null) { _status.Text = "先选中一个工作流"; return; }
-            var wf = _engine.Workflows.FirstOrDefault(w => w.Id == id);
+            var wf = _engine.ListFor(null).FirstOrDefault(w => w.Id == id);
             if (wf == null) return;
             wf.Enabled = !wf.Enabled;
             _engine.Save();
