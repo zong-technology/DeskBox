@@ -55,7 +55,7 @@ internal static class V5ReportPlanAcceptance
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error);
+            Console.WriteLine(error);
             Console.WriteLine("V5 report scheduling: PASS " + passed + " / FAIL 1");
             return 1;
         }
@@ -172,7 +172,7 @@ internal static class V5ReportPlanAcceptance
         var project = Add(projects, Path.Combine(root, "cancel-running"));
         service.Configure(project, false, 0, true, 480, Slot.AddMinutes(-1), None);
         var hash = PlcEngineering.Hash(project.Id).Substring(0, 32);
-        var validation = Path.Combine(AppPaths.DataDir, "validation", hash);
+        var validation = Path.GetFullPath(Path.Combine(AppPaths.DataDir, "validation", hash));
         if (Path.DirectorySeparatorChar == '\\') validation = validation.ToUpperInvariant();
         var ledger = Path.Combine(AppPaths.DataDir, "project-report-plans", hash, "daily.json");
         using (var blocked = new Mutex(false, "DeskBox.Validation." + PlcEngineering.Hash(validation)))
@@ -182,15 +182,15 @@ internal static class V5ReportPlanAcceptance
             var attempt = Task.Run(() => service.RunDue(project, false, Slot, Zone, cancellation.Token));
             try
             {
-                Check(SpinWait.SpinUntil(() =>
+                bool claimed = false;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                while (watch.Elapsed < TimeSpan.FromSeconds(6) && !attempt.IsCompleted)
                 {
-                    using (var stream = new FileStream(ledger, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-                    using (var reader = new StreamReader(stream))
-                    {
-                        var envelope = Json.FromJson<Envelope>(reader.ReadToEnd());
-                        return envelope != null && envelope.Payload.Contains("\"State\":\"running\"");
-                    }
-                }, TimeSpan.FromSeconds(6)), "slot claim is durable while validation storage is busy");
+                    if (File.Exists(ledger + ".bak") && ClaimPresent(ledger)) { claimed = true; break; }
+                    Thread.Sleep(20);
+                }
+                if (attempt.IsFaulted) throw attempt.Exception.GetBaseException();
+                Check(claimed, "slot claim is durable while validation storage is busy");
                 cancellation.Cancel();
                 Check(attempt.Wait(TimeSpan.FromSeconds(6)) && attempt.Result.State == "cancelled" &&
                     !Directory.Exists(Output(project)), "running schedule cancels while waiting on validation data, before any publication");
@@ -199,6 +199,20 @@ internal static class V5ReportPlanAcceptance
             }
             finally { cancellation.Cancel(); blocked.ReleaseMutex(); }
         }
+    }
+
+    private static bool ClaimPresent(string ledger)
+    {
+        try
+        {
+            using (var stream = new FileStream(ledger, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(stream))
+            {
+                var envelope = Json.FromJson<Envelope>(reader.ReadToEnd());
+                return envelope != null && envelope.Payload.Contains("\"State\":\"running\"");
+            }
+        }
+        catch (IOException) { return false; }
     }
 
     private static void CheckClock(string root, WorkspaceStore projects, Store app, ProjectReportScheduleService service)
