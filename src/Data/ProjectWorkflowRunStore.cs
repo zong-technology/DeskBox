@@ -17,7 +17,7 @@ namespace DeskBox.Data
     {
         private const int Schema = 1;
         private const int HistoryLimit = 100;
-        private const int TimestampLength = 19;
+        private const int TimestampLength = 15;
         private static readonly ConcurrentDictionary<string, byte> Active = new ConcurrentDictionary<string, byte>(
             Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         private static readonly int ProcessId;
@@ -133,34 +133,32 @@ namespace DeskBox.Data
 
         private T Access<T>(string projectId, string workflowId, CancellationToken token, Func<string, T> operation)
         {
-            var project = ProjectPath(projectId);
-            var directory = Path.Combine(project, Key(workflowId));
-            return ValidationStore.WithDirectory(project, token, locked =>
+            var directory = DirectoryFor(projectId, workflowId);
+            return ValidationStore.WithDirectory(directory, token, locked =>
             {
                 RequireOrdinary(root);
                 RequireOrdinary(locked);
-                RequireOrdinary(directory);
-                return operation(directory);
+                return operation(locked);
             });
         }
 
         private string RecordPath(WorkflowRun run)
         {
-            return Path.Combine(ProjectPath(run.ProjectId), Key(run.WorkflowId), FileName(run));
+            return Path.Combine(DirectoryFor(run.ProjectId, run.WorkflowId), FileName(run));
         }
 
-        private string ProjectPath(string projectId) { return Path.Combine(root, Key(projectId)); }
-
-        private static string Key(string value)
+        private string DirectoryFor(string projectId, string workflowId)
         {
-            if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("需要有效的工程与工作流 ID。");
-            // Both IDs are also checked inside the envelope. Compact keys preserve room for the Windows profile path.
-            return PlcEngineering.Hash(value).Substring(0, 24);
+            if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(workflowId))
+                throw new ArgumentException("需要有效的工程与工作流 ID。");
+            // Use one directory level so both the profile and backup staging paths fit on Windows.
+            string key = PlcEngineering.Hash(Json.ToJson(new[] { projectId, workflowId })).Substring(0, 32);
+            return Path.Combine(root, key);
         }
 
         private static string FileName(WorkflowRun run)
         {
-            return run.Ts.ToString("D19", CultureInfo.InvariantCulture) + "-" + run.Id + ".json";
+            return run.Ts.ToString("D" + TimestampLength, CultureInfo.InvariantCulture) + "-" + run.Id + ".json";
         }
 
         private static bool ValidFile(string name)
