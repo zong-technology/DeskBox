@@ -15,7 +15,7 @@
 | PI 历史数据预览和质量报告 | VERIFIED | alpha.5.4 原生 Windows 与 Mono 验证分隔文本、DAT、时区和列映射、数据质量、趋势、行级出处及 JSON 导出。 [专项验收](V5-ALPHA5-HISTORIAN.md#验收) |
 | UFL 配置 | PARTIAL | alpha.5.4 已实现静态字段及消息检查、有行号的诊断和报告。厂商环境中的脚本语义和实际归档等待独立验收。 [支持范围](V5-ALPHA5-HISTORIAN.md#ufl-静态检查) |
 | 项目工程知识正文检索 | VERIFIED | alpha.5.5 Windows 原生候选运行 `46472474963`：本地检索服务 10/10、UTF-8 BOM 管道夹具通过、96/120/144 DPI 下工程上下文 UI 各 152 项通过。支持当前项目内本地多词检索、词项相关度排序、PDF 页/Word 段落及表格/Excel 行/文本行定位、摘录和 SHA-256。每批最多扫描 100 份支持文档；这是确定性词项搜索，不是语义问答。持久全文索引和 OCR 仍未实现。大目录续查由 alpha.5.6 增量跟踪。 [操作、边界及验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |
-| 工程知识检索分批续查 | IMPLEMENTED | alpha.5.6 增加每批100份、最多300个位置及绑定项目/根目录/查询/嵌套范围的不透明应用游标；应用 UI 增加续页和取消状态，测试覆盖205份合成文件、无漏项、跨查询/跨项目拒绝、失效位置及低结果上限截断。Linux构建与本机Worker夹具通过；Windows原生UI和集成服务验收待本轮工作流。 |
+| 工程知识检索分批续查 | VERIFIED | alpha.5.6 Windows 运行 `46559361964`：服务 18/18、Worker 205 份分页夹具、96/120/144 DPI 原生 UI 各 160 项通过。覆盖跨页无重复、截断不跳项、跨项目/查询拒绝、失效游标和实际结果窗继续操作；6 张分页截图在 UI 归档内。 [验收和哈希](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) |
 
 [仪表操作与验收](V5-ALPHA5-INSTRUMENTS.md)
 

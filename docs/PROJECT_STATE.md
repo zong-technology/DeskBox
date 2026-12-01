@@ -6,16 +6,16 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.5.5` 本地工程文档正文检索 Windows 候选，WinForms / .NET Framework 4.8 |
-| Windows 受测源码 | `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40`，从 alpha.5.4 提交 `bc2bf0e` 增量开发 |
-| Windows 构建与验收 | GitHub 托管 Windows 运行 `46472474963` 成功。安装、升级、回滚、卸载 85 项；原生应用检查 138 项；alpha.5.5 知识检索 10 项、工程上下文 UI 152 项通过 |
-| 原生 UI | 96、120、144 DPI（100%、125%、150% 缩放）均通过 152 项工程上下文断言，归档 159 张截图。运行器物理显示为 1920×1080，2K/4K 捕获未验证 |
-| 交付产物 | 安装程序 SHA-256 `cf7dc253bb6f3abb1349acce986f6c5da1e6ec59edb0a9ccdd045fba9511647a`；便携 ZIP `01c830fd973e0377b5a575e0c0df101ab2d842e7ecf006ef8b4125af349b89e6`；两者内程序 SHA-256 `4c84ae94ab536891ac9a6f264ea734787191124c3601a6e931717ea7efa2eeab` |
+| 最新验收版本 | `5.0.0-alpha.5.6` 工程知识检索分批续查，WinForms / .NET Framework 4.8 |
+| Windows 受测源码 | `334f955c460caa7e3a8d80880f231238aefd2e74`，alpha.5.5 后增量开发 |
+| Windows 构建与验收 | GitHub 托管 Windows 运行 `46559361964` 成功。知识检索服务 18/18；安装/升级/回滚/卸载 85 项；原生应用检查 138 项；既有 PLC、DCS/FHX、PI、验证、仪表回归步骤通过 |
+| 原生 UI | 96、120、144 DPI（100%、125%、150% 缩放）下工程上下文各 160 项通过；其中分页覆盖续查、查询修改重启、真实 105+ 文件结果窗。UI 归档 165 张 PNG，含 6 张分页结果图。运行器物理显示为 1920×1080，2K/4K 实屏未验证 |
+| 交付产物 | 安装程序 SHA-256 `6be3401172d1def01f2d121e2ec287f230b30f0df3a4e93e1d2a54e1f65d9e02`；便携 ZIP `e2e31ad18245bfb9540444d99aa77d8775643d52c4c81d4914a514e8e862b1c4`；两者内程序 SHA-256 `aec1d5df14e09245d3a8f5c33fede86be95f68a03472a0f6be4b4bbaa35a8570` |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
 | 用户可用入口 | 「工程资料」中的「工程文档正文检索」；历史分析入口仍在「DCS Studio → PI/UFL 分析」 |
-| 当前开发增量 | `5.0.0-alpha.5.6` 工程文档检索分页续查；Windows 原生验收待本轮工作流 |
+| 当前开发增量 | `5.0.0-alpha.5.6` 工程文档检索分页续查；Windows 原生候选验收完成，后续继续 alpha.5 工程能力 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) · [知识检索验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [alpha.5.6 知识检索验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 
@@ -33,7 +33,7 @@ alpha.5.4 支持分隔历史数据预览、显式列和源时区映射、数据�
 
 alpha.5.5 增加项目范围内本地多词文档正文检索，结果带原文位置、摘录、源文件 SHA-256 和逐文件错误；搜索可取消，工程切换会隔离迟到结果。Windows 原生运行已验证 10 项检索服务验收、UTF-8 BOM 子进程输入、96/120/144 DPI（100%/125%/150% 缩放）下每档 152 项上下文断言及已安装程序的操作。安装、便携与原生程序字节一致。便携版独立启动、2K/4K 实屏仍未验收。 [操作与验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) · [运行证据](https://github.com/zong-technology/DeskBox/actions/runs/46472474963)
 
-alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文件并保留最多300个定位，提供低结果上限截断标记，避免游标跳过未返回命中。应用游标绑定项目、目录、查询和嵌套项目范围；搜索词变化重新开始，取消和工程切换维持原有语义。合成205份资料的 Worker 测试及 Linux .NET Framework 4.8 构建通过；Windows 服务集成与实际结果窗验收尚待本轮运行。 [服务、边界与验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-分批续查增量)
+alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文件并保留最多300个定位，提供低结果上限截断标记，避免游标跳过未返回命中。应用游标绑定项目、目录、查询和嵌套项目范围；搜索词变化重新开始，取消和工程切换维持原有语义。Linux .NET Framework 4.8 构建、Worker 夹具及 Windows 服务/UI 集成通过，相关测试、截图和包哈希见 [alpha.5.6 验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收)。
 
 ## DeskBox 专属规范与 ECO 准备
 
@@ -55,6 +55,6 @@ alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文�
 
 ## 下一阶段与本文件维护
 
-alpha.5.5 的首批工程知识正文检索已完成 Windows 候选验收。后续按路线加强大目录索引、搜索结果导航及资料类型覆盖，再推进现场证据、故障经验和工作记录。便携版启动、2K/4K 和 200% DPI 需要相应环境复验。每次任务更新本文件的版本、分支、受测源码、文档提交、构建产物、测试环境、实际结果和阻塞项；不得把本次文档补录提交说成 Windows 受测源码。
+alpha.5.6 大目录知识检索续查已通过 Windows 候选验收。后续可根据工程资料库规模评估持久索引，再推进现场证据、故障经验和工作记录。便携版独立启动、2K/4K 实屏和 200% DPI 仍需对应环境复验；持证 TIA V20、DeltaV 真实版本样本及外部模型效果也未覆盖。每次任务更新本文件的版本、分支、受测源码、文档提交、构建产物、测试环境、实际结果和阻塞项；不得把验收后的文档提交说成 Windows 受测源码。
 
 [路线](ROADMAP.md) · [变更记录](../CHANGELOG.md)
