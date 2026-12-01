@@ -1,6 +1,6 @@
 # DeskBox V5 功能矩阵
 
-当前增量见 alpha.5 表，alpha.4、alpha.3 与 alpha.2 保留各阶段历史状态。历史基线与 alpha.1 条目保留供追溯。VERIFIED 表示在列出的环境经验证，IMPLEMENTED 表示已经接通，PARTIAL 表示覆盖不完整，BLOCKED 表示受测试环境限制。MISSING、UI_ONLY、MOCK、BROKEN 用于记录缺少实现、仅有界面、回归夹具或缺陷。
+alpha.6 和 alpha.5 表记录最新工程增量，alpha.4、alpha.3 与 alpha.2 保留各阶段历史状态。历史基线与 alpha.1 条目保留供追溯。VERIFIED 表示在列出的环境经验证，IMPLEMENTED 表示已经接通，PARTIAL 表示覆盖不完整，BLOCKED 表示受测试环境限制。MISSING、UI_ONLY、MOCK、BROKEN 用于记录缺少实现、仅有界面、回归夹具或缺陷。
 
 ## V5.0-alpha.5 仪表资产首批增量
 
@@ -26,7 +26,7 @@
 
 | 功能 | 状态 | 验收范围 |
 | --- | --- | --- |
-| 项目日报与周报计划 | IMPLEMENTED | 按项目分别启停，使用本机定时器生成上一周期的本地 Word 草稿并保留回执。支持迟到补跑一次、同名保护、并发去重和停用恢复。 [操作与验收](V5-ALPHA6-REPORT-SCHEDULES.md) |
+| 项目日报与周报计划 | VERIFIED | Windows 运行 `46658615760` 通过专项 28 项、旧工作流回归 23 项及三档 DPI 原生工程上下文各 204 项。覆盖本机实际定时器、按项目授权、补跑一次、同名保护、取消、去重和停用恢复。 [操作与验收](V5-ALPHA6-REPORT-SCHEDULES.md) |
 
 ## V5.0-alpha.4 制药验证与工程追溯
 

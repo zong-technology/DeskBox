@@ -6,21 +6,19 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.5.9` 工程日报与周报，WinForms / .NET Framework 4.8 |
-| 功能实现提交 | `708cea0a2c3dc3617f955a275697ff53c2e2dfe4` |
-| Windows 受测源码 | `0dd8c8ac3298b13d2f89ff876258f0e855b2c85c`，含切换项目后关闭旧报告 |
-| Windows 构建与验收 | 运行 `46608147617` 成功。报告 30 项、故障案例 39 项、AI/MCP 76 项、截图 34 项、安装/升级/回滚/卸载 85 项、原生应用 138 项、TIA 离线 186 项通过。验证、知识检索、工程数据和恢复回归通过 |
-| 原生 UI | 96、120、144 DPI（100%、125%、150%）下工程上下文各 197 项通过。归档 183 张截图，含 6 张报告截图。运行器为单个 1920×1080 显示器 |
-| 交付产物 | 安装包、便携 ZIP 和程序的 SHA-256 已重新计算。便携归档程序与受测安装程序字节一致。 [包哈希](V5-BUILD-PROVENANCE.md#alpha59-工作报告候选-sha-256) |
-| 验收文档 | Windows 运行后的报告、交接和功能矩阵通过单独文档提交追踪。 [报告提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-WORK-REPORTS.md) |
+| 最新验收版本 | `5.0.0-alpha.6.1` 项目报告计划，WinForms / .NET Framework 4.8 |
+| 功能实现提交 | `929b651545424f6214f37622241f31085b9dbb1c` |
+| Windows 受测源码 | `332b33e44d0a1bd73000607e85156ac7b4878c3d`，含 Windows 原子写入期间的验收探针修正 |
+| Windows 构建与验收 | 运行 `46658615760` 成功。调度 28 项、旧工作流 23 项、日报周报 30 项、AI/MCP 76 项、安装/升级/回滚/卸载 85 项、原生应用 138 项、TIA 离线 186 项通过。验证、恢复、截图、案例、知识检索等既有套件通过 |
+| 原生 UI | 96、120、144 DPI（100%、125%、150%）下工程上下文各 204 项通过。归档 189 张截图，含 6 张计划和回执截图。运行器为单个 1920×1080 显示器 |
+| 交付产物 | 安装包、便携 ZIP 和程序的 SHA-256 已重新计算。便携归档程序与受测安装程序字节一致。 [包哈希](V5-BUILD-PROVENANCE.md#alpha61-报告计划候选-sha-256) |
+| 验收文档 | Windows 运行后的报告、UI 交接和功能矩阵通过独立文档提交追踪。 [报告提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA6-REPORT-SCHEDULES.md) |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
-| 本轮入口 | 项目中心 → 当前项目工作报告…，按当地日历日或周一至周日生成可追溯的日报、周报草稿并保存 Word |
+| 本轮入口 | 自动化中心 → 项目报告计划…，按工程分别启用每日或每周计划，查看出件与失败回执。项目中心保持人工预览和导出入口 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46608147617) · [alpha.5.9 报告验收](V5-ALPHA5-WORK-REPORTS.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46658615760) · [alpha.6.1 调度验收](V5-ALPHA6-REPORT-SCHEDULES.md#验收) · [alpha.5.9 报告验收](V5-ALPHA5-WORK-REPORTS.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
-
-alpha.6.1 已接入项目日报与周报定时生成。计划按项目授权，独立保存回执，复用当前报告业务与桌面计时器。Windows 候选完成后补记状态。 [配置、恢复与验收](V5-ALPHA6-REPORT-SCHEDULES.md)
 
 ## alpha.5 仪表资产首批增量
 

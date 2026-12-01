@@ -26,3 +26,9 @@
 ## 验收
 
 业务专项使用独立数据目录和合成任务，覆盖真实定时器触发、上一周期范围、跨项目、双实例去重、同名文件保护、取消、中断、备份及项目目录重绑。原生验收打开真实入口、保存和停用两种计划，并刷新查看已出件的回执。 [服务验收](../tools/v5-report-plan-accept.cs) · [Windows 界面验收](../tools/v5-context-accept.cs)
+
+Linux .NET Framework 4.8 交叉构建通过，0 错误、5 条既有警告。Mono 和 Windows 的计划专项均通过 28 项，含桌面工作流定时器实际触发。旧工作流回归 23 项通过，夹具检查匹配实际读取文件的内容。
+
+Windows 受测提交 `332b33e44d0a1bd73000607e85156ac7b4878c3d`。首次验收的测试探针在 Windows 原子替换台账期间读取，被操作系统拒绝。探针等待台账提交后再次探测，复测确认在等待验证数据时可以取消，且没有生成文件。三档实测 DPI 96、120、144 的工程上下文各通过 204 项。人工核对 6 张新增设置与回执截图，以及同时归档的合成案例 Word 草稿和 JSON 回执。Windows 归档共 189 张截图。 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46658615760) · [截图、日志及文档样例](https://github.com/zong-technology/DeskBox/actions/runs/46658615760/artifacts/15493582396)
+
+Windows Server 2025 的安装、升级、回滚与卸载 85 项和原生应用 138 项通过。工程日报周报 30 项、AI/MCP 76 项、TIA 离线 186 项、制药验证 71 项及备份恢复 18 项通过。下载后复算安装器、程序和便携包摘要，与实际安装报告和内外清单一致。便携包独立启动、2K/4K、200% DPI 与多屏仍需独立验收。 [包及 SHA-256](V5-BUILD-PROVENANCE.md#alpha61-报告计划候选-sha-256) · [安装报告](https://github.com/zong-technology/DeskBox/actions/runs/46658615760/artifacts/15493117236)
