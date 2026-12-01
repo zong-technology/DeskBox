@@ -212,6 +212,7 @@ namespace DeskBox
             menu.Items.Add(auto);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("刷新桌面", null, (s, e) => form.LoadItems(true));
+            menu.Items.Add("工程截图（当前屏幕）…", null, (s, e) => form.OpenScreenshot(AppServices.ScreenEvidenceMode.Display));
             menu.Items.Add("设置…", null, (s, e) => form.OpenSettings());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("退出（恢复系统图标）", null, (s, e) => form.Close());

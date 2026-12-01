@@ -16,6 +16,7 @@ using DeskBox.Core;
 using DeskBox.Engineering;
 using DeskBox.Engineering.Tia;
 using DeskBox.Fs;
+using DeskBox.Native;
 using DeskBox.Sync;
 using DeskBox.UI;
 using DeskBox.UI.Views;
@@ -33,6 +34,7 @@ public static class V5ContextAcceptance
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr key, IntPtr data);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
     [STAThread]
     public static int Main(string[] args)
@@ -314,6 +316,7 @@ public static class V5ContextAcceptance
                 Notes = "Synthetic native UI record." }, CancellationToken.None);
             form.SwitchView("incidents");
             CheckCommunicationUi(workspace, scopes.Context, output, dpi);
+            VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
             UseDialog(Find(workspace, "instrument-workbench-open"), "instrument-workbench", panel =>
             {
                 var list = (DataGridView)Find(panel, "instrument-assets");
@@ -524,6 +527,106 @@ public static class V5ContextAcceptance
         }
         if (failure != null) throw failure;
         Check(modalCount == 3, "engineering knowledge UI completed query reset and both result pages");
+    }
+
+    private static void VerifyScreenshotUi(MainForm main, ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
+    {
+        var validation = new ValidationService();
+        var test = (TestCase)validation.Save(project, new TestCase { Number = "FAT-SCREEN", Title = "Synthetic UI capture", Stage = "FAT" },
+            0, CancellationToken.None);
+        var execution = validation.RecordExecution(project, new TestExecution { TestCaseId = test.Id, Status = "running" },
+            0, CancellationToken.None);
+        var screen = Screen.PrimaryScreen.WorkingArea;
+        Exception failure = null;
+        bool finished = false;
+        using (var fixture = new Form { StartPosition = FormStartPosition.Manual, FormBorderStyle = FormBorderStyle.None,
+            Bounds = new Rectangle(screen.Left + 50, screen.Top + 75, 450, 270), BackColor = Color.FromArgb(17, 89, 139),
+            TopMost = true, ShowInTaskbar = false, Text = "Synthetic capture source" })
+        using (var timer = new System.Windows.Forms.Timer { Interval = 70 })
+        {
+            fixture.Controls.Add(new Label { Text = "SYNTHETIC FAT FIXTURE\r\nPump feedback simulation\r\nReference value: 12.0 mA",
+                ForeColor = Color.White, BackColor = Color.Transparent, Location = new Point(32, 32), AutoSize = true,
+                Font = new Font(SystemFonts.MessageBoxFont.FontFamily, 14F) });
+            fixture.Show();
+            fixture.Activate();
+            Win32.SetForegroundWindow(fixture.Handle);
+            Pump();
+            Check(Win32.GetForegroundWindow() == fixture.Handle, "synthetic source is the foreground window for the screenshot shortcut");
+            timer.Tick += delegate
+            {
+                var panel = Application.OpenForms.Cast<Form>().FirstOrDefault(form => form.Name == "screen-evidence" && form.Visible);
+                if (panel == null) return;
+                timer.Stop();
+                try
+                {
+                    fixture.Hide();
+                    panel.Activate();
+                    var save = (Button)Find(panel, "screen-evidence-save");
+                    WaitFor(() => save.Enabled, "screenshot project targets loaded", true);
+                    Check(panel.Text.Contains(project.Name) && panel.Controls.Count > 0, "global screenshot shortcut opened a project-bound preview");
+                    ((NumericUpDown)Find(panel, "screen-x1")).Value = 12;
+                    ((NumericUpDown)Find(panel, "screen-y1")).Value = 15;
+                    ((NumericUpDown)Find(panel, "screen-x2")).Value = 387;
+                    ((NumericUpDown)Find(panel, "screen-y2")).Value = 234;
+                    ((Button)Find(panel, "screen-evidence-crop")).PerformClick();
+                    var status = Find(panel, "screen-evidence-status");
+                    WaitFor(() => status.Text.Contains("成为本次截图原图"), "keyboard-coordinate crop is ready", true);
+                    Check(((NumericUpDown)Find(panel, "screen-x2")).Maximum == 375, "region coordinates use source pixels");
+                    ((NumericUpDown)Find(panel, "screen-x1")).Value = 18;
+                    ((NumericUpDown)Find(panel, "screen-y1")).Value = 90;
+                    ((NumericUpDown)Find(panel, "screen-x2")).Value = 194;
+                    ((NumericUpDown)Find(panel, "screen-y2")).Value = 118;
+                    ((ComboBox)Find(panel, "screen-mark-kind")).SelectedIndex = (int)ScreenEvidenceMarkKind.Redact;
+                    ((Button)Find(panel, "screen-evidence-add")).PerformClick();
+                    var executions = (ComboBox)Find(panel, "screen-evidence-execution");
+                    var incidents = (ComboBox)Find(panel, "screen-evidence-incident");
+                    executions.SelectedItem = executions.Items.Cast<ScreenEvidenceTarget>().Single(item => item.Id == execution.Id);
+                    incidents.SelectedItem = incidents.Items.Cast<ScreenEvidenceTarget>().Single(item => item.Id == "incident-b");
+                    Check(save.CanSelect && save.Focus() && save.Text == "归档原图与副本", "archive action identifies both files and accepts keyboard focus");
+
+                    ((Button)Find(panel, "screen-evidence-copy")).PerformClick();
+                    WaitFor(() => status.Text.Contains("标注副本已复制"), "annotated preview copy to Windows clipboard", true);
+                    using (var clipboardImage = Clipboard.GetImage())
+                    {
+                        Check(clipboardImage != null && clipboardImage.Size == new Size(376, 220), "clipboard contains the cropped annotated image");
+                        using (var bitmap = new Bitmap(clipboardImage))
+                            Check(bitmap.GetPixel(44, 103).ToArgb() == Color.Black.ToArgb(), "clipboard pixels include the opaque mask");
+                    }
+                    Clipboard.Clear();
+                    CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-preview-dpi" + dpi + ".png"));
+
+                    save.PerformClick();
+                    WaitFor(() => status.Text.Contains("归档完成"), "screenshot archive receipt", true);
+                    var evidence = validation.Read(project, CancellationToken.None).All<Evidence>().ToArray();
+                    Check(evidence.Length == 2 && evidence.All(item => item.ExecutionId == execution.Id) &&
+                        evidence.Any(item => evidence.Any(original => item.ParentEvidenceId == original.Id)),
+                        "UI archived distinct original and derivative for the selected execution");
+                    Check(!save.Enabled && status.Text.Contains(evidence[0].Id), "archive receipt shows persisted ID and prevents a second save of this capture");
+                    finished = true;
+                }
+                catch (Exception error) { failure = error; }
+                finally { panel.Close(); }
+            };
+            timer.Start();
+            // Exercise Windows hotkey registration while the separate fixture window owns focus.
+            byte[] keys = { (byte)Keys.ControlKey, (byte)Keys.Menu, (byte)Keys.ShiftKey, (byte)Keys.S };
+            foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
+            foreach (byte key in keys.Reverse()) keybd_event(key, 0, 2, UIntPtr.Zero);
+            WaitFor(() => finished || failure != null, "capture through Windows global shortcut", true);
+        }
+        if (failure != null) throw failure;
+        var list = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>()
+            .Single(control => control.Rows.Any(row => row.Tag is SyncRecord));
+        list.SelectIndex(list.Rows.FindIndex(row => ((SyncRecord)row.Tag).Id == "incident-b"));
+        main.Activate();
+        UseDialog(Find(workspace, "incident-evidence-open"), "incident-evidence", panel =>
+        {
+            var table = (DataGridView)Find(panel, "validation-records");
+            WaitFor(() => table.Rows.Count == 2, "field event linked evidence list", true);
+            Check(table.Rows.Cast<DataGridViewRow>().All(row => ((Evidence)row.Tag).ExecutionId == execution.Id),
+                "field-event route opens only its recorded evidence");
+            CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
+        });
     }
 
     private static void CheckLinkedAsset(Form panel, string label)

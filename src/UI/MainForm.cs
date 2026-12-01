@@ -9,6 +9,7 @@ using DeskBox.UI.Views;
 using DeskBox.Shell;
 using DeskBox.Engineering;
 using DeskBox.Ai;
+using DeskBox.AppServices;
 using DeskBox.Sync;
 using System.IO;
 
@@ -19,6 +20,8 @@ namespace DeskBox.UI
     {
         private const int GlobalCommandHotkeyId = 0xDB01;
         private const int GlobalWinFHotkeyId = 0xDB02;
+        private const int GlobalWindowScreenshotId = 0xDB03;
+        private const int GlobalDesktopScreenshotId = 0xDB04;
         private WinFShortcut _winFShortcut;
         private readonly Store _store;
         private List<DesktopItem> _items = new List<DesktopItem>();
@@ -1254,6 +1257,8 @@ namespace DeskBox.UI
                 new CommandItem { Icon="▣", Name="PLC Studio · 博图 AI 工程师", Hint="TIA 工程读取、SCL 草稿和副本验证", Execute=delegate { SwitchView("tia"); } },
                 new CommandItem { Icon="▣", Name="DCS Studio", Hint="浏览项目内 DeltaV 工程导出资料", Execute=delegate { SwitchView("dcs"); } },
                 new CommandItem { Icon="☑", Name="验证中心", Hint="查看阶段、资料与验证模板", Execute=delegate { SwitchView("validation"); } },
+                new CommandItem { Icon="▣", Name="工程截图 · 当前屏幕", Hint="截取鼠标所在屏幕，可圈选范围并归档", Execute=delegate { OpenScreenshot(ScreenEvidenceMode.Display); } },
+                new CommandItem { Icon="▣", Name="工程截图 · 所有屏幕", Hint="截取完整桌面 · Ctrl+Alt+Shift+D", Execute=delegate { OpenScreenshot(ScreenEvidenceMode.Desktop); } },
                 new CommandItem { Icon="◈", Name="MCP 管理", Hint="本地 TIA 服务策略、连接与作业回执", Execute=delegate { SwitchView("mcp"); } },
                 new CommandItem { Icon="◆", Name="工程上下文", Hint="当前项目目录、阶段与数据权限", Execute=delegate { SwitchView("project-context"); } },
                 new CommandItem { Icon="!", Name="现场工程", Hint="现场事件及处理措施", Execute=delegate { SwitchView("incidents"); } },
@@ -1373,6 +1378,13 @@ namespace DeskBox.UI
             if(_closing||IsDisposed)return;
             if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;
             Show();BringToFront();Activate();Win32.SetForegroundWindow(Handle);
+        }
+
+        internal async void OpenScreenshot(ScreenEvidenceMode mode)
+        {
+            if (_closing || IsDisposed || _workspaces == null) return;
+            var owner = Visible && Enabled && WindowState != FormWindowState.Minimized ? this : null;
+            await ScreenEvidenceForm.Open(owner, () => _workspaces.Context, mode);
         }
 
         private bool ConfirmDangerousWorkflow(string detail)
@@ -2045,6 +2057,11 @@ namespace DeskBox.UI
                     _winFShortcut=new WinFShortcut(delegate{if(!IsDisposed)BeginInvoke(new Action(ShowWorkspace));});
                     if(!_winFShortcut.Start())AppLog.Write("warn","system","Win+F呼出未能启用，请使用Ctrl+Alt+Space");
                 }
+                const uint captureModifiers = Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_SHIFT | Win32.MOD_NOREPEAT;
+                if (!Win32.RegisterHotKey(Handle, GlobalWindowScreenshotId, captureModifiers, (uint)Keys.S))
+                    AppLog.Write("warn", "system", "窗口截图快捷键 Ctrl+Alt+Shift+S 注册失败。");
+                if (!Win32.RegisterHotKey(Handle, GlobalDesktopScreenshotId, captureModifiers, (uint)Keys.D))
+                    AppLog.Write("warn", "system", "全屏截图快捷键 Ctrl+Alt+Shift+D 注册失败。");
             }
             catch (Exception ex) { AppLog.Write("warn", "system", "全局快捷键注册失败：" + ex.Message); }
         }
@@ -2073,11 +2090,18 @@ namespace DeskBox.UI
         {
             try { Win32.UnregisterHotKey(Handle, GlobalCommandHotkeyId); } catch { }
             try { Win32.UnregisterHotKey(Handle, GlobalWinFHotkeyId);if(_winFShortcut!=null){_winFShortcut.Dispose();_winFShortcut=null;} } catch { }
+            Win32.UnregisterHotKey(Handle, GlobalWindowScreenshotId);
+            Win32.UnregisterHotKey(Handle, GlobalDesktopScreenshotId);
             base.OnHandleDestroyed(e);
         }
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == Win32.WM_HOTKEY && (m.WParam.ToInt32() == GlobalWindowScreenshotId || m.WParam.ToInt32() == GlobalDesktopScreenshotId))
+            {
+                OpenScreenshot(m.WParam.ToInt32() == GlobalWindowScreenshotId ? ScreenEvidenceMode.Window : ScreenEvidenceMode.Desktop);
+                return;
+            }
             if (m.Msg == Win32.WM_HOTKEY && (m.WParam.ToInt32() == GlobalCommandHotkeyId || m.WParam.ToInt32() == GlobalWinFHotkeyId))
             {
                 try

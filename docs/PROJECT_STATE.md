@@ -15,7 +15,7 @@
 | 验收文档提交 | `3615edfd1186b3a2bcb1169c7335bfe52a825313`（Windows 运行后的文档与交接记录；未修改或重建安装产物） |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
 | 用户可用入口 | 「工程资料」中的「工程文档正文检索」；历史分析入口仍在「DCS Studio → PI/UFL 分析」 |
-| 当前开发增量 | `5.0.0-alpha.5.6` 工程文档检索分页续查；Windows 原生候选验收完成，后续继续 alpha.5 工程能力 |
+| 当前开发增量 | `5.0.0-alpha.5.7` 工程截图与证据归档已接入验证工作台和现场事件，Windows 验收待本轮运行 |
 
 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [alpha.5.6 知识检索验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
@@ -36,6 +36,8 @@ alpha.5.4 支持分隔历史数据预览、显式列和源时区映射、数据�
 alpha.5.5 增加项目范围内本地多词文档正文检索，结果带原文位置、摘录、源文件 SHA-256 和逐文件错误；搜索可取消，工程切换会隔离迟到结果。Windows 原生运行已验证 10 项检索服务验收、UTF-8 BOM 子进程输入、96/120/144 DPI（100%/125%/150% 缩放）下每档 152 项上下文断言及已安装程序的操作。安装、便携与原生程序字节一致。便携版独立启动、2K/4K 实屏仍未验收。 [操作与验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) · [运行证据](https://github.com/zong-technology/DeskBox/actions/runs/46472474963)
 
 alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文件并保留最多300个定位，提供低结果上限截断标记，避免游标跳过未返回命中。应用游标绑定项目、目录、查询和嵌套项目范围；搜索词变化重新开始，取消和工程切换维持原有语义。Linux .NET Framework 4.8 构建、Worker 夹具及 Windows 服务/UI 集成通过，相关测试、截图和包哈希见 [alpha.5.6 验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收)。
+
+alpha.5.7 增加项目内截图和证据归档。用户可手工截取前台窗口、单屏或所有屏幕，选择区域、标注、复制并关联已有测试执行或现场事件。PNG 原图及副本沿用验证证据的哈希和恢复机制。 [操作、接口及验收](V5-ALPHA5-SCREEN-EVIDENCE.md)
 
 ## DeskBox 专属规范与 ECO 准备
 

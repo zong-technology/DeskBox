@@ -54,6 +54,8 @@
 | `ValidationService.CaptureSource(project, path, location, version, token, type)` | 从工程授权路径获取 SHA-256、相对路径、版本和位置。 |
 | `ValidationService.RecordExecution` | 记录人工测试执行或复验，验证用例及步骤版本，保留旧执行。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |
+| `ScreenEvidenceService.Capture / Crop / Preview / Render` | 接收项目、Windows 窗口或坐标、模式、区域或标注及取消令牌。返回需要释放的帧或位图。编辑副本使用原始像素坐标。 |
+| `ScreenEvidenceService.Targets / Archive / ReadIncidentEvidence` | 读取当前项目的关联候选，接受可选测试执行、现场事件和说明。归档输出原图及可选衍生证据，反查核对事件当前项目归属。备份只读或关联失效时拒绝写入。 [截图契约](../V5-ALPHA5-SCREEN-EVIDENCE.md#数据与接口) |
 | `ValidationService.Review / CloseDeviation / AssessImpact` | 根据验证计划中的审核人执行验证工作流，处理偏差、依据明确的审核版本关闭，以及授权人员评估变更重测决定。 |
 | `ValidationService.Restore` | 从可验证的上一版台账执行明确恢复。 |
 | `ValidationTrace.Related(project, snapshot, id, token, service)` | 按记录 ID 或 TagId 读取同项目有效入边和出边。 |

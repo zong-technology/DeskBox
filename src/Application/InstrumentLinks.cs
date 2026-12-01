@@ -3,11 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using DeskBox.Core;
 using DeskBox.Data;
 using DeskBox.Domain;
 using DeskBox.Engineering;
-using DeskBox.Sync;
+using DeskBox.Integration;
 
 namespace DeskBox.AppServices
 {
@@ -147,24 +146,14 @@ namespace DeskBox.AppServices
         private List<InstrumentLinkTarget> IncidentTargets(string projectId, CancellationToken token)
         {
             var targets = new List<InstrumentLinkTarget>();
-            string path = SyncStore.RecordPath(dataDirectory);
-            if (!File.Exists(path)) return targets;
-            List<SyncRecord> records;
-            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
-            using (var reader = new StreamReader(stream))
-                records = Json.FromJson<List<SyncRecord>>(reader.ReadToEnd());
-            if (records == null) throw new InvalidDataException("无法读取现场事件存储。");
-            foreach (var record in records)
+            foreach (var row in LocalIncidentRecords.Read(dataDirectory, projectId, token))
             {
-                token.ThrowIfCancellationRequested();
-                if (record == null || record.EntityType != IncidentTarget || record.Deleted || record.Version < 1) continue;
-                var incident = Json.FromJson<IncidentDto>(record.Json);
-                if (incident == null || incident.ProjectId != projectId || string.IsNullOrWhiteSpace(record.Id) || incident.Id != record.Id) continue;
+                var incident = row.Key;
                 var detail = (incident.Description ?? "").Trim();
                 if (detail.Length > 140) detail = detail.Substring(0, 140) + "…";
-                targets.Add(new InstrumentLinkTarget { Kind = IncidentTarget, Id = record.Id,
+                targets.Add(new InstrumentLinkTarget { Kind = IncidentTarget, Id = incident.Id,
                     Label = ((incident.Equipment ?? "") + " " + detail).Trim(), Status = incident.Status,
-                    Source = "现场事件 / " + record.Id, Revision = record.Version });
+                    Source = "现场事件 / " + incident.Id, Revision = row.Value });
             }
             return targets;
         }

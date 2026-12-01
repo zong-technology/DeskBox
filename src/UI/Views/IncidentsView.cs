@@ -64,13 +64,36 @@ namespace DeskBox.UI.Views
             };
             var communications = new DarkButton("通信资料…") { Name = "communication-workbench-open", Width = 105, Palette = Palette };
             communications.Click += delegate { EngineeringDataForm.Open(FindForm(), () => _projects.Context, category: "通信资料"); };
-            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,communications,_search,_filter});
+            var screenshot = new DarkButton("截图取证…") { Name = "incident-screen-capture", Width = 105, Palette = Palette };
+            screenshot.Click += async delegate
+            {
+                var item = SelectedProjectIncident();
+                if (item != null && await ScreenEvidenceForm.Open(FindForm(), () => _projects.Context, ScreenEvidenceMode.Display, incidentId: item.Id)
+                    && !IsDisposed) _summary.Text = "截图证据已归档，可在“关联证据”查看。";
+            };
+            var evidence = new DarkButton("关联证据…") { Name = "incident-evidence-open", Width = 105, Palette = Palette };
+            evidence.Click += delegate
+            {
+                var item = SelectedProjectIncident();
+                if (item != null) ValidationCenterForm.Open(FindForm(), () => _projects.Context, incidentId: item.Id);
+            };
+            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,communications,screenshot,evidence,_search,_filter});
             _summary=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=Palette.TextDim};
             _list=new DarkList{Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
             _list.SetColumns(new[]{"状态","级别","项目 / 设备","事件描述","负责人","更新时间"},new[]{90,60,210,340,100,150});
             _list.DoubleClick+=delegate{if(_list.SelectedRow!=null)Edit(_list.SelectedRow.Tag as SyncRecord);};
             Body.Controls.Add(_list);Body.Controls.Add(toolbar);Body.Controls.Add(_summary);
             _sync.Changed+=Changed;ReloadData();
+        }
+
+        private IncidentDto SelectedProjectIncident()
+        {
+            var record = _list.SelectedRow == null ? null : _list.SelectedRow.Tag as SyncRecord;
+            var item = record == null ? null : Json.FromJson<IncidentDto>(record.Json);
+            var project = _projects.Context;
+            if (item != null && project != null && item.ProjectId == project.Id) return item;
+            _summary.Text = "请在当前工程项目内选择现场事件。";
+            return null;
         }
         private string ProjectName(string id) { var project=_projects.Items.FirstOrDefault(p=>p.Id==id);return project==null?(string.IsNullOrEmpty(id)?"未关联项目":id):project.Name; }
         private void ReloadData()

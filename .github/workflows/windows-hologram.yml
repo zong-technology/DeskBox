@@ -183,9 +183,13 @@ jobs:
           $env:DESKBOX_MCP_TEST_PYTHON = (Get-Command python).Source
           .\tools\prepare-ci-display.ps1
           $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          New-Item -ItemType Directory -Force dist\v5-qa | Out-Null
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-screenshot-accept.exe tools\v5-screenshot-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Screenshot evidence acceptance compile failed' }
+          & .\dist\v5-screenshot-accept.exe | Tee-Object dist\v5-qa\screenshot-evidence-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Screenshot evidence acceptance failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-context-accept.exe tools\v5-context-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Engineering OS acceptance compile failed' }
-          New-Item -ItemType Directory -Force dist\v5-qa | Out-Null
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-stream-accept.exe tools\v5-stream-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Project streaming acceptance compile failed' }
           & .\dist\v5-stream-accept.exe | Tee-Object dist\v5-qa\stream-accept.log

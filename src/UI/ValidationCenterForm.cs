@@ -23,6 +23,7 @@ namespace DeskBox.UI
         private readonly Func<ProjectContext> activeProject;
         private readonly Func<IEnumerable<TaskItem>> tasks;
         private readonly Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents;
+        private readonly string incidentId;
         private readonly ValidationService service = new ValidationService();
         private readonly ComboBox section = new ComboBox { Name = "validation-section", DropDownStyle = ComboBoxStyle.DropDownList, Width = 137, AccessibleName = "验证工作台分区" };
         private readonly TextBox search = new TextBox { Width = 155, AccessibleName = "筛选编号、标题或 ID" };
@@ -72,7 +73,7 @@ namespace DeskBox.UI
         private ValidationRecord SelectedRecord { get { return grid.CurrentRow == null ? null : grid.CurrentRow.Tag as ValidationRecord; } }
 
         internal static void Open(IWin32Window owner, Func<ProjectContext> activeProject,
-            Func<IEnumerable<TaskItem>> tasks = null, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents = null)
+            Func<IEnumerable<TaskItem>> tasks = null, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents = null, string incidentId = "")
         {
             var project = activeProject();
             if (project == null)
@@ -80,18 +81,20 @@ namespace DeskBox.UI
                 MessageBox.Show(owner, "请先选择工程项目。", "验证工作台", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents)) form.ShowDialog(owner);
+            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents, incidentId)) form.ShowDialog(owner);
         }
 
         private ValidationCenterForm(ProjectContext project, Func<ProjectContext> activeProject,
-            Func<IEnumerable<TaskItem>> tasks, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents)
+            Func<IEnumerable<TaskItem>> tasks, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents, string incidentId)
         {
             this.project = project;
             this.activeProject = activeProject;
             this.tasks = tasks;
             this.incidents = incidents;
-            Name = "validation-workbench";
-            Text = "验证工作台 · " + project.Name;
+            this.incidentId = incidentId;
+            bool incidentEvidence = incidentId.Length > 0;
+            Name = incidentEvidence ? "incident-evidence" : "validation-workbench";
+            Text = (incidentEvidence ? "现场事件归档证据 · " : "验证工作台 · ") + project.Name;
             AutoScaleMode = AutoScaleMode.Font;
             StartPosition = FormStartPosition.CenterParent;
             MinimumSize = new Size(635, 425);
@@ -99,13 +102,16 @@ namespace DeskBox.UI
             ClientSize = new Size(Math.Min(995, screen.Width - 45), Math.Min(660, screen.Height - 85));
 
             var top = Toolbar();
-            top.Controls.Add(LabelFor("分区"));
-            top.Controls.Add(section);
+            if (!incidentEvidence)
+            {
+                top.Controls.Add(LabelFor("分区"));
+                top.Controls.Add(section);
+            }
             top.Controls.Add(LabelFor("筛选"));
             top.Controls.Add(search);
             Add(top, "查找", RefreshRows);
             Add(top, "重新读取", () => LoadSnapshot());
-            Add(top, "恢复备份…", Restore);
+            if (!incidentEvidence) Add(top, "恢复备份…", Restore);
             top.Controls.Add(cancel);
             var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Panel1MinSize = 90, Panel2MinSize = 90 };
             split.Panel1.Controls.Add(grid);
@@ -116,7 +122,7 @@ namespace DeskBox.UI
             Controls.Add(top);
 
             section.Items.AddRange(Sections);
-            section.SelectedIndex = 0;
+            section.SelectedIndex = incidentEvidence ? Array.FindIndex(Sections, item => item.RecordType == typeof(Evidence)) : 0;
             section.SelectedIndexChanged += delegate { search.Clear(); RefreshRows(); };
             search.KeyDown += delegate(object sender, KeyEventArgs args)
             {
@@ -130,6 +136,7 @@ namespace DeskBox.UI
             {
                 contextWatch.Stop();
                 contextWatch.Dispose();
+                if (incidentEvidence) section.Dispose();
                 if (work != null) work.Cancel();
             };
         }
@@ -184,12 +191,14 @@ namespace DeskBox.UI
 
         private void LoadSnapshot(string note = null)
         {
-            Run("读取项目台账", token => service.Read(project, token), data =>
+            Run("读取项目台账", token => incidentId.Length == 0 ? service.Read(project, token) :
+                new ScreenEvidenceService().ReadIncidentEvidence(project, incidentId, token), data =>
             {
                 snapshot = data;
                 RefreshRows();
                 if (data.Recovered) status.Text = "主文件损坏。当前展示上一份可读取备份，可先检查再恢复。";
                 else if (note != null) status.Text = note;
+                else if (incidentId.Length > 0 && data.Records.Count == 0) status.Text = "此现场事件没有归档证据。";
             });
         }
 
@@ -241,6 +250,13 @@ namespace DeskBox.UI
 
         private void ConfigureRecordActions(Type type)
         {
+            if (incidentId.Length > 0)
+            {
+                Add(actions, "哈希校验", VerifyEvidence);
+                Add(actions, "预览或定位原件…", OpenEvidence);
+                Add(actions, "导出证据…", ExportEvidence);
+                return;
+            }
             if (InstrumentService.SupportsValidationLink(type))
                 Add(actions, "关联仪表…", () =>
                 {
@@ -271,13 +287,16 @@ namespace DeskBox.UI
                 Add(actions, "编辑进行中的记录…", () => RecordExecution(SelectedRecord as TestExecution, null));
                 Add(actions, "记录重新测试…", Retest);
                 Add(actions, "添加证据…", () => Archive(SelectedRecord as TestExecution, null));
+                Add(actions, "截图取证…", () => CaptureScreenshot(SelectedRecord as TestExecution));
             }
             if (type == typeof(Evidence))
             {
                 Add(actions, "归档证据…", () => Archive(null, null));
+                Add(actions, "截图取证…", () => CaptureScreenshot(null));
                 Add(actions, "添加衍生版本…", () => Archive(null, SelectedRecord as Evidence));
                 Add(actions, "哈希校验", VerifyEvidence);
                 Add(actions, "预览或定位原件…", OpenEvidence);
+                Add(actions, "导出证据…", ExportEvidence);
                 Add(actions, "恢复证据…", RecoverEvidence);
             }
             if (type == typeof(ReviewRecord)) Add(actions, "录入人工审核…", () => Review(null));

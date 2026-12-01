@@ -458,10 +458,8 @@ namespace DeskBox.AppServices
             string id = Scope(project);
             if (draft == null || !string.IsNullOrEmpty(draft.Id) || draft.Revision != 0 ||
                 !string.IsNullOrEmpty(draft.ProjectId) && draft.ProjectId != id) throw new ArgumentException("证据只允许创建独立归档记录。");
-            return store.Access(id, token, directory =>
+            return ArchiveTransaction(id, token, (snapshot, directory, added) =>
             {
-                var snapshot = store.Load(directory, id);
-                RequireWritable(snapshot);
                 var parent = Ref<Evidence>(snapshot, draft.ParentEvidenceId);
                 var execution = Ref<TestExecution>(snapshot, draft.ExecutionId);
                 if (execution != null && draft.TestCaseId.Length == 0) draft.TestCaseId = execution.TestCaseId;
@@ -472,50 +470,75 @@ namespace DeskBox.AppServices
                 EngineeringSource source;
                 using (var input = EngineeringFiles.Open(project, file, "evidence", draft.Source == null ? "" : draft.Source.Version, MaxEvidence, token, out source))
                 {
-                    draft.Sha256 = source.Sha256;
-                    draft.Size = source.Bytes;
-                    draft.FileName = Path.GetFileName(file);
-                    draft.FileType = Path.GetExtension(file).TrimStart('.').ToLowerInvariant();
-                    draft.StoredPath = draft.Sha256 + ".bin";
-                    draft.ArchivedBy = CurrentActor;
-                    draft.ArchivedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                    draft.Source = new ValidationSource { Type = "evidence", Document = source.Document, Sha256 = source.Sha256,
+                    var origin = new ValidationSource { Type = "evidence", Document = source.Document, Sha256 = source.Sha256,
                         Version = source.Version, Location = draft.Source == null ? "" : Clean(draft.Source.Location, 1000) };
-                    draft.Status = "archived";
-                    string destination = Blob(directory, draft);
-                    bool added = false;
-                    try
-                    {
-                        if (File.Exists(destination))
-                        {
-                            if (VerifyBlob(destination, draft, token) != "verified") throw new IOException("同哈希档案损坏，需要先恢复原始证据。");
-                        }
-                        else
-                        {
-                            CopyBlob(input, destination, draft, token, false);
-                            added = true;
-                        }
-                        var saved = (Evidence)Put(snapshot, draft, 0);
-                        store.Save(directory, snapshot, token);
-                        return saved;
-                    }
-                    catch
-                    {
-                        if (added && File.Exists(destination))
-                        {
-                            // Deletion is safe only if the failed save did not publish references.
-                            try
-                            {
-                                var persisted = store.Load(directory, id);
-                                if (!persisted.All<Evidence>().Any(record => record.Sha256 == draft.Sha256)) File.Delete(destination);
-                            }
-                            catch (IOException) { }
-                            catch (UnauthorizedAccessException) { }
-                        }
-                        throw;
-                    }
+                    return StageEvidence(snapshot, directory, added, draft, input, Path.GetFileName(file), source.Bytes, origin, token);
                 }
             });
+        }
+
+        private T ArchiveTransaction<T>(string projectId, CancellationToken token,
+            Func<ValidationSnapshot, string, List<Evidence>, T> change)
+        {
+            return store.Access(projectId, token, directory =>
+            {
+                var snapshot = store.Load(directory, projectId);
+                RequireWritable(snapshot);
+                var added = new List<Evidence>();
+                try
+                {
+                    var saved = change(snapshot, directory, added);
+                    store.Save(directory, snapshot, token);
+                    return saved;
+                }
+                catch
+                {
+                    if (added.Count != 0)
+                    {
+                        try
+                        {
+                            // Keep bytes if a committed snapshot refers to them or the ledger cannot be read safely.
+                            var persisted = store.Load(directory, projectId);
+                            if (!persisted.Recovered)
+                            {
+                                var hashes = new HashSet<string>(persisted.Records.Concat(persisted.History).OfType<Evidence>()
+                                    .Select(record => record.Sha256), StringComparer.OrdinalIgnoreCase);
+                                foreach (var evidence in added.Where(record => !hashes.Contains(record.Sha256))) File.Delete(Blob(directory, evidence));
+                            }
+                        }
+                        catch (IOException) { }
+                        catch (UnauthorizedAccessException) { }
+                        catch (InvalidDataException) { }
+                    }
+                    throw;
+                }
+            });
+        }
+
+        private static Evidence StageEvidence(ValidationSnapshot snapshot, string directory, List<Evidence> added, Evidence draft,
+            Stream input, string fileName, long size, ValidationSource source, CancellationToken token)
+        {
+            draft.Sha256 = source.Sha256;
+            draft.Size = size;
+            draft.FileName = fileName;
+            draft.FileType = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
+            draft.StoredPath = draft.Sha256 + ".bin";
+            draft.ArchivedBy = CurrentActor;
+            draft.ArchivedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            draft.Source = source;
+            draft.Status = "archived";
+            string destination = Blob(directory, draft);
+            if (File.Exists(destination))
+            {
+                if (VerifyBlob(destination, draft, token) != "verified")
+                    throw new IOException("同哈希档案损坏，需要先恢复原始证据。");
+            }
+            else
+            {
+                CopyBlob(input, destination, draft, token, false);
+                added.Add(draft);
+            }
+            return (Evidence)Put(snapshot, draft, 0);
         }
 
         private static void CopyBlob(Stream source, string path, Evidence draft, CancellationToken token, bool replacing)

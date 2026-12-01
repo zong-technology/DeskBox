@@ -19,6 +19,7 @@
 | `ValidationService.Read / Save / Link / WithdrawLink` | 项目、实体、预期修订或双方 ID。校验实体类型和项目后保存。 |
 | `ValidationService.RecordExecution / Review / CloseDeviation / AssessImpact` | 记录执行步骤、人工结果、对应修订和意见。审核、关闭及影响评估还校验当前账户权限。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / ExportEvidence / RestoreEvidence` | 归档或核对项目文件，返回证据状态。恢复要求大小和 SHA‑256 均与记录相符。 |
+| `ScreenEvidenceService.Capture / Crop / Render / Targets / Archive / ReadIncidentEvidence` | 手工发起的桌面截取、裁剪、扁平标注、关联候选和归档。按项目保存原图和可选独立副本，事件查询重验项目归属。 [截图契约与使用](V5-ALPHA5-SCREEN-EVIDENCE.md#数据与接口) |
 | `ValidationImport.Preview / Commit / CompareRequirement / Locate` | 先定位列、段落或行并预览，确认后提交。可按稳定 ID 查询正式历史。 |
 | `ValidationTrace.Query / Related / Statistics` | 接收项目快照及过滤条件，返回双向关系、RTM、覆盖缺口、计数和可空比率。传入服务以核对文件完整性。 |
 | `ValidationTrace.RecordImpact / CaptureBaseline / CompareBaselines` | 用实际工程差异、稳定 ID、哈希与版本记录待评估影响和固定基线。 |

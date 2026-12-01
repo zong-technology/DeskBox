@@ -332,6 +332,27 @@ namespace DeskBox.UI
             }
         }
 
+        private async void CaptureScreenshot(TestExecution execution)
+        {
+            if (work != null || snapshot.Recovered || !project.SameScope(activeProject())) return;
+            if (await ScreenEvidenceForm.Open(this, activeProject, ScreenEvidenceMode.Display, execution == null ? "" : execution.Id)
+                && !IsDisposed) LoadSnapshot("工程截图已归档。");
+        }
+
+        private void ExportEvidence()
+        {
+            var record = SelectedRecord as Evidence;
+            if (record == null) return;
+            using (var dialog = new SaveFileDialog { Title = "导出已校验证据", FileName = record.FileName, InitialDirectory = project.Root,
+                Filter = "证据文件|*.*", OverwritePrompt = false, AddExtension = false })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string path = dialog.FileName;
+                Run("导出已校验证据", token => { service.ExportEvidence(project, record, path, token); return true; },
+                    value => status.Text = "证据已导出到项目目录 · " + Path.GetFileName(path));
+            }
+        }
+
         private void VerifyEvidence()
         {
             var record = SelectedRecord as Evidence;
@@ -362,7 +383,8 @@ namespace DeskBox.UI
                 var result = data.Preview;
                 try
                 {
-                    using (var form = new Form { Text = "归档原件 · " + record.FileName, StartPosition = FormStartPosition.CenterParent,
+                    using (var form = new Form { Text = (string.IsNullOrEmpty(record.ParentEvidenceId) ? "归档原件 · " : "归档衍生版本 · ") + record.FileName,
+                        StartPosition = FormStartPosition.CenterParent,
                         Size = new Size(760, 500), MinimumSize = new Size(470, 330) })
                     {
                         if (result.Image != null)

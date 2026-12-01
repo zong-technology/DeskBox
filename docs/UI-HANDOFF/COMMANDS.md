@@ -32,6 +32,7 @@
 - **录入和修订** 保存需求、验证资料、计划和测试设计。提交时传入预期版本。
 - **导入预览和确认** 选择当前项目的 Excel、CSV 或 Word 资料，核对字段映射、定位和重复项后确认正式写入。Word 提取候选可按原文复核。
 - **关联、执行、归档** 按记录 ID 建立关系。执行或重测时填写实际结果、人员及关联。选中证据后可验证文件或定位原件。
+- **工程截图** Ctrl+Alt+Shift+S 截取前台窗口可见范围，Ctrl+Alt+Shift+D 截取所有屏幕。从托盘或工作台可截取单屏。手工确认归档后返回证据 ID。 [命令及操作](../V5-ALPHA5-SCREEN-EVIDENCE.md#操作入口)
 - **人工审核** 按当前审核许可提交审核结论。关闭偏差时读取关联复验及审核记录。
 - **导出** 从项目记录生成 RTM、执行结果、交付清单或报告草稿。显式选定目标，新文件名保留历史输出。
 - **AI 查找** `validation.query {view,query?,id?,stage?,system?,equipment?,tag?,risk?,fromRevision?,toRevision?}` 从当前项目查询需要的记录。可用视图为 `requirements`、`testcases`、`rtm`、`uncovered`、`evidence`、`missing-evidence`、`open-deviations`、`history`、`tags`、`impact`、`deliverables` 和 `summary-draft`。本机回环模型可调用，也可通过「工具」显式提交查询 JSON。
