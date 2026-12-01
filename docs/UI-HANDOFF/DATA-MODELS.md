@@ -54,7 +54,7 @@
 - `design` 连接需求与下游需求或设计引用。`risk` 连接需求或设计引用与风险。`verifies` 连接需求、设计或风险与测试用例。覆盖率沿这些有向边计算。
 - `evidence` 连接需求、用例、执行或 Punch Item 与证据。`deviation` 连接证据、执行或用例与偏差。`retest` 和 `capa` 从偏差指向重测执行与 CAPA。
 - `tag` 连接同项目的稳定 Tag ID。`document` 指向项目内验证文档。
-- `impact` 连接已记录的变更影响与需求、用例、证据或风险。`task` 和 `incident` 通过专用入口关联 Punch Item 与现有模块记录。
+- `impact` 连接已记录的变更影响与需求、用例、证据或风险。`task` 和 `incident` 通过专用入口关联 Punch Item 与现有模块记录。截图证据也可建立 `incident` 关联，保留事件项目和建立时版本。
 - 测试执行自身保存 TestCaseId 及 TestCaseRevision。证据、偏差和人工审核另外保存实际目标 ID。图和报告须同时读取这些直接引用与追踪边。
 
 ## alpha.5.3 通信资料
@@ -71,7 +71,12 @@
 
 ## alpha.5.5 / alpha.5.6 工程知识检索
 
-- `KnowledgeSearchOutcome` 是一次不持久化的查询结果，带 `ProjectId`、查询、本批扫描数、`Incomplete`、`HitsTruncated`、项目相对 `NextCursor`、词项、命中及问题。游标不是持久索引或文件树快照，当前工程与查询词由调用状态绑定。命中截断时禁止返回游标，调用方需增大上限从头重查。
+- `KnowledgeSearchOutcome` 是一次不持久化的查询结果，带 `ProjectId`、查询、本批扫描数、`Incomplete`、`HitsTruncated`、范围绑定的不透明 `NextCursor`、词项、命中及问题。调用方原样传回游标，目录变化后可能需要重查。命中截断时禁止返回游标，调用方需增大上限从头重查。
 - `KnowledgeSearchHit` 包含受控完整路径、UI 项目相对路径、解析器定位、原文摘录、文件 SHA-256、匹配词和确定性分数。
+
+## alpha.5.7 工程截图
+
+- `ScreenEvidenceFrame` 绑定捕获时的工程上下文，包含模式、绝对屏幕矩形、UTC 时间及原始像素位图。选区基于当前帧像素，标注坐标是相对当前原图的像素坐标。帧及未提交的标注在内存中编辑。
+- 截图归档为现有 `Evidence`。标注副本的 `ParentEvidenceId` 对应原图证据，两个记录分别校验大小和 SHA-256。执行关联继承测试用例和阶段。事件关联通过 `TraceLink` 保存现有事件 ID 和建立时版本。 [数据与接口](../V5-ALPHA5-SCREEN-EVIDENCE.md#数据与接口)
 - `KnowledgeSearchIssue` 独立记录单个文件读取错误，避免把解析失败伪装成无匹配。
 - 返回 UI 前按当前项目重新校验来源。SHA-256 用于文件身份核对，不代表不可篡改存储。

@@ -13,6 +13,7 @@
 | 5.0.0-alpha.5.4 PI/UFL 候选 | `bc2bf0e3834655e35ef7dbe5015ebb4f9fb14b57` | 历史数据指南、接口、功能矩阵及 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46396853675) · [PI/UFL 验收](V5-ALPHA5-HISTORIAN.md#验收) |
 | 5.0.0-alpha.5.5 工程知识检索候选 | `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40` | 本验收之后的文档补录提交单独记录；受测源码未被文档提交替换 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) · [工程知识验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |
 | 5.0.0-alpha.5.6 工程知识分批续查 | `334f955c460caa7e3a8d80880f231238aefd2e74` | 验收文档与交接记录提交 `3615edfd1186b3a2bcb1169c7335bfe52a825313`；该提交未重建或替换受测二进制 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [验收与产物 SHA](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) |
+| 5.0.0-alpha.5.7 工程截图证据 | `0e5dbe516fa9003d6bfecaf2d1b43c71571f0c53` | [验收文档提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-SCREEN-EVIDENCE.md) | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46574887332) · [截图验收](V5-ALPHA5-SCREEN-EVIDENCE.md#验收) |
 
 ## alpha.2 安装哈希复核
 
@@ -114,3 +115,16 @@ Windows 运行 `46472474963` 基于源码 `622dd33d1a4d441a9cebfd9527c1cd8bab2ef
 | `DeskBox-5.0.0-alpha.5.6-Portable.zip` | `e2e31ad18245bfb9540444d99aa77d8775643d52c4c81d4914a514e8e862b1c4` |
 
 Windows 运行 `46559361964` 使用源码 `334f955c460caa7e3a8d80880f231238aefd2e74` 并通过。构建清单记录 .NET Framework 4.8+、安装/便携载荷哈希和 Windows 包版本。重新计算安装包、程序和便携 ZIP 的摘要均与 `SHA256SUMS.txt` 一致；便携 ZIP 内的 `DeskBox.exe` 与通过安装验证的程序字节相同。便携包尚未独立启动。服务验收 18/18；工程上下文原生 UI 在 96/120/144 DPI 各 160 项；安装/升级/回滚/卸载 85 项，原生应用 138 项。UI 归档有 165 张截图，含 6 张知识续页图。运行器物理显示器为 1920×1080，2K/4K 实屏仍受阻。 [安装/便携/清单](https://github.com/zong-technology/DeskBox/actions/runs/46559361964/artifacts/15444618275) · [UI 截图/日志](https://github.com/zong-technology/DeskBox/actions/runs/46559361964/artifacts/15444274932) · [服务验收和细节](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收)
+
+## alpha.5.7 工程截图证据候选 SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-alpha.5.7-Setup.exe` | `25a9c6319c362498fcd397d1960fc439f7efa89bb8dcb13d36e7a807570291f7` |
+| `DeskBox.exe` | `81e36cabc0935ac7297ad5238a3632285dfff452d10bae85574362450d6edc15` |
+| `DeskBox-5.0.0-alpha.5.7-Portable.zip` | `ecd7b929500e344e6df931e3df4680f6abf7d93ca90cb60e71f0f7a0b84b93dd` |
+| `DeskBox-Windows-Setup` 工作流外层 ZIP | `1d5fabfc202a7abcc99728d50199d4eb1700b1bb68d31bbf7fb90bd1147dd514` |
+
+工作流 `46574887332` 由源码 `0e5dbe516fa9003d6bfecaf2d1b43c71571f0c53` 构建。下载后逐一复核清单 SHA-256，并对照安装报告、构建清单及 GitHub 外层 ZIP 摘要。便携归档内程序与已安装、实际运行的受测程序摘要一致。便携归档未单独启动。业务状态和功能矩阵的文档补录在 Windows 运行之后提交。
+
+[安装包、便携包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46574887332/artifacts/15452008861) · [安装回滚验收](https://github.com/zong-technology/DeskBox/actions/runs/46574887332/artifacts/15452457644) · [171 张 Windows UI 截图与专项日志](https://github.com/zong-technology/DeskBox/actions/runs/46574887332/artifacts/15451673877) · [原生程序与 TIA 回归](https://github.com/zong-technology/DeskBox/actions/runs/46574887332/artifacts/15451834112) · [验证及恢复证据](https://github.com/zong-technology/DeskBox/actions/runs/46574887332/artifacts/15451727134)
