@@ -88,3 +88,7 @@
 ## alpha.5.9 工程日报与周报
 
 `ProjectWorkReportDraft` 提供 ProjectId、Weekly、FromDate、ThroughDate、GeneratedAt、TimeZoneId、ValidationRecovered 和只读 Paragraphs。任务 ID、事件 ID 及版本、验证记录及用例修订写入相应段落。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)
+
+## alpha.6.1 项目报告计划
+
+`ProjectReportPlan` 由 ProjectId、周期、授权目录、当地分钟、保存时刻、修订和近期历史组成。 `ProjectReportRun` 包含稳定 ID、触发日期、报告日期、实测终态和相对文件名。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)

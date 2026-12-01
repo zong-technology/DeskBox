@@ -15,6 +15,11 @@ namespace DeskBox.UI
         private Control BuildWorkflowStudio()
         {
             var page=Page("自动化工作流","选择流程 → 检查节点与参数 → 预演验证 → 执行并查看结果");var toolbar=Toolbar();var query=Input("搜索工作流",270);toolbar.Controls.Add(query);toolbar.Controls.Add(Button("新建 / 编排流程",()=>{ShowLegacy("automation");_reload["automation"]();},false,160));
+            var reports = Button("项目报告计划…", () => ProjectReportScheduleForm.Open(FindForm(), () => _projects.Context,
+                _workflows == null ? null : _workflows.ReportSchedules), false, 133);
+            reports.Name = "project-report-plan-open";
+            toolbar.Controls.Add(reports);
+            toolbar.Controls.SetChildIndex(reports, 0);
             var columns=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1};columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,30));
             var catalog=Card("WORKFLOWS / 流程目录");catalog.Dock=DockStyle.Fill;var list=List(new[]{"工作流","状态"},new[]{280,80});catalog.Controls.Add(list);list.BringToFront();
             var canvas=Card("PIPELINE / 节点与执行结果");canvas.Dock=DockStyle.Fill;var graph=new WorkflowGraphControl(_p){Dock=DockStyle.Top,Height=215};graph.UseCardSurface();var records=List(new[]{"节点","结果","耗时 ms"},new[]{220,90,90});

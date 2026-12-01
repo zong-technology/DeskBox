@@ -423,6 +423,7 @@ public static class V5ContextAcceptance
             form.SwitchView("incidents");
             VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
             VerifyWorkReportUi(form, workspace, scopes, output, dpi);
+            VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
 
             foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
                 new Size(2560, 1440), new Size(3840, 2160) })
@@ -696,6 +697,56 @@ public static class V5ContextAcceptance
         scopes.SetCurrent("");
         Check(!entry.Enabled, "work report action is disabled without a project");
         scopes.SetCurrent(a.Id);
+    }
+
+    private static void VerifyReportScheduleUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        main.SwitchView("automation");
+        var entry = Find(workspace, "project-report-plan-open");
+        UseDialog(entry, "project-report-plan-dialog", panel =>
+        {
+            var status = Find(panel, "report-plan-status");
+            var history = Find(panel, "report-plan-history");
+            var period = (ComboBox)Find(panel, "report-plan-period");
+            var hour = (DateTimePicker)Find(panel, "report-plan-time");
+            var enabled = (CheckBox)Find(panel, "report-plan-enabled");
+            var save = (Button)Find(panel, "report-plan-save");
+            WaitFor(() => save.Enabled, "loaded daily schedule plan", true);
+            Check(!enabled.Checked && history.Text.Contains("暂无运行回执") && status.Text.Contains("停用"), "default daily plan has no authorization or fabricated runs");
+            hour.Value = DateTime.Today.AddHours(15).AddMinutes(45);
+            enabled.Checked = true;
+            save.PerformClick();
+            WaitFor(() => save.Enabled && status.Text.Contains("已保存 · 计划已启用"), "plan authorization persisted", true);
+            Check(GetDpiForWindow(panel.Handle) == dpi && Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
+                button.Parent.ClientRectangle.Contains(button.Bounds) && button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+                "schedule uses visible controls and unclipped labels at the measured DPI");
+            CaptureWindow(panel, Path.Combine(output, "project-report-plan-dpi" + dpi + ".png"));
+            period.SelectedIndex = 1;
+            WaitFor(() => save.Enabled && !enabled.Checked, "weekly plan remains independently disabled", true);
+            period.SelectedIndex = 0;
+            WaitFor(() => save.Enabled && enabled.Checked, "daily plan reloads", true);
+            Check(hour.Value.Hour == 15 && hour.Value.Minute == 45, "saved local execution time is restored");
+            var plans = new ProjectReportScheduleService(scopes, AppPaths.DataDir);
+            var project = scopes.Context;
+            Check(plans.Read(project, false, CancellationToken.None).CanRunIn(project) &&
+                !plans.Read(project, true, CancellationToken.None).Enabled, "revision and project authorization are on disk");
+            enabled.Checked = false;
+            save.PerformClick();
+            WaitFor(() => save.Enabled && status.Text.Contains("已保存 · 计划停用"), "plan disabling persisted", true);
+            Check(!plans.Read(project, false, CancellationToken.None).Enabled, "disabling revokes the next scheduled execution");
+            var now = DateTimeOffset.UtcNow;
+            plans.Configure(project, true, 0, true, 0, now.AddDays(-8), CancellationToken.None);
+            plans.RunDue(project, true, now, TimeZoneInfo.Local, CancellationToken.None);
+            var run = plans.Read(project, true, CancellationToken.None).History.Single();
+            period.SelectedIndex = 1;
+            WaitFor(() => save.Enabled && history.Text.Contains(run.Id), "configured weekly plan shows actual persisted receipt", true);
+            Check(history.Text.Contains("已保存") && history.Text.Contains(run.FileName) && File.Exists(Path.Combine(project.Root,
+                ProjectReportScheduleService.OutputDirectory, run.FileName)), "receipt refers to an actual published Word draft");
+            CaptureWindow(panel, Path.Combine(output, "project-report-receipt-dpi" + dpi + ".png"));
+            enabled.Checked = false;
+            save.PerformClick();
+            WaitFor(() => save.Enabled && status.Text.Contains("已保存 · 计划停用"), "weekly plan is disabled after acceptance", true);
+        });
     }
 
     private static void VerifyFaultCaseUi(MainForm main, Control incidentsPage, SyncRecord source, string output, uint dpi)

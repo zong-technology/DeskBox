@@ -56,3 +56,7 @@
 ## alpha.5.9 工程日报与周报
 
 项目中心增加工具栏动作 `project-work-report-open`。窗口 `project-work-report` 包含周期、日期、生成、预览、Word 保存、取消和关闭。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)
+
+## alpha.6.1 项目报告计划
+
+自动化中心工具栏的 `project-report-plan-open` 打开 `project-report-plan-dialog`。原生窗口提供周期、时间、启用、保存、刷新、恢复及回执。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)

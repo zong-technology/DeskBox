@@ -76,7 +76,10 @@ public class WfAccept
             string.Join("→", run.NodeRecords.Select(r => r.Kind).ToArray()));
         Check("写入文件真实产生", File.Exists(Path.Combine(work, "out-summary.txt")), "exists=" + File.Exists(Path.Combine(work, "out-summary.txt")));
         var written = File.Exists(Path.Combine(work, "out-summary.txt")) ? File.ReadAllText(Path.Combine(work, "out-summary.txt")) : "";
-        Check("数据传递：写入内容来自上一节点", written.Contains("第一份文档"), "len=" + written.Length);
+        var sourceName = run.NodeRecords.Count > 2 ? run.NodeRecords[2].InputSummary : "";
+        Check("数据传递：写入内容与实际读取的夹具一致",
+            (sourceName == "a.txt" || sourceName == "b.txt") && written == File.ReadAllText(Path.Combine(work, sourceName)),
+            "source=" + sourceName + " len=" + written.Length);
         Check("每节点有耗时与输出摘要", run.NodeRecords.All(r => r.ElapsedMs >= 0 && r.OutputSummary.Length > 0 || r.Skipped),
             string.Join(" | ", run.NodeRecords.Select(r => r.Kind + ":" + r.ElapsedMs + "ms").ToArray()));
 

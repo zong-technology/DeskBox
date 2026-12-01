@@ -80,3 +80,7 @@
 ## alpha.5.9 工程日报与周报
 
 `ProjectWorkReportService.Build` 接受项目、周期、日期锚点、本地时区、生成时刻和取消令牌。返回含时间、来源状态和只读段落的 `ProjectWorkReportDraft`。 `Export` 原子发布项目内的新 .docx 文件。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)
+
+## alpha.6.1 项目报告计划
+
+`ProjectReportScheduleService.Read / Configure / RecoverDisabled / RunDue` 继承固定工程范围并接受取消令牌。 `Configure` 使用预期修订与实际授权时刻。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)

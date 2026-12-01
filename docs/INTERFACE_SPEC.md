@@ -43,6 +43,8 @@
 
 `ProjectWorkReportService.Build` 接受当前项目、日报或周报、日期锚点、时区、生成时刻和取消令牌。返回只读 `ProjectWorkReportDraft`。 `Export` 保存已预览的段落，验证项目范围、.docx 路径及文件是否存在。接口在进程内使用。 [口径与接口](V5-ALPHA5-WORK-REPORTS.md)
 
+`ProjectReportScheduleService` 提供限定于本机的按项目授权、读取、停用恢复及到期运行。接口固定使用对应项目的报告目录，保存修订与终态回执。 [计划及权限](V5-ALPHA6-REPORT-SCHEDULES.md)
+
 ## AI 与集成
 
 | 接口 | 调用边界 |

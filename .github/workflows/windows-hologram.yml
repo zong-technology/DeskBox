@@ -196,6 +196,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Project work report acceptance compile failed' }
           & .\dist\v5-work-report-accept.exe .\dist\v5-qa | Tee-Object dist\v5-qa\work-report-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Project work report acceptance failed' }
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:dist\DeskBox.exe /out:dist\v5-report-plan-accept.exe tools\v5-report-plan-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Project report plan acceptance compile failed' }
+          & .\dist\v5-report-plan-accept.exe --clock .\dist\v5-qa | Tee-Object dist\v5-qa\report-plan-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Project report plan acceptance failed' }
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\workflow-accept.exe tools\workflow-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Workflow regression compile failed' }
+          & .\dist\workflow-accept.exe | Tee-Object dist\v5-qa\workflow-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Workflow regression failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-context-accept.exe tools\v5-context-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Engineering OS acceptance compile failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-stream-accept.exe tools\v5-stream-accept.cs

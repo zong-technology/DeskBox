@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using DeskBox.AppServices;
 using DeskBox.Core;
+using DeskBox.Engineering;
 
 namespace DeskBox.Automation
 {
@@ -59,6 +61,11 @@ namespace DeskBox.Automation
         private Timer _timer;
         private Timer _startupTimer;
         private readonly object _lock = new object();
+        private readonly object _reportClock = new object();
+        private Timer _reportTimer;
+        private int _reportGeneration;
+        private CancellationTokenSource _reportTick;
+        internal ProjectReportScheduleService ReportSchedules { get; private set; }
 
         public List<Workflow> Workflows = new List<Workflow>();
         public List<WorkflowRun> Runs = new List<WorkflowRun>();
@@ -74,9 +81,12 @@ namespace DeskBox.Automation
         /// <summary>高危操作确认（UI 注入）。</summary>
         public Func<string, bool> ConfirmDanger;
 
-        public WorkflowEngine(Store store)
+        public WorkflowEngine(Store store) : this(store, null) { }
+
+        public WorkflowEngine(Store store, WorkspaceStore projects)
         {
             _store = store;
+            if (projects != null) ReportSchedules = new ProjectReportScheduleService(projects, AppPaths.DataDir);
             Load();
             try
             {
@@ -387,6 +397,14 @@ namespace DeskBox.Automation
         {
             StopScheduler();
             _timer = new Timer(OnTick, null, 30000, 60000);
+            if (ReportSchedules != null)
+            {
+                lock (_reportClock)
+                {
+                    int generation = ++_reportGeneration;
+                    _reportTimer = new Timer(state => OnReportTick(generation), null, 30000, 60000);
+                }
+            }
             // 启动触发器：延迟 5 秒执行一次
             var startup = Workflows.Where(w => w.Enabled && w.Trigger == "startup").ToList();
             if (startup.Count > 0)
@@ -405,6 +423,32 @@ namespace DeskBox.Automation
         {
             if (_timer != null) { _timer.Dispose(); _timer = null; }
             if (_startupTimer != null) { _startupTimer.Dispose(); _startupTimer = null; }
+            lock (_reportClock)
+            {
+                if (_reportTimer != null) { _reportTimer.Dispose(); _reportTimer = null; }
+                if (_reportTick != null) _reportTick.Cancel();
+            }
+        }
+
+        private void OnReportTick(int generation)
+        {
+            CancellationTokenSource cancellation;
+            lock (_reportClock)
+            {
+                if (_reportTimer == null || generation != _reportGeneration || _reportTick != null) return;
+                _reportTick = cancellation = new CancellationTokenSource();
+            }
+            try { ReportSchedules.Poll(DateTimeOffset.UtcNow, TimeZoneInfo.Local, cancellation.Token); }
+            catch (OperationCanceledException) { }
+            catch (Exception error) { AppLog.Write("warn", "automation", "项目报告调度失败 · " + error.Message); }
+            finally
+            {
+                lock (_reportClock)
+                {
+                    _reportTick = null;
+                    cancellation.Dispose();
+                }
+            }
         }
 
         private void OnTick(object state)

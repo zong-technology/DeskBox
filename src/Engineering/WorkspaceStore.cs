@@ -73,6 +73,15 @@ namespace DeskBox.Engineering
         public EngineerWorkspace Current { get { lock (_lock) return FindCurrent(); } }
         public ProjectContext Context { get { lock (_lock) { var current = FindCurrent(); return current == null ? null : new ProjectContext(current, _items); } } }
 
+        internal ProjectContext ContextFor(string id)
+        {
+            lock (_lock)
+            {
+                var project = _items.FirstOrDefault(item => item.Id == id);
+                return project == null ? null : new ProjectContext(project, _items);
+            }
+        }
+
         private EngineerWorkspace FindCurrent()
         {
             if (_state.Unbound) return null;

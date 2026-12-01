@@ -582,7 +582,7 @@ namespace DeskBox.UI
             catch (Exception ex) { AppLog.Write("error", "system", "剪贴板初始化失败: " + ex.Message); }
             try
             {
-                _workflows = new DeskBox.Automation.WorkflowEngine(_store);
+                _workflows = new DeskBox.Automation.WorkflowEngine(_store, _workspaces);
                 _workflows.Notify = delegate(string title, string message)
                 {
                     if (_notifications != null && _store.Settings.NotifyInApp)

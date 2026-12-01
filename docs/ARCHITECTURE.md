@@ -23,6 +23,7 @@
 - Windows 截图适配器读取指定显示范围。应用服务管理裁剪、标注、项目归属及关联，原图与标注副本复用验证证据和备份。现场事件只保留本机追踪关系，查询时以实际事件归属校验。
 - `FaultCaseService` 从现有现场事件、仪表和验证证据构建案例视图。独立复核台账只追加人工确认、事件版本及内容指纹。新的事件版本无需复制事件，也不会沿用旧版本的确认。 [数据与接口](V5-ALPHA5-FAULT-CASES.md#数据与接口)
 - `ProjectWorkReportService` 读取现有任务、现场事件与验证数据，按项目和本地日期生成只读草稿，复用项目导出与 Word 写入。 [报告口径及接口](V5-ALPHA5-WORK-REPORTS.md)
+- `WorkflowEngine` 负责报告计划的计时、生命周期和取消。 `ProjectReportScheduleService` 检查稳定项目和保存时目录，调用报告服务。计划与已完成回执使用独立的项目台账。 [报告调度和恢复](V5-ALPHA6-REPORT-SCHEDULES.md)
 - 人工审核绑定当前授权账户及目标版本。偏差关闭保留实际批准记录 ID。业务修订、运行日志和摘要各有用途，正式电子签名与受监管审计追踪需要部署验证。
 - 统计、RTM、基线和变更影响从台账及实际工程差异计算。历史 ValidationProgress 继续显示阶段计划。AI 协助查阅和生成待审核文字，工程统计由确定性服务计算。
 - 离线通信目录通过 `CommunicationService` 读取已授权表格，复用工程差异、来源校验和本项目 Tag 稳定 ID。`communication-catalog/` 保存完整版本快照，由项目锁、原子写入和校验备份保护。 [通信资料](V5-ALPHA5-COMMUNICATION.md)
