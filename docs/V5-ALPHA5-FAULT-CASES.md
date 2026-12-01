@@ -31,3 +31,13 @@
 ## 验收
 
 专项用例使用临时数据目录与合成资料，核对搜索分页、同名项目隔离、复核版本、并发重复提交、Word XML 内容、取消、损坏回退、应用备份和高版本保护。原生 Windows 用例从现场工程实际打开案例，核对关联台账、键盘搜索、人工确认和控件尺寸。 [专项测试](../tools/v5-fault-case-accept.cs) · [原生操作](../tools/v5-context-accept.cs) · [AI 协议夹具](../tools/v5-runtime-accept.cs)
+
+Linux 交叉构建通过，0 错误、5 条既有警告。Mono 执行故障案例 39 项及 AI/MCP 协议回归 76 项，全部通过。
+
+### Windows 原生验收
+
+Windows 受测提交 `7e72ee3bea5ada1d87b9eb5cd830e6ca3df848dd`。案例业务通过 39 项，96／120／144 DPI（100%／125%／150%）下原生工程上下文各通过 185 项。验收使用单个 1920×1080 显示器及隔离项目目录。 [原生工作流](https://github.com/zong-technology/DeskBox/actions/runs/46600890914)
+
+首轮截图复核发现 150% 表头纵向空间不足。修复采用系统字体实际高度，并按短结果集缩小列表，为原始记录和关联留出空间。复测确认文字和操作按钮完整，详情支持滚动。归档有 177 张 Windows 截图，其中 6 张为三档 DPI 的案例窗与确认框。示例 `fault-case-synthetic-draft.docx` 使用合成事件生成，已检查文档中的事件 ID、版本、指纹、复核标识和仪表引用。 [截图、专项日志与 Word 样例](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463901954)
+
+Windows Server 2025 的回环 HTTP/SSE 和 stdio 协议回归通过 76 项。验证业务 71 项、备份恢复 18 项、原生截图 34 项和 TIA 离线 186 项通过。安装、升级、回滚和卸载通过 85 项，受测安装程序的原生检查通过 138 项。安装器、便携 ZIP 及程序的 SHA-256 与对应报告一致。便携包只完成归档校验，独立启动、多屏、2K/4K 和 200% DPI 待复验。 [包与证据版本](V5-BUILD-PROVENANCE.md#alpha58-故障案例库候选-sha-256) · [安装报告](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463174264)

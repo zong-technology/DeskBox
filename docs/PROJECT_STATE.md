@@ -6,21 +6,19 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.5.7` 工程截图与证据归档，WinForms / .NET Framework 4.8 |
-| 功能实现提交 | `bbd52a7ee605a4f000525681172c3dcd832a6fcb`。项目范围验收调整见 `53e0a04` |
-| Windows 受测源码 | `0e5dbe516fa9003d6bfecaf2d1b43c71571f0c53`，含原图／副本列表标签和最终验收 |
-| Windows 构建与验收 | 运行 `46574887332` 成功。截图服务 34 项、安装/升级/回滚/卸载 85 项、原生应用 138 项、TIA 离线 186 项通过。AI/MCP、知识检索、工程数据、验证和恢复等回归通过 |
-| 原生 UI | 96、120、144 DPI（100%、125%、150%）下工程上下文各 172 项通过。归档 171 张截图，含 6 张新增截图流程。运行器为单个 1920×1080 显示器 |
-| 交付产物 | 安装器、便携 ZIP 与程序摘要已重新计算，均与工作流的清单一致。便携程序和受测安装程序字节一致。 [包哈希](V5-BUILD-PROVENANCE.md#alpha57-工程截图证据候选-sha-256) |
-| 验收文档 | Windows 运行后的报告、交接和功能矩阵通过单独文档提交追踪。 [报告提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-SCREEN-EVIDENCE.md) |
+| 最新验收版本 | `5.0.0-alpha.5.8` 故障案例库，WinForms / .NET Framework 4.8 |
+| 功能实现提交 | `cdf540a505cdb2e7ee3f859573cd0890f78732ce` |
+| Windows 受测源码 | `7e72ee3bea5ada1d87b9eb5cd830e6ca3df848dd`，含表头高度和详情空间调整 |
+| Windows 构建与验收 | 运行 `46600890914` 成功。案例 39 项、AI/MCP 76 项、截图 34 项、安装/升级/回滚/卸载 85 项、原生应用 138 项、TIA 离线 186 项通过。验证、知识检索、工程数据和恢复套件通过 |
+| 原生 UI | 96、120、144 DPI（100%、125%、150%）下工程上下文各 185 项通过。归档 177 张截图，含 6 张新增案例截图。运行器为单个 1920×1080 显示器 |
+| 交付产物 | 安装包、便携 ZIP 和程序的 SHA-256 已重新计算。便携归档程序与受测安装程序字节一致。 [包哈希](V5-BUILD-PROVENANCE.md#alpha58-故障案例库候选-sha-256) |
+| 验收文档 | Windows 运行后的报告、交接和功能矩阵通过单独文档提交追踪。 [报告提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-FAULT-CASES.md) |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
-| 用户可用入口 | 全局 Ctrl+Alt+Shift+S／D，托盘、命令面板及验证和现场工作台的截图取证，现场事件的关联证据查询 |
+| 本轮入口 | 现场工程 → 故障案例…，按当前项目查看现场事件、仪表和归档证据，人工复核当前版本及导出 Word 草稿。AI 可通过本地命令查询 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46574887332) · [alpha.5.7 截图验收](V5-ALPHA5-SCREEN-EVIDENCE.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46600890914) · [alpha.5.8 案例验收](V5-ALPHA5-FAULT-CASES.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
-
-alpha.5.8 实装现场故障案例、版本人工复核、故障报告草稿和本地只读 AI 查询，Native Windows 验收独立记录。 [案例库操作、接口与验收](V5-ALPHA5-FAULT-CASES.md)
 
 ## alpha.5 仪表资产首批增量
 
