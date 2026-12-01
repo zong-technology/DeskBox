@@ -14,6 +14,7 @@ using DeskBox.Core;
 using DeskBox.Data;
 using DeskBox.Domain;
 using DeskBox.Engineering;
+using DeskBox.Sync;
 
 internal static class V5RuntimeAccept
 {
@@ -346,6 +347,33 @@ internal static class V5RuntimeAccept
         Check(run.State == "partial" && evidence != null && !evidence.Ok && !validation.Read(project, None).All<ReviewRecord>().Any(),
             "forged model validation approval cannot create a review");
 
+        using (var local = new LocalSyncCoordinator(new DeskBox.Store()))
+            local.SaveIncident(new IncidentDto { Id = "agent-fault-case", ProjectId = project.Id, Description = "Synthetic case feedback",
+                Status = "closed", Cause = "Recorded synthetic connector fault", Solution = "Inspect the connector" }, 0);
+        model.Model = "a58-case";
+        evidence = null;
+        run = runtime.Run(request, None, toolResult: (name, result) => evidence = result);
+        Check(run.State == "succeeded" && evidence != null && evidence.Ok && fixture.SawFaultCase &&
+            run.Steps.Any(step => step.Name == "incident.cases" && step.State == "succeeded"), "loopback model receives actual project case ID, revision and unreviewed label");
+        model.Model = "a58-review";
+        evidence = null;
+        run = runtime.Run(request, None, toolResult: (name, result) => evidence = result);
+        Check(run.State == "partial" && evidence != null && !evidence.Ok &&
+            new FaultCaseService().Read(project, "agent-fault-case", None).Case.ReviewStatus == "unreviewed",
+            "model request with a review flag is denied and no review is stored");
+
+        var protectedRequest = new AgentRunRequest { Project = project, SessionId = "local-case", LocalDataOnly = true,
+            Text = "工具 {\"name\":\"incident.cases\",\"args\":{\"id\":\"agent-fault-case\"}}",
+            Provider = new AiProvider { Id = "remote", BaseUrl = "https://example.invalid/v1", Model = "unused" },
+            BuildPrompt = () => { throw new InvalidOperationException("local-only result must not build a remote prompt"); } };
+        string localAnswer = "";
+        run = runtime.Run(protectedRequest, None, reply: (answer, error, kind) => localAnswer = answer);
+        Check(run.Mode == "local" && run.State == "succeeded" && run.Steps.Single().Name == "incident.cases" &&
+            localAnswer.Contains("agent-fault-case") && localAnswer.Contains(project.Id), "explicit case lookup works without dispatching a model");
+        protectedRequest.Text = "Continue the restricted conversation";
+        run = runtime.Run(protectedRequest, None);
+        Check(run.Mode == "local" && run.Steps.All(step => step.Kind != "model.stream"), "case-bearing conversation is gated from a remote provider");
+
         model.Model = "a3-mcp";
         evidence = null;
         request.ConfirmTool = (name, detail) => false;
@@ -396,7 +424,7 @@ internal static class V5RuntimeAccept
         internal readonly ManualResetEventSlim CallWaiting = new ManualResetEventSlim(), ModelWaiting = new ManualResetEventSlim();
         internal volatile bool AgentSawTool, SawSession, SchemaDrift, ReorderSchema;
         internal volatile string CallMode = "", WriteTarget = "", AgentServerId = "";
-        internal volatile bool SawComparison, SawAgentMcp, SawValidation;
+        internal volatile bool SawComparison, SawAgentMcp, SawValidation, SawFaultCase;
         internal volatile string AgentRequirementId = "";
         internal int Calls, Initializes, Deletes, RetryRequests;
         internal readonly string Base;
@@ -518,6 +546,17 @@ internal static class V5RuntimeAccept
                     if (!text.Contains("validation.query")) throw new Exception("Validation tool was not advertised.");
                     Respond(stream, "200 OK", "text/event-stream", Delta(Tool(Json.ToJson(new { name = "validation.query",
                         args = new { view = mode == "a4-validation" ? "requirements" : "approve", query = "AI-URS-01" } }))) + "data: [DONE]\n\n");
+                    return;
+                case "a58-case": case "a58-review":
+                    if (text.Contains("fixture result:"))
+                    {
+                        if (mode == "a58-case") SawFaultCase = text.Contains("agent-fault-case") &&
+                            text.Contains("unreviewed") && text.Contains("Recorded synthetic connector fault") && text.Contains("Version");
+                        break;
+                    }
+                    if (!text.Contains("incident.cases")) throw new Exception("Read-only fault case tool was not advertised.");
+                    var args = mode == "a58-case" ? (object)new { id = "agent-fault-case" } : new { id = "agent-fault-case", review = true };
+                    Respond(stream, "200 OK", "text/event-stream", Delta(Tool(Json.ToJson(new { name = "incident.cases", args = args }))) + "data: [DONE]\n\n");
                     return;
                 case "a3-mcp": case "a3-incomplete":
                     if (text.Contains("fixture result:"))

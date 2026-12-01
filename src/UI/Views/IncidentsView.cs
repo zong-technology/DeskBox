@@ -77,7 +77,15 @@ namespace DeskBox.UI.Views
                 var item = SelectedProjectIncident();
                 if (item != null) ValidationCenterForm.Open(FindForm(), () => _projects.Context, incidentId: item.Id);
             };
-            toolbar.Controls.AddRange(new Control[]{add,edit,instruments,linked,communications,screenshot,evidence,_search,_filter});
+            var cases = new DarkButton("故障案例…") { Name = "incident-case-library-open", Width = 105, Palette = Palette };
+            cases.Click += delegate
+            {
+                var project = _projects.Context;
+                if (project == null) { _summary.Text = "请先选择工程项目，再查阅故障案例。"; return; }
+                var selected = _list.SelectedRow == null ? null : _list.SelectedRow.Tag as SyncRecord;
+                FaultCaseForm.Open(FindForm(), () => _projects.Context, selected == null ? "" : selected.Id);
+            };
+            toolbar.Controls.AddRange(new Control[]{add,edit,cases,instruments,linked,communications,screenshot,evidence,_search,_filter});
             _summary=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=Palette.TextDim};
             _list=new DarkList{Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
             _list.SetColumns(new[]{"状态","级别","项目 / 设备","事件描述","负责人","更新时间"},new[]{90,60,210,340,100,150});

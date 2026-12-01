@@ -38,7 +38,7 @@ namespace DeskBox.Ai
         public string ProjectId = "";
         public string Model = "";
         public string DomainMode = "automation";   // automation|plc|dcs|validation|troubleshoot|general
-        public bool ContainsValidationData;
+        public bool ContainsValidationData; // Existing persisted name for sessions containing local-only project tool output.
         public double Temperature = 0.3;
         public int MaxTokens = 0;
         public string Channel = "text", AssistantName = "", Persona = "", VoiceModel = "";
@@ -365,7 +365,7 @@ namespace DeskBox.Ai
             if (input.StartsWith("工具 ", StringComparison.Ordinal))
             {
                 var command = ToolCallParser.ParseOne(input.Substring(3));
-                if (command != null && command.Name == AgentValidationTools.Name) { session.ContainsValidationData = true; Save(); }
+                if (command != null && AgentEngineeringTools.ContainsLocalProjectData(command.Name)) { session.ContainsValidationData = true; Save(); }
             }
             var request = new AgentRunRequest
             {
@@ -409,7 +409,7 @@ namespace DeskBox.Ai
                         {
                             lock (_lock)
                             {
-                                if (name == AgentValidationTools.Name && result.Ok) session.ContainsValidationData = true;
+                                if (AgentEngineeringTools.ContainsLocalProjectData(name) && result.Ok) session.ContainsValidationData = true;
                                 session.Messages.Add(new ChatMessage
                                 {
                                     Id = "m_" + Guid.NewGuid().ToString("N").Substring(0, 8), Role = "tool", ToolName = name,

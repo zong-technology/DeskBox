@@ -87,6 +87,15 @@ namespace DeskBox
                         return true;
                     });
                 }
+                foreach (var folder in FaultCaseReviewStore.Directories(pending.BackupDirectory))
+                {
+                    var destination = Path.Combine(Store.DataDir, FaultCaseReviewStore.Folder, Path.GetFileName(folder));
+                    ValidationStore.WithDirectory(destination, CancellationToken.None, target =>
+                    {
+                        FaultCaseReviewStore.RequireRestorable(target);
+                        return true;
+                    });
+                }
                 var safety = Path.Combine(Store.DataDir, "backup", "pre_restore_" + DateTime.Now.ToString("yyyyMMdd_HHmmss"));
                 var snapshot = CreateSnapshot(Store.DataDir, safety, false);
                 safety = snapshot.Directory;
@@ -120,6 +129,12 @@ namespace DeskBox
                 if (!recognizable) return new BackupResult { Ok = false, Message = "所选目录不是可识别的 DeskBox 数据备份" };
                 foreach (var directory in ValidationDirectories(full))
                     ValidationStore.WithDirectory(directory, CancellationToken.None, folder => ReadEvidence(folder, true));
+                foreach (var directory in FaultCaseReviewStore.Directories(full))
+                    ValidationStore.WithDirectory(directory, CancellationToken.None, folder =>
+                    {
+                        FaultCaseReviewStore.CheckBackup(folder);
+                        return true;
+                    });
                 return new BackupResult { Ok = true, Directory = full, FileCount = count, Message = "备份有效" };
             }
             catch (Exception ex) { return new BackupResult { Ok = false, Message = "检查备份失败：" + ex.Message }; }
@@ -155,7 +170,8 @@ namespace DeskBox
             source = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar);
             var sourcePrefixLength = source.Length + 1;
             string validationRoot = Path.Combine(source, ValidationStore.FolderName);
-            foreach (var file in EnumerateFiles(source, validationRoot, excludedRoot))
+            string reviewRoot = Path.Combine(source, FaultCaseReviewStore.Folder);
+            foreach (var file in EnumerateFiles(source, new[] { validationRoot, reviewRoot, excludedRoot }))
             {
                 if (string.Equals(Path.GetFileName(file), PendingFileName, StringComparison.OrdinalIgnoreCase)) continue;
                 string target = Path.Combine(destination, file.Substring(sourcePrefixLength));
@@ -171,19 +187,53 @@ namespace DeskBox
                         ? ValidationStore.WithDirectory(target, CancellationToken.None, ignored => CopyValidation(directory, target, true, validateEvidence))
                         : CopyValidation(directory, target, false, validateEvidence));
             }
+            foreach (var folder in FaultCaseReviewStore.Directories(source))
+            {
+                var target = Path.Combine(destination, FaultCaseReviewStore.Folder, Path.GetFileName(folder));
+                count += ValidationStore.WithDirectory(folder, CancellationToken.None, directory =>
+                    restore
+                        ? ValidationStore.WithDirectory(target, CancellationToken.None, ignored => CopyFaultCaseReviews(directory, target, true, true))
+                        : CopyFaultCaseReviews(directory, target, false, validateEvidence));
+            }
             return count;
         }
 
-        private static IEnumerable<string> EnumerateFiles(string root, string validationRoot, string excludedRoot)
+        private static IEnumerable<string> EnumerateFiles(string root, string[] exclusions)
         {
             foreach (var file in Directory.EnumerateFiles(root)) yield return file;
             foreach (var child in Directory.EnumerateDirectories(root))
             {
-                if (string.Equals(child, validationRoot, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(child, excludedRoot, StringComparison.OrdinalIgnoreCase) ||
+                if (exclusions.Contains(child, StringComparer.OrdinalIgnoreCase) ||
                     (File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue;
-                foreach (var file in EnumerateFiles(child, validationRoot, excludedRoot)) yield return file;
+                foreach (var file in EnumerateFiles(child, exclusions)) yield return file;
             }
+        }
+
+        private static int CopyFaultCaseReviews(string source, string target, bool restore, bool validate)
+        {
+            if (validate) FaultCaseReviewStore.CheckBackup(source);
+            if (restore) FaultCaseReviewStore.RequireRestorable(target);
+            string primary = Path.Combine(source, FaultCaseReviewStore.FileName);
+            string previous = primary + ".bak";
+            foreach (var path in new[] { primary, previous })
+                if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("故障案例复核台账不使用重解析路径。");
+            bool hasPrimary = File.Exists(primary), hasPrevious = File.Exists(previous);
+            if (!hasPrimary && !hasPrevious) return 0;
+            Directory.CreateDirectory(target);
+            int count = 0;
+            string targetPrimary = Path.Combine(target, FaultCaseReviewStore.FileName);
+            if (hasPrevious || (restore && hasPrimary && File.Exists(targetPrimary + ".bak")))
+            {
+                Copy(hasPrevious ? previous : primary, targetPrimary + ".bak", restore);
+                count++;
+            }
+            if (hasPrimary || (restore && hasPrevious))
+            {
+                Copy(hasPrimary ? primary : previous, targetPrimary, restore);
+                count++;
+            }
+            return count;
         }
 
         private static IEnumerable<string> ValidationDirectories(string source)

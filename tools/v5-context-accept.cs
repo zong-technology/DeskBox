@@ -635,6 +635,65 @@ public static class V5ContextAcceptance
                 .SetEquals(new[] { "截图原图", "截图标注副本" }), "original and annotated copy are distinct in the evidence list");
             CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
         });
+        VerifyFaultCaseUi(main, incidentsPage, currentIncident, output, dpi);
+    }
+
+    private static void VerifyFaultCaseUi(MainForm main, Control incidentsPage, SyncRecord source, string output, uint dpi)
+    {
+        var sync = (LocalSyncCoordinator)Field(main, "_localSync");
+        var episode = Json.FromJson<IncidentDto>(source.Json);
+        episode.Status = "closed";
+        episode.Equipment = "PT-UI";
+        episode.Cause = "Synthetic feedback connector defect";
+        episode.Solution = "Inspect connector and repeat the simulated test";
+        sync.SaveIncident(episode, source.Version);
+        UseDialog(Find(incidentsPage, "incident-case-library-open"), "incident-case-library", panel =>
+        {
+            var table = (DataGridView)Find(panel, "incident-case-rows");
+            var details = Find(panel, "incident-case-details");
+            var query = Find(panel, "incident-case-search");
+            var search = (Button)Find(panel, "incident-case-search-run");
+            var review = (Button)Find(panel, "incident-case-review");
+            var instruments = (Button)Find(panel, "incident-case-instruments");
+            var evidence = (Button)Find(panel, "incident-case-evidence");
+            var export = Find(panel, "incident-case-export");
+            WaitFor(() => review.Enabled, "fault case details loaded on a worker", true);
+            Check(table.Rows.Count == 1 && details.Text.Contains(episode.Cause) && details.Text.Contains("待人工复核"),
+                "case entry presents current-project filed cause and distinct pending review");
+            Check(instruments.Enabled && evidence.Enabled && export.Enabled, "existing instrument, evidence and real draft actions are enabled");
+            UseDialog(instruments, "instrument-workbench", linked => CheckLinkedAsset(linked, "fault case instrument link"));
+            UseDialog(evidence, "incident-evidence", linked =>
+            {
+                var proofs = (DataGridView)Find(linked, "validation-records");
+                WaitFor(() => proofs.Rows.Count == 2, "fault case evidence links", true);
+            });
+
+            query.Text = "zz-irrelevant-query-9811";
+            query.Focus();
+            Press(query, Keys.Enter);
+            WaitFor(() => search.Enabled && table.Rows.Count == 0, "keyboard search returns no cases", true);
+            Check(!review.Enabled && !export.Enabled && details.Text.Contains("没有匹配案例"), "empty state has no executable review or draft");
+            query.Text = "connector";
+            search.PerformClick();
+            WaitFor(() => review.Enabled && table.Rows.Count == 1, "case restored by source text", true);
+            UseDialog(review, "incident-case-review-confirm", modal =>
+            {
+                Check(modal.CancelButton == Find(modal, "incident-case-review-confirm-back"), "manual review provides a cancel action");
+                ((Button)Find(modal, "incident-case-review-confirm-back")).PerformClick();
+            });
+            Check(review.Enabled && !details.Text.Contains("人工已复核的记录根因"), "closing confirmation makes no review");
+            UseDialog(review, "incident-case-review-confirm", modal =>
+            {
+                CaptureWindow(modal, Path.Combine(output, "fault-case-review-dpi" + dpi + ".png"));
+                ((Button)Find(modal, "incident-case-review-confirm-save")).PerformClick();
+            });
+            WaitFor(() => export.Enabled && !review.Enabled && details.Text.Contains("人工已复核的记录根因"),
+                "human review persisted for this version", true);
+            Check(Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
+                button.Parent.ClientRectangle.Contains(button.Bounds) && button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+                "buttons stay inside their container and labels fit");
+            CaptureWindow(panel, Path.Combine(output, "fault-case-library-dpi" + dpi + ".png"));
+        });
     }
 
     private static void CheckLinkedAsset(Form panel, string label)

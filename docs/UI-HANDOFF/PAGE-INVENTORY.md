@@ -48,3 +48,7 @@
 ## alpha.5.7 工程截图与证据
 
 截图助手 `screen-evidence` 包含项目、截图模式和尺寸、可拖选预览、键盘坐标、标注工具、关联项、复制和归档。验证工作台的测试执行与证据库保留文件归档入口，并提供截图及导出证据。现场事件可预填关联取证，或打开该事件的归档证据列表 `incident-evidence`。 [入口与交互](../V5-ALPHA5-SCREEN-EVIDENCE.md)
+
+## alpha.5.8 故障案例库
+
+现场工程增加 `incident-case-library`，含关键词与状态筛选、分页、详情、仪表／证据反查和恢复。`incident-case-review-confirm` 显示事件 ID 与版本，由操作者确认。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)

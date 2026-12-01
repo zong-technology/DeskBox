@@ -68,7 +68,7 @@ namespace DeskBox.AppServices
                     token.ThrowIfCancellationRequested();
                     if (offline)
                         Local(request, task, explicitlyLocal ? "显式本地命令" : !configured ? "未配置模型" :
-                            protectedHistory ? "含验证资料的会话仅使用本机模型" : !allowedLocally ? "本地隔离限制" : "项目未授权该模型", token, status, beginReply, reply);
+                            protectedHistory ? "含受限工程资料的会话仅使用本机模型" : !allowedLocally ? "本地隔离限制" : "项目未授权该模型", token, status, beginReply, reply);
                     else
                         Model(request, provider, task, token, status, beginReply, delta, reply, toolResult);
                     if (task.State == "running") task.State = token.IsCancellationRequested ? "cancelled" : "succeeded";
@@ -286,12 +286,16 @@ namespace DeskBox.AppServices
             if (status != null) status(reason + " · 本地工具");
             string text = request.Text.Trim();
             bool command = text.StartsWith("工具 ", StringComparison.Ordinal);
-            var step = BeginStep(task, command ? "local.tool" : "local.search", command ? "engineering-calculator" : "file-name-index");
+            var call = command ? ToolCallParser.ParseOne(text.Substring(3)) : null;
+            string tool = "file-name-index";
+            if (command)
+                tool = call != null && call.Name == AgentFaultCaseTools.Name ? call.Name : "engineering-calculator";
+            var step = BeginStep(task, command ? "local.tool" : "local.search", tool);
             var context = request.CreateToolContext == null ? new ToolContext { Project = request.Project, Cancellation = token }
                 : request.CreateToolContext(token);
             if (context == null || !ReferenceEquals(context.Project, request.Project)) throw new InvalidOperationException("本地工具上下文无效。");
             if (text.StartsWith("本地查找 ", StringComparison.Ordinal)) text = text.Substring(5).Trim();
-            var result = command ? LocalCalculation(text.Substring(3), context) : Search(text, context);
+            var result = command ? LocalTool(call, context) : Search(text, context);
             token.ThrowIfCancellationRequested();
             string kind = result.Ok ? "" : "local";
             var answer = result.Ok ? "本地工具 · " + reason + "\r\n" + result.Output : "";
@@ -301,12 +305,12 @@ namespace DeskBox.AppServices
             if (!result.Ok) { task.State = "failed"; task.ErrorKind = kind; }
         }
 
-        private static ToolResult LocalCalculation(string input, ToolContext context)
+        private static ToolResult LocalTool(ToolCall call, ToolContext context)
         {
-            var call = ToolCallParser.ParseOne(input);
             if (call != null && call.Name == AgentValidationTools.Name) return AgentValidationTools.Run(call, context, context.Cancellation);
+            if (call != null && call.Name == AgentFaultCaseTools.Name) return AgentFaultCaseTools.Run(call, context, context.Cancellation);
             if (call == null || !new[] { "eng.scale_4_20", "eng.s7_address", "eng.modbus_float" }.Contains(call.Name))
-                return ToolResult.Fail("本地工具只接受工程计算命令。请输入 工具 后接包含 name 与 args 的 JSON 对象。");
+                return ToolResult.Fail("请输入受支持的本地工具命令。格式为 工具 后接包含 name 与 args 的 JSON 对象。");
             return ToolRegistry.Instance.Invoke(call.Name, call.Args, context);
         }
 

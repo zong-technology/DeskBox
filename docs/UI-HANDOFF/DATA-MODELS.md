@@ -80,3 +80,7 @@
 - 截图归档为现有 `Evidence`。标注副本的 `ParentEvidenceId` 对应原图证据，两个记录分别校验大小和 SHA-256。执行关联继承测试用例和阶段。事件关联通过 `TraceLink` 保存现有事件 ID 和建立时版本。 [数据与接口](../V5-ALPHA5-SCREEN-EVIDENCE.md#数据与接口)
 - `KnowledgeSearchIssue` 独立记录单个文件读取错误，避免把解析失败伪装成无匹配。
 - 返回 UI 前按当前项目重新校验来源。SHA-256 用于文件身份核对，不代表不可篡改存储。
+
+## alpha.5.8 故障案例库
+
+`FaultCase` 由稳定事件 ID、项目 ID、事件版本、内容指纹、字段值和复核元数据构成。记录跨项目拒绝。仪表与证据使用 `FaultCaseReference`，包含稳定 ID、版本、来源，证据另含原图 ID 和归档摘要。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)

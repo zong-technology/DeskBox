@@ -23,7 +23,8 @@ namespace DeskBox.AppServices
         };
 
         internal static bool NeedsConfirmation(IAiTool tool) { return tool.RequiresConfirm || !ReadOnly.Contains(tool.Name); }
-        internal static bool Handles(string name) { return name == CompareTool || name == TagTool || name == McpTool || name == AgentValidationTools.Name; }
+        internal static bool ContainsLocalProjectData(string name) { return name == AgentValidationTools.Name || name == AgentFaultCaseTools.Name; }
+        internal static bool Handles(string name) { return name == CompareTool || name == TagTool || name == McpTool || ContainsLocalProjectData(name); }
 
         internal static List<McpAgentTool> Advertise(AiChatRequest prompt, ProjectContext project, AiProvider provider)
         {
@@ -36,6 +37,7 @@ namespace DeskBox.AppServices
             if (PermitsValidation(provider))
             {
                 text.AppendLine(AgentValidationTools.Description);
+                text.AppendLine(AgentFaultCaseTools.Description);
                 try
                 {
                     foreach (var tool in new McpGateway().AgentTools(project.Id))
@@ -73,10 +75,10 @@ namespace DeskBox.AppServices
             }
             try
             {
-                if (call.Name == AgentValidationTools.Name)
+                if (ContainsLocalProjectData(call.Name))
                 {
-                    if (!validationAllowed) { kind = "permission"; return ToolResult.Fail("验证资料查询仅对本机模型开放。"); }
-                    var queryResult = AgentValidationTools.Run(call, context, token);
+                    if (!validationAllowed) { kind = "permission"; return ToolResult.Fail("此项目资料查询仅对本机模型开放。"); }
+                    var queryResult = call.Name == AgentValidationTools.Name ? AgentValidationTools.Run(call, context, token) : AgentFaultCaseTools.Run(call, context, token);
                     if (!queryResult.Ok) kind = "arguments";
                     return queryResult;
                 }

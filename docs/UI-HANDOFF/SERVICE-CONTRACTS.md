@@ -72,3 +72,7 @@
 | `validation.query` | 确定性验证查询，仅供本机回环模型或显式本地命令。读当前项目，不提供通过、关闭、审核或附件修改能力。 |
 
 [状态和错误](ERROR-STATES.md) · [统计口径](../V5-VALIDATION-METRICS.md)
+
+## alpha.5.8 故障案例库
+
+`FaultCaseService.Search / Read / Review / Export / Restore` 接受固定 `ProjectContext` 与取消令牌。复核和导出需要详情返回的事件版本及 SHA-256；`incident.cases` 为本地只读工具。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)

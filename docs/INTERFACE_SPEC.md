@@ -35,6 +35,10 @@
 
 [业务接口、参数和错误](UI-HANDOFF/SERVICE-CONTRACTS.md) · [领域模型](UI-HANDOFF/DATA-MODELS.md) · [统计定义](V5-VALIDATION-METRICS.md)
 
+### 故障案例
+
+`FaultCaseService` 提供项目内分页检索、来源反查、当前版本人工复核、Word 草稿导出及复核台账恢复。复核与导出同时接受预期事件版本和内容指纹。AI 仅通过 `incident.cases` 读取，返回稳定事件、仪表及证据引用。当前业务接口在进程内使用。 [参数、结果及权限](V5-ALPHA5-FAULT-CASES.md#数据与接口)
+
 ## AI 与集成
 
 | 接口 | 调用边界 |
