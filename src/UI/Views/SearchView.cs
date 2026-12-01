@@ -29,6 +29,9 @@ namespace DeskBox.UI.Views
         private string _projectRoot;
         private ProjectContext _project;
         private CancellationTokenSource _knowledgeCancellation;
+        private ProjectContext _knowledgeScope;
+        private string _knowledgeQuery = "", _knowledgeCursor = "";
+        private int _knowledgeBatch, _knowledgeScanned;
         private System.Windows.Forms.Timer _indexTimer;
         public void SetProjectContext(ProjectContext project)
         {
@@ -38,6 +41,8 @@ namespace DeskBox.UI.Views
                 _btnKnowledge.Enabled = _project != null;
             if (same) return;
             CancelKnowledgeSearch(false);
+            ResetKnowledgeContinuation();
+            UpdateKnowledgeButton();
             _query.Text = "";
             SetProjectScope(project == null ? null : project.Root, project == null ? null : project.Name);
         }
@@ -111,6 +116,15 @@ namespace DeskBox.UI.Views
 
             _query = new DarkInput { Left = 0, Top = 2, Width = 320, Placeholder = "文件名 / 关键词，如 校准 报告" };
             _query.Palette = Palette;
+            _query.Inner.TextChanged += delegate
+            {
+                if (string.IsNullOrEmpty(_knowledgeQuery)
+                    || string.Equals((_query.Text ?? "").Trim(), _knowledgeQuery, StringComparison.Ordinal)) return;
+                if (_knowledgeCancellation != null) CancelKnowledgeSearch(false);
+                ResetKnowledgeContinuation();
+                UpdateKnowledgeButton();
+                _knowledgeHint.Text = "搜索词已更改；下一次检索将从第一批开始。";
+            };
             _query.KeyPressed += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; DoSearch(); } };
 
             _ext = new DarkSelect(new[] { "全部类型", "文档", "表格", "图片", "视频", "音频", "压缩包", "程序", "代码", "PDF" }) { Left = 330, Top = 2, Width = 110 };
@@ -380,15 +394,25 @@ namespace DeskBox.UI.Views
                 _query.Inner.Focus();
                 return;
             }
+            bool continuing = !string.IsNullOrEmpty(_knowledgeCursor)
+                && string.Equals(_knowledgeQuery, query, StringComparison.Ordinal)
+                && _knowledgeScope != null && _knowledgeScope.SameScope(project);
+            if (!continuing)
+            {
+                ResetKnowledgeContinuation();
+                _knowledgeQuery = query;
+                _knowledgeScope = project;
+            }
+            string cursor = continuing ? _knowledgeCursor : "";
             var cancellation = new CancellationTokenSource();
             var token = cancellation.Token;
             _knowledgeCancellation = cancellation;
             _btnKnowledge.Text = "取消正文搜索";
-            _knowledgeHint.Text = "正在当前工程目录中读取本地资料…";
-            _status.Text = "正文检索在后台运行；取消后不会保留迟到结果。";
+            _knowledgeHint.Text = continuing ? "正在读取当前工程的下一批资料…" : "正在当前工程目录中读取本地资料…";
+            _status.Text = continuing ? "正文续页在后台运行；工程切换时会丢弃迟到结果。" : "正文检索在后台运行；取消后不会保留迟到结果。";
             Task.Run(() =>
             {
-                try { return KnowledgeSearchService.Search(project, project.Root, query, 20, token); }
+                try { return KnowledgeSearchService.Search(project, project.Root, query, 300, cursor, token); }
                 finally { cancellation.Dispose(); }
             })
                 .ContinueWith(task => SafeUi(delegate { CompleteKnowledgeSearch(task, project, cancellation, token); }));
@@ -398,19 +422,36 @@ namespace DeskBox.UI.Views
         {
             var running = _knowledgeCancellation;
             if (running == null) return;
-            try { running.Cancel(); } catch { }
+            try { running.Cancel(); }
+            catch (ObjectDisposedException) { return; }
+            catch { }
             _btnKnowledge.Text = "正在取消…";
             _btnKnowledge.Enabled = false;
             _knowledgeHint.Text = "已请求停止本地解析，正在等待子进程退出。";
             if (updateStatus) _status.Text = "取消请求已发送；后台解析退出后会更新状态。";
         }
 
+        private void ResetKnowledgeContinuation()
+        {
+            _knowledgeCursor = "";
+            _knowledgeQuery = "";
+            _knowledgeScope = null;
+            _knowledgeBatch = 0;
+            _knowledgeScanned = 0;
+        }
+
+        private void UpdateKnowledgeButton()
+        {
+            if (_btnKnowledge == null) return;
+            _btnKnowledge.Text = string.IsNullOrEmpty(_knowledgeCursor) ? "工程文档正文检索" : "继续扫描下一批";
+            _btnKnowledge.Enabled = _project != null && _knowledgeCancellation == null;
+        }
+
         private void CompleteKnowledgeSearch(Task<KnowledgeSearchOutcome> task, ProjectContext project, CancellationTokenSource cancellation, CancellationToken token)
         {
             if (!ReferenceEquals(_knowledgeCancellation, cancellation)) { cancellation.Dispose(); return; }
             _knowledgeCancellation = null;
-            _btnKnowledge.Text = "工程文档正文检索";
-            _btnKnowledge.Enabled = _project != null;
+            UpdateKnowledgeButton();
             if (_project == null || !_project.SameScope(project))
             {
                 _status.Text = "工程已切换；已忽略旧工程的检索结果。";
@@ -420,7 +461,7 @@ namespace DeskBox.UI.Views
             if (token.IsCancellationRequested)
             {
                 _status.Text = "工程资料检索已取消。";
-                _knowledgeHint.Text = "没有保留已取消的检索结果。";
+                _knowledgeHint.Text = string.IsNullOrEmpty(_knowledgeCursor) ? "没有保留已取消的检索结果。" : "续页已取消；上批次定位仍有效，可以稍后继续。";
                 return;
             }
             if (task.IsFaulted)
@@ -433,17 +474,27 @@ namespace DeskBox.UI.Views
             if (result == null || !result.Ok)
             {
                 _status.Text = result == null ? "工程资料检索已取消。" : result.Error;
-                _knowledgeHint.Text = "没有生成检索结果。";
+                if (result != null && (result.Error ?? "").Contains("续页位置已失效"))
+                {
+                    ResetKnowledgeContinuation();
+                    UpdateKnowledgeButton();
+                    _knowledgeHint.Text = "工程资料已变化；续页位置失效，请从头重新搜索。";
+                }
+                else _knowledgeHint.Text = string.IsNullOrEmpty(_knowledgeCursor) ? "没有生成检索结果。" : "没有生成新结果；上批定位仍保留，可稍后重试。";
                 return;
             }
-            _status.Text = "正文检索完成 · 扫描 " + result.Scanned + " 份文档 · 命中 " + result.Hits.Count +
-                (result.Incomplete ? " · 已达 100 份扫描上限，结果不完整" : "") +
-                (result.Issues.Count > 0 ? " · 读取失败 " + result.Issues.Count + " 份" : "");
-            _knowledgeHint.Text = "结果保留原始来源位置与文件 SHA-256；DeskBox 不会把资料发送给外部模型。";
-            ShowKnowledgeResults(result, project);
+            _knowledgeBatch++;
+            _knowledgeScanned += result.Scanned;
+            _knowledgeCursor = result.NextCursor ?? "";
+            UpdateKnowledgeButton();
+            _status.Text = "正文检索第 " + _knowledgeBatch + " 批 · 累计扫描 " + _knowledgeScanned + " 份 · 本批命中 " + result.Hits.Count +
+                (result.Incomplete ? " · 仍有后续文档" : " · 当前工程范围已扫描完成") +
+                (result.Issues.Count > 0 ? " · 本批读取失败 " + result.Issues.Count + " 份" : "");
+            _knowledgeHint.Text = result.Incomplete ? "当前批次结果已保留；可继续检索下一批工程资料。" : "结果保留原始来源位置与文件 SHA-256；DeskBox 不会把资料发送给外部模型。";
+            ShowKnowledgeResults(result, project, _knowledgeBatch, _knowledgeScanned);
         }
 
-        private void ShowKnowledgeResults(KnowledgeSearchOutcome result, ProjectContext project)
+        private void ShowKnowledgeResults(KnowledgeSearchOutcome result, ProjectContext project, int batchNumber, int totalScanned)
         {
             using (var dialog = new Form
             {
@@ -463,6 +514,19 @@ namespace DeskBox.UI.Views
                     (result.Issues.Count > 0 ? " · 读取失败 " + result.Issues.Count + " 份" : "") };
                 var close = new DarkButton("关闭") { Dock = DockStyle.Right, Width = 92, Palette = Palette };
                 close.Click += delegate { dialog.Close(); };
+                var nextBatch = new DarkButton("继续扫描下一批") { Dock = DockStyle.Right, Width = 142, Palette = Palette,
+                    AccessibleName = "继续搜索当前工程的下一批文档", Visible = result.Incomplete && !string.IsNullOrEmpty(result.NextCursor) };
+                nextBatch.Click += delegate
+                {
+                    if (_project == null || !_project.SameScope(project))
+                    {
+                        MessageBox.Show(dialog, "工程已切换；请回到当前工程重新开始检索。", "续页已停止", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        dialog.Close();
+                        return;
+                    }
+                    dialog.DialogResult = DialogResult.Retry;
+                    dialog.Close();
+                };
                 var showIssues = new DarkButton("查看读取错误") { Dock = DockStyle.Right, Width = 116, Palette = Palette, Visible = result.Issues.Count > 0 };
                 showIssues.Click += delegate
                 {
@@ -470,7 +534,11 @@ namespace DeskBox.UI.Views
                     MessageBox.Show(dialog, text + (result.Issues.Count > 10 ? "\r\n\r\n其余读取问题未显示。" : ""),
                         "文档读取错误", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 };
-                footer.Controls.Add(status); footer.Controls.Add(close); footer.Controls.Add(showIssues);
+                status.Text = result.Hits.Count == 0 ? "第 " + batchNumber + " 批 · 已扫描 " + totalScanned + " 份 · 本批没有匹配资料" :
+                    "第 " + batchNumber + " 批 · 已扫描 " + totalScanned + " 份 · 本批 " + result.Hits.Count + " 条命中 · 相同文件最多展示 3 个位置";
+                if (result.Incomplete) status.Text += " · 还有后续批次";
+                if (result.Issues.Count > 0) status.Text += " · 本批读取失败 " + result.Issues.Count + " 份";
+                footer.Controls.Add(status); footer.Controls.Add(close); footer.Controls.Add(showIssues); footer.Controls.Add(nextBatch);
 
                 var detail = new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, BorderStyle = BorderStyle.FixedSingle,
                     BackColor = Palette.Panel, ForeColor = Palette.Text, Font = new Font("Microsoft YaHei UI", 9.5F),
@@ -512,7 +580,8 @@ namespace DeskBox.UI.Views
                 rows.RowActivated += delegate { locate(); };
                 dialog.Controls.Add(right); dialog.Controls.Add(rows); dialog.Controls.Add(footer); dialog.Controls.Add(header);
                 if (rows.RowCount > 0) rows.SelectIndex(0);
-                dialog.ShowDialog(this);
+                var answer = dialog.ShowDialog(this);
+                if (answer == DialogResult.Retry && _project != null && _project.SameScope(project)) StartKnowledgeSearch();
             }
         }
 

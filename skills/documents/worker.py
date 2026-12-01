@@ -24,6 +24,7 @@ sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
 MAX_FILE = 64 * 1024 * 1024
 MAX_TEXT = 1_000_000
+MAX_SEARCH_FILES = 100
 READ_EXTS = {'.pdf', '.docx', '.xlsx', '.xlsm', '.vsdx', '.txt', '.md', '.markdown', '.csv', '.tsv', '.log', '.json', '.xml', '.scl', '.awl'}
 READ_EXTS.update({'.ini', '.yml', '.yaml', '.ps1', '.bat', '.cmd', '.cs', '.js', '.ts', '.html', '.css', '.sql', '.py', '.java', '.cpp', '.h'})
 
@@ -163,17 +164,26 @@ def search(request):
     keyword = str(request.get('keyword', '')).strip()
     if not keyword or len(keyword) > 256:
         raise ValueError('内容搜索需要 keyword')
-    limit = max(1, min(30, int(request.get('limit', 10))))
+    # A batch may contain three locations for each of 100 scanned files.
+    # Keep all batch hits so the continuation cursor never skips truncated results.
+    limit = max(1, min(MAX_SEARCH_FILES * 3, int(request.get('limit', MAX_SEARCH_FILES * 3))))
     terms = list(dict.fromkeys(part for part in re.split(r'\s+', keyword.casefold()) if part))
     if not terms:
         raise ValueError('内容搜索需要至少一个有效关键词')
+    cursor = str(request.get('cursor', '') or '').replace('\\', '/').strip()
+    if len(cursor) > 4096 or '\x00' in cursor or cursor.startswith('/') or any(part == '..' for part in cursor.split('/')):
+        raise ValueError('续页位置无效，请重新开始搜索')
+    if root.is_file() and cursor:
+        raise ValueError('单文件搜索没有后续批次，请重新开始搜索')
     scanned, candidates, errors = 0, [], []
     incomplete = False
+    next_cursor = ''
     excluded_json = str(request.get("excluded_roots", "[]")).lstrip('\ufeff')
     excluded = {os.path.normcase(os.path.abspath(path)) for path in json.loads(excluded_json)}
     if root.is_file() and root.suffix.lower() not in READ_EXTS:
         raise ValueError('该文件格式不支持内容搜索')
     sources = [(str(root.parent), [], [root.name])] if root.is_file() else os.walk(root, followlinks=False)
+    cursor_found = not cursor
     for directory, dirs, files in sources:
         dirs[:] = sorted(
             d for d in dirs if not os.path.islink(Path(directory) / d)
@@ -186,10 +196,16 @@ def search(request):
             path = Path(directory) / name
             if path.suffix.lower() not in READ_EXTS or path.is_symlink():
                 continue
-            scanned += 1
-            if scanned > 100:
+            relative = path.name if root.is_file() else path.relative_to(root).as_posix()
+            if not cursor_found:
+                if os.path.normcase(relative) == os.path.normcase(cursor):
+                    cursor_found = True
+                continue
+            if scanned >= MAX_SEARCH_FILES:
                 incomplete = True
                 break
+            scanned += 1
+            next_cursor = relative
             try:
                 before = path.stat()
                 document_hits = []
@@ -227,9 +243,14 @@ def search(request):
                 errors.append({'Path': str(path), 'Error': str(exc)[:200]})
         if incomplete:
             break
+    if cursor and not cursor_found:
+        raise ValueError('续页位置已失效；工程文件可能已移动，请重新开始搜索')
     candidates.sort(key=lambda hit: (-hit['Score'], hit['Path'].casefold(), hit['Source']))
-    return {'Ok': True, 'Text': json.dumps({'Hits': candidates[:limit], 'Scanned': min(scanned, 100),
-        'Incomplete': incomplete, 'Errors': errors[:10], 'Terms': terms}, ensure_ascii=False)}
+    truncated = len(candidates) > limit
+    return {'Ok': True, 'Text': json.dumps({'Hits': candidates[:limit], 'Scanned': scanned,
+        'Incomplete': incomplete, 'HitsTruncated': truncated,
+        'NextCursor': next_cursor if incomplete and not truncated else '',
+        'Errors': errors[:10], 'Terms': terms}, ensure_ascii=False)}
 
 
 def create(request):

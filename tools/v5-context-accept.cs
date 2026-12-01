@@ -234,6 +234,7 @@ public static class V5ContextAcceptance
             var search = Descendants(Find(workspace, "page-search")).OfType<SearchView>().Single();
             var knowledge = Descendants(search).OfType<DarkButton>().FirstOrDefault(button => button.Text == "工程文档正文检索");
             Check(knowledge != null && knowledge.Enabled && knowledge.AccessibleName.Contains("当前工程"), "knowledge search entry is available for the active project");
+            VerifyKnowledgePagination(search, knowledge, output, dpi);
             search.SetProjectScope(a.Root, "foreign folder");
             Check(search.FolderScope == b.Root && ((DarkList)Field(search, "_list")).Rows.All(row => ((FileEntry)row.Tag).Path != aFile), "search cannot keep scope from A");
             form.SwitchView("dcs");
@@ -452,6 +453,77 @@ public static class V5ContextAcceptance
             }
             form.Close();
         }
+    }
+
+    private static void VerifyKnowledgePagination(SearchView search, DarkButton entry, string output, uint dpi)
+    {
+        for (int i = 0; i < 105; i++)
+            File.WriteAllText(Path.Combine(b.Root, "pagination-ui-" + i.ToString("D3") + ".txt"),
+                "PaginationUiMarker fixture " + i, new System.Text.UTF8Encoding(false));
+        ((DarkInput)Field(search, "_query")).Text = "PaginationUiMarker";
+
+        int modalCount = 0;
+        Exception failure = null;
+        using (var timer = new System.Windows.Forms.Timer { Interval = 80 })
+        {
+            timer.Tick += delegate
+            {
+                var dialog = Application.OpenForms.Cast<Form>().FirstOrDefault(candidate =>
+                    candidate != search.FindForm() && candidate.Visible && candidate.Text.StartsWith("工程知识检索"));
+                if (dialog == null) return;
+                try
+                {
+                    var next = Descendants(dialog).OfType<DarkButton>().FirstOrDefault(button => button.Text == "继续扫描下一批");
+                    if (modalCount == 0)
+                    {
+                        Check(next != null && next.Visible && next.AccessibleName.Contains("当前工程"), "first search batch offers an accessible continuation action");
+                        var rows = Descendants(dialog).OfType<DarkList>().Single(list => list.AccessibleName == "工程知识检索结果");
+                        Check(rows.RowCount == 99, "first UI search page displays all matches from its 100-file batch");
+                        CaptureWindow(dialog, Path.Combine(output, "knowledge-first-batch-dpi" + dpi + ".png"));
+                        modalCount = 1;
+                        ((DarkInput)Field(search, "_query")).Text = "DifferentQuery";
+                        Check(entry.Text == "工程文档正文检索", "changing the query clears the old continuation state");
+                        ((DarkInput)Field(search, "_query")).Text = "PaginationUiMarker";
+                        next.PerformClick();
+                        return;
+                    }
+                    if (modalCount == 1)
+                    {
+                        Check(next != null && next.Visible, "changed query restarts at a fresh first batch");
+                        var restartedRows = Descendants(dialog).OfType<DarkList>().Single(list => list.AccessibleName == "工程知识检索结果");
+                        Check(restartedRows.RowCount == 99, "restarted query returns the first batch without skipping files");
+                        modalCount = 2;
+                        next.PerformClick();
+                        return;
+                    }
+                    Check(next == null || !next.Visible, "final UI search page no longer offers a continuation action");
+                    var finalRows = Descendants(dialog).OfType<DarkList>().Single(list => list.AccessibleName == "工程知识检索结果");
+                    Check(finalRows.RowCount == 6, "final UI search page displays the remaining six matches");
+                    CaptureWindow(dialog, Path.Combine(output, "knowledge-final-batch-dpi" + dpi + ".png"));
+                    var close = Descendants(dialog).OfType<DarkButton>().First(button => button.Text == "关闭");
+                    modalCount = 3;
+                    close.PerformClick();
+                    timer.Stop();
+                }
+                catch (Exception error)
+                {
+                    failure = error;
+                    try { dialog.Close(); } catch { }
+                    timer.Stop();
+                }
+            };
+            timer.Start();
+            entry.PerformClick();
+            try { WaitFor(() => modalCount == 3 || failure != null, "engineering knowledge pagination dialogs", true); }
+            finally
+            {
+                timer.Stop();
+                foreach (var dialog in Application.OpenForms.Cast<Form>().Where(candidate => candidate != search.FindForm()).ToArray())
+                    try { dialog.Close(); } catch { }
+            }
+        }
+        if (failure != null) throw failure;
+        Check(modalCount == 3, "engineering knowledge UI completed query reset and both result pages");
     }
 
     private static void CheckLinkedAsset(Form panel, string label)

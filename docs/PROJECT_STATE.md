@@ -13,6 +13,7 @@
 | 交付产物 | 安装程序 SHA-256 `cf7dc253bb6f3abb1349acce986f6c5da1e6ec59edb0a9ccdd045fba9511647a`；便携 ZIP `01c830fd973e0377b5a575e0c0df101ab2d842e7ecf006ef8b4125af349b89e6`；两者内程序 SHA-256 `4c84ae94ab536891ac9a6f264ea734787191124c3601a6e931717ea7efa2eeab` |
 | 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
 | 用户可用入口 | 「工程资料」中的「工程文档正文检索」；历史分析入口仍在「DCS Studio → PI/UFL 分析」 |
+| 当前开发增量 | `5.0.0-alpha.5.6` 工程文档检索分页续查；Windows 原生验收待本轮工作流 |
 
 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) · [知识检索验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
@@ -31,6 +32,8 @@ alpha.5.3 通过标准表格导入 Modbus RTU/TCP 寄存器和 OPC UA 节点资�
 alpha.5.4 支持分隔历史数据预览、显式列和源时区映射、数据质量与趋势分析、UFL 字段和消息静态检查。数据流式处理，报告保留源文件 SHA-256、行号、列映射、时间范围和覆盖状态。真实厂商导出及运行环境未验收。 [PI/UFL 操作和测试](V5-ALPHA5-HISTORIAN.md)
 
 alpha.5.5 增加项目范围内本地多词文档正文检索，结果带原文位置、摘录、源文件 SHA-256 和逐文件错误；搜索可取消，工程切换会隔离迟到结果。Windows 原生运行已验证 10 项检索服务验收、UTF-8 BOM 子进程输入、96/120/144 DPI（100%/125%/150% 缩放）下每档 152 项上下文断言及已安装程序的操作。安装、便携与原生程序字节一致。便携版独立启动、2K/4K 实屏仍未验收。 [操作与验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) · [运行证据](https://github.com/zong-technology/DeskBox/actions/runs/46472474963)
+
+alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文件并保留最多300个定位，提供低结果上限截断标记，避免游标跳过未返回命中。应用游标绑定项目、目录、查询和嵌套项目范围；搜索词变化重新开始，取消和工程切换维持原有语义。合成205份资料的 Worker 测试及 Linux .NET Framework 4.8 构建通过；Windows 服务集成与实际结果窗验收尚待本轮运行。 [服务、边界与验收](V5-ALPHA5-KNOWLEDGE.md#alpha56-分批续查增量)
 
 ## DeskBox 专属规范与 ECO 准备
 
