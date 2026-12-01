@@ -53,7 +53,9 @@ namespace DeskBox.UI.Views
                 using (var title = new Font("Microsoft YaHei UI", 10, FontStyle.Bold))
                 using (var font = new Font("Microsoft YaHei UI", 9))
                 {
-                    TextRenderer.DrawText(g, "WORKFLOW PIPELINE · " + NameText + (Run == null ? " · 尚无运行记录" : Run.DryRun ? " · 最近预演" : " · 最近执行"), title, new Point(14, 8), _palette.Text);
+                    var line = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+                    TextRenderer.DrawText(g, NameText + (Run == null ? " · 尚无运行记录" : Run.DryRun ? " · 最近预演" : " · 最近执行"),
+                        title, new Rectangle(14, 8, Math.Max(1, ClientSize.Width - 28), 30), _palette.Text, line);
                     for (int i = 0; i < Nodes.Count; i++)
                     {
                         var node = Nodes[i]; var record = Record(node); var rect = new Rectangle(14 + i * 214, 40, 194, 105);
@@ -62,8 +64,9 @@ namespace DeskBox.UI.Views
                         Palette.FillRounded(g, _palette.CardBg, rect, 10); Palette.DrawRounded(g, color, rect, 10, 1);
                         TextRenderer.DrawText(g, (i + 1).ToString("00") + "  " + node.Type.ToUpperInvariant(), font, new Point(rect.X + 12, rect.Y + 10), color);
                         TextRenderer.DrawText(g, node.Label, title, new Rectangle(rect.X + 12, rect.Y + 34, rect.Width - 24, 34), _palette.Text, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-                        string status = !node.Enabled ? "已停用" : record == null ? "未执行 / 无节点记录" : record.Skipped ? "已跳过" : (record.Ok ? Run.DryRun ? "预演通过（未执行）" : "执行成功" : "失败") + " · " + record.ElapsedMs + " ms";
-                        TextRenderer.DrawText(g, status, font, new Point(rect.X + 12, rect.Bottom - 26), color);
+                        string status = !node.Enabled ? "已停用" : record == null ? "未执行" : record.Skipped ? "已跳过"
+                            : record.Ok ? (Run.DryRun ? "预演通过" : "执行成功") : "失败";
+                        TextRenderer.DrawText(g, status, font, new Rectangle(rect.X + 12, rect.Bottom - 28, rect.Width - 24, 26), color, line);
                     }
                 }
             }

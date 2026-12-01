@@ -86,9 +86,11 @@ namespace DeskBox.UI
                 RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = _p.CardBg, BorderStyle = BorderStyle.None, EnableHeadersVisualStyles = false,
                 GridColor = _p.Line, CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
-                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None, ColumnHeadersHeight = 36,
+                ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
                 Font = FontOf(9.5f), RowTemplate = { Height = 38 }
             };
+            parameters.ColumnHeadersHeight = TextRenderer.MeasureText("参数", parameters.Font).Height + 12;
             parameters.ColumnHeadersDefaultCellStyle.BackColor = _p.HeaderBg;
             parameters.ColumnHeadersDefaultCellStyle.ForeColor = _p.TextDim;
             parameters.DefaultCellStyle.BackColor = _p.CardBg;
