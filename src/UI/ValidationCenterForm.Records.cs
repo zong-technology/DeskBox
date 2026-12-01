@@ -535,7 +535,7 @@ namespace DeskBox.UI
             {"not-executed","未执行"}, {"running","执行中"}, {"passed","通过"}, {"failed","失败"}, {"blocked","阻塞"},
             {"not-applicable","不适用"}, {"withdrawn","已撤回"}, {"new","新建"}, {"assessing","待评估"},
             {"investigating","调查中"}, {"handling","待处理"}, {"retest-pending","待重新测试"}, {"review-pending","待审核"},
-            {"closed","已关闭"}, {"approved","已审核通过"}, {"rejected","审核退回"}, {"pending","待审核"},
+            {"closed","已关闭"}, {"approved","已审核通过"}, {"rejected","审核退回"}, {"pending","待审核"}, {"archived","已归档"},
             {"true","是"}, {"false","否"}
         };
 

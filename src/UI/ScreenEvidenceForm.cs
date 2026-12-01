@@ -126,8 +126,8 @@ namespace DeskBox.UI
             layout.Controls.Add(Bar(LabelFor("起点 X / Y"), x1, y1, LabelFor("终点 X / Y"), x2, y2, crop,
                 LabelFor("标注类型"), kind, markText, add, undo), 0, 1);
             layout.Controls.Add(canvas, 0, 2);
-            layout.Controls.Add(Bar(LabelFor("测试执行"), execution, LabelFor("现场事件"), incident, reload,
-                LabelFor("说明"), description), 0, 3);
+            layout.Controls.Add(Bar(Group(LabelFor("测试执行"), execution), Group(LabelFor("现场事件"), incident), reload,
+                Group(LabelFor("归档说明"), description)), 0, 3);
             layout.Controls.Add(Bar(copy, save, stop, close), 0, 4);
             status.AccessibleRole = AccessibleRole.StatusBar;
             layout.Controls.Add(status, 0, 5);
@@ -405,11 +405,21 @@ namespace DeskBox.UI
         private static Label LabelFor(string label)
         { return new Label { Text = label, AutoSize = true, Margin = new Padding(4, 8, 1, 0) }; }
 
+        private static FlowLayoutPanel Group(params Control[] controls)
+        {
+            var group = Bar(controls);
+            group.Dock = DockStyle.None;
+            group.WrapContents = false;
+            group.Margin = Padding.Empty;
+            return group;
+        }
+
         private static Button Button(string text, string name)
         { return new Button { Text = text, Name = name, AutoSize = true, MinimumSize = new Size(82, 29) }; }
 
         private static ComboBox Picker(string name, string label, int width)
-        { return new ComboBox { Name = name, AccessibleName = label, DropDownStyle = ComboBoxStyle.DropDownList, Width = width }; }
+        { return new ComboBox { Name = name, AccessibleName = label, DropDownStyle = ComboBoxStyle.DropDownList, Width = width,
+            DropDownWidth = width >= 250 ? 435 : width }; }
 
         private static NumericUpDown Coordinate(string name, string label)
         { return new NumericUpDown { Name = name, AccessibleName = label, Width = 58 }; }

@@ -577,9 +577,9 @@ public static class V5ContextAcceptance
                     WaitFor(() => status.Text.Contains("成为本次截图原图"), "keyboard-coordinate crop is ready", true);
                     Check(((NumericUpDown)Find(panel, "screen-x2")).Maximum == 375, "region coordinates use source pixels");
                     ((NumericUpDown)Find(panel, "screen-x1")).Value = 18;
-                    ((NumericUpDown)Find(panel, "screen-y1")).Value = 90;
-                    ((NumericUpDown)Find(panel, "screen-x2")).Value = 194;
-                    ((NumericUpDown)Find(panel, "screen-y2")).Value = 118;
+                    ((NumericUpDown)Find(panel, "screen-y1")).Value = 68;
+                    ((NumericUpDown)Find(panel, "screen-x2")).Value = 354;
+                    ((NumericUpDown)Find(panel, "screen-y2")).Value = 135;
                     ((ComboBox)Find(panel, "screen-mark-kind")).SelectedIndex = (int)ScreenEvidenceMarkKind.Redact;
                     ((Button)Find(panel, "screen-evidence-add")).PerformClick();
                     var executions = (ComboBox)Find(panel, "screen-evidence-execution");
@@ -631,6 +631,8 @@ public static class V5ContextAcceptance
             WaitFor(() => table.Rows.Count == 2, "field event linked evidence list", true);
             Check(table.Rows.Cast<DataGridViewRow>().All(row => ((Evidence)row.Tag).ExecutionId == execution.Id),
                 "field-event route opens only its recorded evidence");
+            Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
+                .SetEquals(new[] { "截图原图", "截图标注副本" }), "original and annotated copy are distinct in the evidence list");
             CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
         });
     }

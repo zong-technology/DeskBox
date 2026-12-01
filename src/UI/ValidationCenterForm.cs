@@ -423,6 +423,13 @@ namespace DeskBox.UI
         {
             var link = item as TraceLink;
             if (link != null) return LinkName(link.Kind);
+            var evidence = item as Evidence;
+            if (evidence != null && string.IsNullOrEmpty(evidence.Number))
+            {
+                bool isScreenshot = evidence.Source != null && evidence.Source.Type == "screenshot";
+                bool original = string.IsNullOrEmpty(evidence.ParentEvidenceId);
+                return isScreenshot ? (original ? "截图原图" : "截图标注副本") : (original ? "证据原件" : "证据衍生版本");
+            }
             return item.Number;
         }
 
