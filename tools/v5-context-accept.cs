@@ -316,7 +316,6 @@ public static class V5ContextAcceptance
                 Notes = "Synthetic native UI record." }, CancellationToken.None);
             form.SwitchView("incidents");
             CheckCommunicationUi(workspace, scopes.Context, output, dpi);
-            VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
             UseDialog(Find(workspace, "instrument-workbench-open"), "instrument-workbench", panel =>
             {
                 var list = (DataGridView)Find(panel, "instrument-assets");
@@ -421,6 +420,8 @@ public static class V5ContextAcceptance
             string python = Environment.GetEnvironmentVariable("DESKBOX_MCP_TEST_PYTHON");
             if (string.IsNullOrEmpty(python)) throw new InvalidOperationException("CI must provide the Python stdio fixture executable.");
             VerifyThirdPartyDialog(Find(mcp, "mcp-gateway-open"), output, dpi, python);
+            form.SwitchView("incidents");
+            VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
 
             foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
                 new Size(2560, 1440), new Size(3840, 2160) })
@@ -531,6 +532,9 @@ public static class V5ContextAcceptance
 
     private static void VerifyScreenshotUi(MainForm main, ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
     {
+        var incidentsPage = Find(workspace, "page-incidents");
+        var incidentList = Descendants(incidentsPage).OfType<DarkList>().Single(control => control.Rows.Any(row => row.Tag is SyncRecord));
+        var currentIncident = (SyncRecord)incidentList.Rows.Single(row => row.Tag is SyncRecord).Tag;
         var validation = new ValidationService();
         var test = (TestCase)validation.Save(project, new TestCase { Number = "FAT-SCREEN", Title = "Synthetic UI capture", Stage = "FAT" },
             0, CancellationToken.None);
@@ -580,10 +584,15 @@ public static class V5ContextAcceptance
                     ((Button)Find(panel, "screen-evidence-add")).PerformClick();
                     var executions = (ComboBox)Find(panel, "screen-evidence-execution");
                     var incidents = (ComboBox)Find(panel, "screen-evidence-incident");
-                    executions.SelectedItem = executions.Items.Cast<ScreenEvidenceTarget>().Single(item => item.Id == execution.Id);
-                    incidents.SelectedItem = incidents.Items.Cast<ScreenEvidenceTarget>().Single(item => item.Id == "incident-b");
+                    var executionOption = executions.Items.Cast<ScreenEvidenceTarget>().SingleOrDefault(item => item.Id == execution.Id);
+                    var incidentOption = incidents.Items.Cast<ScreenEvidenceTarget>().SingleOrDefault(item => item.Id == currentIncident.Id);
+                    Check(executionOption != null && incidentOption != null && incidents.Items.Count == 2,
+                        "association controls show the actual execution and only the active project's event");
+                    executions.SelectedItem = executionOption;
+                    incidents.SelectedItem = incidentOption;
                     Check(save.CanSelect && save.Focus() && save.Text == "归档原图与副本", "archive action identifies both files and accepts keyboard focus");
 
+                    CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-preview-dpi" + dpi + ".png"));
                     ((Button)Find(panel, "screen-evidence-copy")).PerformClick();
                     WaitFor(() => status.Text.Contains("标注副本已复制"), "annotated preview copy to Windows clipboard", true);
                     using (var clipboardImage = Clipboard.GetImage())
@@ -593,7 +602,6 @@ public static class V5ContextAcceptance
                             Check(bitmap.GetPixel(44, 103).ToArgb() == Color.Black.ToArgb(), "clipboard pixels include the opaque mask");
                     }
                     Clipboard.Clear();
-                    CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-preview-dpi" + dpi + ".png"));
 
                     save.PerformClick();
                     WaitFor(() => status.Text.Contains("归档完成"), "screenshot archive receipt", true);
@@ -604,7 +612,7 @@ public static class V5ContextAcceptance
                     Check(!save.Enabled && status.Text.Contains(evidence[0].Id), "archive receipt shows persisted ID and prevents a second save of this capture");
                     finished = true;
                 }
-                catch (Exception error) { failure = error; }
+                catch (Exception error) { failure = error; Console.WriteLine(error); }
                 finally { panel.Close(); }
             };
             timer.Start();
@@ -615,11 +623,9 @@ public static class V5ContextAcceptance
             WaitFor(() => finished || failure != null, "capture through Windows global shortcut", true);
         }
         if (failure != null) throw failure;
-        var list = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>()
-            .Single(control => control.Rows.Any(row => row.Tag is SyncRecord));
-        list.SelectIndex(list.Rows.FindIndex(row => ((SyncRecord)row.Tag).Id == "incident-b"));
+        incidentList.SelectIndex(incidentList.Rows.FindIndex(row => ((SyncRecord)row.Tag).Id == currentIncident.Id));
         main.Activate();
-        UseDialog(Find(workspace, "incident-evidence-open"), "incident-evidence", panel =>
+        UseDialog(Find(incidentsPage, "incident-evidence-open"), "incident-evidence", panel =>
         {
             var table = (DataGridView)Find(panel, "validation-records");
             WaitFor(() => table.Rows.Count == 2, "field event linked evidence list", true);

@@ -20,8 +20,8 @@ namespace DeskBox.UI
     {
         private const int GlobalCommandHotkeyId = 0xDB01;
         private const int GlobalWinFHotkeyId = 0xDB02;
-        private const int GlobalWindowScreenshotId = 0xDB03;
-        private const int GlobalDesktopScreenshotId = 0xDB04;
+        private const int GlobalWindowScreenshotId = 0x5DB3;
+        private const int GlobalDesktopScreenshotId = 0x5DB4;
         private WinFShortcut _winFShortcut;
         private readonly Store _store;
         private List<DesktopItem> _items = new List<DesktopItem>();
