@@ -96,13 +96,13 @@ internal static class V5ProjectWorkflowAcceptance
             Check(engine.RunProject(first.Id, a, true, None).ReceiptState == "failed", "saved project definitions cannot dispatch an AI node");
             File.WriteAllBytes(definitionsPath, savedDefinitions);
 
-            string key = PlcEngineering.Hash(Json.ToJson(new[] { a.Id, first.Id })).Substring(0, 32);
-            string receiptDirectory = Path.Combine(AppPaths.DataDir, "project-workflow-runs", key);
-            string receipt = Directory.GetFiles(receiptDirectory, "*-" + success.Id + ".json").Single();
+            string key = PlcEngineering.Hash(Json.ToJson(new[] { a.Id, first.Id })).Substring(0, 24);
+            string receiptDirectory = Path.Combine(AppPaths.DataDir, "wf-runs", key);
+            string receipt = Directory.GetFiles(receiptDirectory, "*-" + success.Id.Substring(2, 20) + ".json").Single();
             var original = File.ReadAllBytes(receipt);
             var backup = DataBackupService.CreateBackup("project-workflow-fixture");
             Check(backup.Ok && File.Exists(Path.Combine(backup.Directory, "project-workflows.json")) &&
-                File.ReadAllBytes(Path.Combine(backup.Directory, "project-workflow-runs", key, Path.GetFileName(receipt))).SequenceEqual(original),
+                File.ReadAllBytes(Path.Combine(backup.Directory, "wf-runs", key, Path.GetFileName(receipt))).SequenceEqual(original),
                 "application backup preserves project definitions and byte-identical final receipts: " + backup.Message);
             File.WriteAllText(receipt, "{corrupt");
             Check(reopened.HistoryFor(first, a).Single(run => run.Id == success.Id).ReceiptState == "interrupted",

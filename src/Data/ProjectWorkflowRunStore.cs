@@ -17,7 +17,9 @@ namespace DeskBox.Data
     {
         private const int Schema = 1;
         private const int HistoryLimit = 100;
-        private const int TimestampLength = 15;
+        internal const string FolderName = "wf-runs";
+        private const int TimestampLength = 12;
+        private const int NonceLength = 20;
         private static readonly ConcurrentDictionary<string, byte> Active = new ConcurrentDictionary<string, byte>(
             Path.DirectorySeparatorChar == '\\' ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         private static readonly int ProcessId;
@@ -43,7 +45,7 @@ namespace DeskBox.Data
 
         internal ProjectWorkflowRunStore(string dataDirectory)
         {
-            root = Path.GetFullPath(Path.Combine(dataDirectory, "project-workflow-runs"));
+            root = Path.GetFullPath(Path.Combine(dataDirectory, FolderName));
         }
 
         internal void Begin(WorkflowRun run, CancellationToken token)
@@ -152,22 +154,22 @@ namespace DeskBox.Data
             if (string.IsNullOrWhiteSpace(projectId) || string.IsNullOrWhiteSpace(workflowId))
                 throw new ArgumentException("需要有效的工程与工作流 ID。");
             // Use one directory level so both the profile and backup staging paths fit on Windows.
-            string key = PlcEngineering.Hash(Json.ToJson(new[] { projectId, workflowId })).Substring(0, 32);
+            string key = PlcEngineering.Hash(Json.ToJson(new[] { projectId, workflowId })).Substring(0, 24);
             return Path.Combine(root, key);
         }
 
         private static string FileName(WorkflowRun run)
         {
-            return run.Ts.ToString("D" + TimestampLength, CultureInfo.InvariantCulture) + "-" + run.Id + ".json";
+            return run.Ts.ToString("x" + TimestampLength, CultureInfo.InvariantCulture) + "-" + run.Id.Substring(2, NonceLength) + ".json";
         }
 
         private static bool ValidFile(string name)
         {
             long timestamp;
-            return name.Length == TimestampLength + 1 + 34 + 5 && name[TimestampLength] == '-' &&
+            return name.Length == TimestampLength + 1 + NonceLength + 5 && name[TimestampLength] == '-' &&
                 name.EndsWith(".json", StringComparison.Ordinal) &&
-                long.TryParse(name.Substring(0, TimestampLength), NumberStyles.None, CultureInfo.InvariantCulture, out timestamp) &&
-                timestamp > 0 && ValidId(name.Substring(TimestampLength + 1, 34));
+                long.TryParse(name.Substring(0, TimestampLength), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out timestamp) &&
+                timestamp > 0 && name.Substring(TimestampLength + 1, NonceLength).All(Uri.IsHexDigit);
         }
 
         private static bool ValidId(string id)
