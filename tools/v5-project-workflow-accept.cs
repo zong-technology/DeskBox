@@ -96,7 +96,8 @@ internal static class V5ProjectWorkflowAcceptance
             Check(engine.RunProject(first.Id, a, true, None).ReceiptState == "failed", "saved project definitions cannot dispatch an AI node");
             File.WriteAllBytes(definitionsPath, savedDefinitions);
 
-            string receiptDirectory = Path.Combine(AppPaths.DataDir, "project-workflow-runs", PlcEngineering.Hash(a.Id), PlcEngineering.Hash(first.Id));
+            string receiptDirectory = Path.Combine(AppPaths.DataDir, "project-workflow-runs",
+                PlcEngineering.Hash(a.Id).Substring(0, 24), PlcEngineering.Hash(first.Id).Substring(0, 24));
             string receipt = Directory.GetFiles(receiptDirectory, "*-" + success.Id + ".json").Single();
             var original = File.ReadAllBytes(receipt);
             Check(DataBackupService.CreateBackup("project-workflow-fixture").Ok, "application backup accepts project definitions and receipts");

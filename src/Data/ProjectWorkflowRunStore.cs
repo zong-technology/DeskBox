@@ -154,7 +154,8 @@ namespace DeskBox.Data
         private static string Key(string value)
         {
             if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("需要有效的工程与工作流 ID。");
-            return PlcEngineering.Hash(value);
+            // Both IDs are also checked inside the envelope. Compact keys preserve room for the Windows profile path.
+            return PlcEngineering.Hash(value).Substring(0, 24);
         }
 
         private static string FileName(WorkflowRun run)
