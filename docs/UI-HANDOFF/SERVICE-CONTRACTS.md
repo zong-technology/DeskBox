@@ -76,3 +76,7 @@
 ## alpha.5.8 故障案例库
 
 `FaultCaseService.Search / Read / Review / Export / Restore` 接受固定 `ProjectContext` 与取消令牌。复核和导出需要详情返回的事件版本及 SHA-256；`incident.cases` 为本地只读工具。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)
+
+## alpha.5.9 工程日报与周报
+
+`ProjectWorkReportService.Build` 接受项目、周期、日期锚点、本地时区、生成时刻和取消令牌。返回含时间、来源状态和只读段落的 `ProjectWorkReportDraft`。 `Export` 原子发布项目内的新 .docx 文件。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)

@@ -39,6 +39,10 @@
 
 `FaultCaseService` 提供项目内分页检索、来源反查、当前版本人工复核、Word 草稿导出及复核台账恢复。复核与导出同时接受预期事件版本和内容指纹。AI 仅通过 `incident.cases` 读取，返回稳定事件、仪表及证据引用。当前业务接口在进程内使用。 [参数、结果及权限](V5-ALPHA5-FAULT-CASES.md#数据与接口)
 
+### 工程日报与周报
+
+`ProjectWorkReportService.Build` 接受当前项目、日报或周报、日期锚点、时区、生成时刻和取消令牌。返回只读 `ProjectWorkReportDraft`。 `Export` 保存已预览的段落，验证项目范围、.docx 路径及文件是否存在。接口在进程内使用。 [口径与接口](V5-ALPHA5-WORK-REPORTS.md)
+
 ## AI 与集成
 
 | 接口 | 调用边界 |

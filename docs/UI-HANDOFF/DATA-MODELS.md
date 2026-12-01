@@ -84,3 +84,7 @@
 ## alpha.5.8 故障案例库
 
 `FaultCase` 由稳定事件 ID、项目 ID、事件版本、内容指纹、字段值和复核元数据构成。记录跨项目拒绝。仪表与证据使用 `FaultCaseReference`，包含稳定 ID、版本、来源，证据另含原图 ID 和归档摘要。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)
+
+## alpha.5.9 工程日报与周报
+
+`ProjectWorkReportDraft` 提供 ProjectId、Weekly、FromDate、ThroughDate、GeneratedAt、TimeZoneId、ValidationRecovered 和只读 Paragraphs。任务 ID、事件 ID 及版本、验证记录及用例修订写入相应段落。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)

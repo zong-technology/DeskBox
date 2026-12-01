@@ -422,6 +422,7 @@ public static class V5ContextAcceptance
             VerifyThirdPartyDialog(Find(mcp, "mcp-gateway-open"), output, dpi, python);
             form.SwitchView("incidents");
             VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
+            VerifyWorkReportUi(form, workspace, scopes, output, dpi);
 
             foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
                 new Size(2560, 1440), new Size(3840, 2160) })
@@ -636,6 +637,62 @@ public static class V5ContextAcceptance
             CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
         });
         VerifyFaultCaseUi(main, incidentsPage, currentIncident, output, dpi);
+    }
+
+    private static void VerifyWorkReportUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        store.Tasks.Add(new TaskItem { Id = "daily-finished", Project = a.Id, Title = "Synthetic test loop checked",
+            Done = true, DoneAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+        store.Tasks.Add(new TaskItem { Id = "daily-planned", Project = a.Id, Title = "Review synthetic trend",
+            Due = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) });
+        store.SaveTasksOnly();
+        ((LocalSyncCoordinator)Field(main, "_localSync")).SaveIncident(new IncidentDto { Id = "daily-follow-up", ProjectId = a.Id,
+            Description = "Synthetic verification follow-up", Severity = "S2", Status = "investigating" }, 0);
+        main.SwitchView("projects");
+        var entry = Find(workspace, "project-work-report-open");
+        UseDialog(entry, "project-work-report", panel =>
+        {
+            var report = (TextBox)Find(panel, "work-report-preview");
+            var export = Find(panel, "work-report-export");
+            var period = (ComboBox)Find(panel, "work-report-period");
+            var date = (DateTimePicker)Find(panel, "work-report-date");
+            var create = (Button)Find(panel, "work-report-generate");
+            WaitFor(() => export.Enabled, "actual daily report acquired", true);
+            Check(GetDpiForWindow(panel.Handle) == dpi && report.Text.Contains("工程日报 · 待审核草稿") &&
+                report.Text.Contains("daily-finished") && report.Text.Contains("daily-follow-up") &&
+                report.Text.Contains(date.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) &&
+                report.Text.Contains("工程版本 R03") && !report.Text.Contains("Review DCS B"),
+                "report reflects current project, selected period and stable source IDs");
+            CaptureWindow(panel, Path.Combine(output, "project-daily-report-dpi" + dpi + ".png"));
+            period.SelectedIndex = 1;
+            Check(!export.Enabled && report.Text.Length == 0, "period edit clears prior draft and prevents stale export");
+            panel.Activate();
+            create.Focus();
+            SendKeys.SendWait("{ENTER}");
+            WaitFor(() => export.Enabled && report.Text.Contains("工程周报"), "weekly draft generated from keyboard", true);
+            Check(report.Text.Contains("本期验证执行记录") && report.Text.Contains("人工补充计划 · 待填写"), "weekly draft contains validation activity and manual plan");
+            Check(report.Height > panel.ClientSize.Height / 2 && Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
+                button.Parent.ClientRectangle.Contains(button.Bounds) && button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+                "report preview and visible action labels fit the measured DPI");
+            CaptureWindow(panel, Path.Combine(output, "project-weekly-report-dpi" + dpi + ".png"));
+            date.Value = DateTime.Today.AddYears(-1);
+            Check(!export.Enabled && !report.Text.Contains("daily-finished"), "date edit clears prior data");
+            create.PerformClick();
+            WaitFor(() => export.Enabled && report.Text.Contains("本期完成任务（0 项）"), "historical empty period safely generates a draft", true);
+            Check(report.Text.Contains("暂无匹配记录") && report.Text.Contains("当前未完成任务"), "empty period gives explicit data state and preserves current follow-up");
+            scopes.SetCurrent(b.Id);
+            WaitFor(() => panel.IsDisposed || !panel.Visible, "report window closes as the active project changes", true);
+        });
+        UseDialog(entry, "project-work-report", panel =>
+        {
+            var preview = Find(panel, "work-report-preview");
+            WaitFor(() => Find(panel, "work-report-export").Enabled, "switched project has its own report", true);
+            Check(preview.Text.Contains("Review DCS B") && preview.Text.Contains("incident-b") &&
+                !preview.Text.Contains("daily-finished") && !preview.Text.Contains("daily-follow-up"), "no earlier project report data shown after switch");
+        });
+        scopes.SetCurrent("");
+        Check(!entry.Enabled, "work report action is disabled without a project");
+        scopes.SetCurrent(a.Id);
     }
 
     private static void VerifyFaultCaseUi(MainForm main, Control incidentsPage, SyncRecord source, string output, uint dpi)

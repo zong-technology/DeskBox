@@ -52,3 +52,7 @@
 ## alpha.5.8 故障案例库
 
 现场工程增加 `incident-case-library`，含关键词与状态筛选、分页、详情、仪表／证据反查和恢复。`incident-case-review-confirm` 显示事件 ID 与版本，由操作者确认。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)
+
+## alpha.5.9 工程日报与周报
+
+项目中心增加工具栏动作 `project-work-report-open`。窗口 `project-work-report` 包含周期、日期、生成、预览、Word 保存、取消和关闭。 [取数口径与验收](../V5-ALPHA5-WORK-REPORTS.md)

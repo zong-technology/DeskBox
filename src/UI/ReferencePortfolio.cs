@@ -25,6 +25,9 @@ namespace DeskBox.UI
             var view = Button("切换详细表格", () => { }, false, 128);
             toolbar.Controls.AddRange(new Control[] { query, kindFilter, view,
                 Button("管理项目", () => ShowLegacy("projects"), false, 105) });
+            var report = Button("当前项目工作报告…", () => ProjectWorkReportForm.Open(FindForm(), () => _projects.Context), false, 154);
+            report.Name = "project-work-report-open";
+            toolbar.Controls.Add(report);
 
             var metrics = new TableLayoutPanel { Dock = DockStyle.Top, Height = 105, ColumnCount = 3, RowCount = 1 };
             var counts = new Label[3];
@@ -98,6 +101,7 @@ namespace DeskBox.UI
 
             Action inspect = () =>
             {
+                report.Enabled = _projects.Context != null;
                 name.Text = selected == null ? "请选择项目" : selected.Name;
                 open.Enabled = folder.Enabled = selected != null;
                 risk.Text = selected == null ? "风险 · —" : "风险 · " + PortfolioRisk(selected.Risk);

@@ -192,6 +192,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Fault case acceptance compile failed' }
           & .\dist\v5-fault-case-accept.exe .\dist\v5-qa | Tee-Object dist\v5-qa\fault-case-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Fault case acceptance failed' }
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.IO.Compression.dll /r:dist\DeskBox.exe /out:dist\v5-work-report-accept.exe tools\v5-work-report-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Project work report acceptance compile failed' }
+          & .\dist\v5-work-report-accept.exe .\dist\v5-qa | Tee-Object dist\v5-qa\work-report-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Project work report acceptance failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-context-accept.exe tools\v5-context-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Engineering OS acceptance compile failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-stream-accept.exe tools\v5-stream-accept.cs
