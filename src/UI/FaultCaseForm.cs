@@ -23,6 +23,7 @@ namespace DeskBox.UI
         private readonly DataGridView results = new DataGridView {
             Name = "incident-case-rows", AccessibleName = "项目故障案例", Dock = DockStyle.Fill, ReadOnly = true,
             AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, RowHeadersVisible = false,
+            BackgroundColor = SystemColors.Window, ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
             AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, MultiSelect = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect
         };
         private readonly TextBox details = new TextBox { Name = "incident-case-details", AccessibleName = "故障案例详情", Dock = DockStyle.Fill,
@@ -38,6 +39,8 @@ namespace DeskBox.UI
         private readonly Button proofs = ButtonFor("关联证据…", "incident-case-evidence");
         private readonly Button restore = ButtonFor("恢复复核台账…", "incident-case-restore");
         private readonly Button cancel = ButtonFor("取消任务", "incident-case-cancel");
+        private readonly SplitContainer split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal,
+            Panel1MinSize = 85, Panel2MinSize = 95 };
         private readonly System.Windows.Forms.Timer scopeWatch = new System.Windows.Forms.Timer { Interval = 250 };
         private CancellationTokenSource work;
         private FaultCasePage page;
@@ -76,7 +79,6 @@ namespace DeskBox.UI
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Panel1MinSize = 85, Panel2MinSize = 95 };
             split.Panel1.Controls.Add(results);
             split.Panel2.Controls.Add(details);
             layout.Controls.Add(header, 0, 0);
@@ -96,7 +98,8 @@ namespace DeskBox.UI
             results.SelectionChanged += (sender, args) => { if (!updatingRows && work == null) ShowSelected(); };
             Shown += (sender, args) =>
             {
-                if (split.Height > 220) split.SplitterDistance = (int)(split.Height * .41);
+                var headerFont = results.ColumnHeadersDefaultCellStyle.Font ?? results.Font;
+                results.ColumnHeadersHeight = TextRenderer.MeasureText("事件版本", headerFont).Height + 8;
                 scopeWatch.Start();
                 query.Focus();
                 Search(0, initialId);
@@ -169,6 +172,7 @@ namespace DeskBox.UI
                     }
                     int preferred = data.Items.FindIndex(item => item.Id == preferredId);
                     if (results.RowCount > 0) results.CurrentCell = results.Rows[Math.Max(0, preferred)].Cells[0];
+                    FitResultPane();
                 }
                 finally { updatingRows = false; }
                 if (results.RowCount == 0)
@@ -178,6 +182,15 @@ namespace DeskBox.UI
                 }
                 else ShowSelected();
             });
+        }
+
+        private void FitResultPane()
+        {
+            int maximum = Math.Min((int)(split.Height * .41), split.Height - split.Panel2MinSize - split.SplitterWidth);
+            if (maximum < split.Panel1MinSize) return;
+            int rowHeight = results.RowCount == 0 ? results.RowTemplate.Height : results.Rows[0].Height;
+            int preferred = results.ColumnHeadersHeight + Math.Min(10, Math.Max(2, results.RowCount)) * rowHeight + 6;
+            split.SplitterDistance = Math.Min(maximum, Math.Max(split.Panel1MinSize, preferred));
         }
 
         private void ShowSelected()

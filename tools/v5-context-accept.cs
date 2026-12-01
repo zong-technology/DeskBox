@@ -689,6 +689,9 @@ public static class V5ContextAcceptance
             });
             WaitFor(() => export.Enabled && !review.Enabled && details.Text.Contains("人工已复核的记录根因"),
                 "human review persisted for this version", true);
+            var headerFont = table.ColumnHeadersDefaultCellStyle.Font ?? table.Font;
+            Check(table.ColumnHeadersHeight >= TextRenderer.MeasureText("事件版本", headerFont).Height + 6 &&
+                table.ClientSize.Height < details.ClientSize.Height / 2, "column headers have vertical clearance and short result sets leave room for details");
             Check(Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
                 button.Parent.ClientRectangle.Contains(button.Bounds) && button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
                 "buttons stay inside their container and labels fit");
