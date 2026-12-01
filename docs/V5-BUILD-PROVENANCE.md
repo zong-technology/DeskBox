@@ -12,7 +12,7 @@
 | 5.0.0-alpha.5.3 离线通信候选 | `4fe28afb0e8dcca57cca84c904c123033c83c86e` | 通信指南、接口、功能矩阵和 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46383132040) · [通信验收](V5-ALPHA5-COMMUNICATION.md#验收) |
 | 5.0.0-alpha.5.4 PI/UFL 候选 | `bc2bf0e3834655e35ef7dbe5015ebb4f9fb14b57` | 历史数据指南、接口、功能矩阵及 UI 交接随文档提交归档 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46396853675) · [PI/UFL 验收](V5-ALPHA5-HISTORIAN.md#验收) |
 | 5.0.0-alpha.5.5 工程知识检索候选 | `622dd33d1a4d441a9cebfd9527c1cd8bab2efb40` | 本验收之后的文档补录提交单独记录；受测源码未被文档提交替换 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46472474963) · [工程知识验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |
-| 5.0.0-alpha.5.6 工程知识分批续查 | `334f955c460caa7e3a8d80880f231238aefd2e74` | 本 Windows 验收后的文档和 UI 交接更新单独提交，未重建或替换受测二进制 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [验收与产物 SHA](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) |
+| 5.0.0-alpha.5.6 工程知识分批续查 | `334f955c460caa7e3a8d80880f231238aefd2e74` | 验收文档与交接记录提交 `3615edfd1186b3a2bcb1169c7335bfe52a825313`；该提交未重建或替换受测二进制 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [验收与产物 SHA](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) |
 
 ## alpha.2 安装哈希复核
 
