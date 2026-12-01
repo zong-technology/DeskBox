@@ -45,6 +45,10 @@
 
 `ProjectReportScheduleService` 提供限定于本机的按项目授权、读取、停用恢复及到期运行。接口固定使用对应项目的报告目录，保存修订与终态回执。 [计划及权限](V5-ALPHA6-REPORT-SCHEDULES.md)
 
+### 项目工作流
+
+`WorkflowEngine` 提供独立的项目定义、参数保存、手动执行与按工程查询真实回执。项目工作流首批可查找文件、读取纯文本并保存新清单。窗口传入取消令牌，写入需要操作者确认。 [接口和数据](V5-ALPHA6-PROJECT-WORKFLOWS.md)
+
 ## AI 与集成
 
 | 接口 | 调用边界 |

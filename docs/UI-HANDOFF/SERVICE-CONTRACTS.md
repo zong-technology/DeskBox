@@ -84,3 +84,6 @@
 ## alpha.6.1 项目报告计划
 
 `ProjectReportScheduleService.Read / Configure / RecoverDisabled / RunDue` 继承固定工程范围并接受取消令牌。 `Configure` 使用预期修订与实际授权时刻。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)
+## alpha.6.2 项目工作流
+
+`WorkflowEngine.CreateProjectWorkflow / UpdateProjectNodeParams / RunProject / ListFor / HistoryFor` 提供业务动作。调用传入稳定项目上下文。执行检查相对路径，写入请求人工确认。 [操作与接口](../V5-ALPHA6-PROJECT-WORKFLOWS.md)

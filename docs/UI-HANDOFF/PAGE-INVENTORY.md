@@ -60,3 +60,6 @@
 ## alpha.6.1 项目报告计划
 
 自动化中心工具栏的 `project-report-plan-open` 打开 `project-report-plan-dialog`。原生窗口提供周期、时间、启用、保存、刷新、恢复及回执。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)
+## alpha.6.2 项目工作流
+
+自动化中心包含项目工作流创建表单、流程目录、节点参数、预演／运行／取消、回执下拉框及全局流程入口。 [操作与接口](../V5-ALPHA6-PROJECT-WORKFLOWS.md)
