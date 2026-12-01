@@ -484,7 +484,7 @@ public static class V5ContextAcceptance
                         ((DarkInput)Field(search, "_query")).Text = "DifferentQuery";
                         Check(entry.Text == "工程文档正文检索", "changing the query clears the old continuation state");
                         ((DarkInput)Field(search, "_query")).Text = "PaginationUiMarker";
-                        next.PerformClick();
+                        Press(next, Keys.Enter);
                         return;
                     }
                     if (modalCount == 1)
@@ -493,7 +493,7 @@ public static class V5ContextAcceptance
                         var restartedRows = Descendants(dialog).OfType<DarkList>().Single(list => list.AccessibleName == "工程知识检索结果");
                         Check(restartedRows.RowCount == 99, "restarted query returns the first batch without skipping files");
                         modalCount = 2;
-                        next.PerformClick();
+                        Press(next, Keys.Enter);
                         return;
                     }
                     Check(next == null || !next.Visible, "final UI search page no longer offers a continuation action");
@@ -502,7 +502,7 @@ public static class V5ContextAcceptance
                     CaptureWindow(dialog, Path.Combine(output, "knowledge-final-batch-dpi" + dpi + ".png"));
                     var close = Descendants(dialog).OfType<DarkButton>().First(button => button.Text == "关闭");
                     modalCount = 3;
-                    close.PerformClick();
+                    Press(close, Keys.Enter);
                     timer.Stop();
                 }
                 catch (Exception error)
@@ -513,7 +513,7 @@ public static class V5ContextAcceptance
                 }
             };
             timer.Start();
-            entry.PerformClick();
+            Press(entry, Keys.Enter);
             try { WaitFor(() => modalCount == 3 || failure != null, "engineering knowledge pagination dialogs", true); }
             finally
             {
