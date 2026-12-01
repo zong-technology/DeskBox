@@ -15,6 +15,7 @@
 | 5.0.0-alpha.5.6 工程知识分批续查 | `334f955c460caa7e3a8d80880f231238aefd2e74` | 验收文档与交接记录提交 `3615edfd1186b3a2bcb1169c7335bfe52a825313`；该提交未重建或替换受测二进制 | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46559361964) · [验收与产物 SHA](V5-ALPHA5-KNOWLEDGE.md#alpha56-windows-验收) |
 | 5.0.0-alpha.5.7 工程截图证据 | `0e5dbe516fa9003d6bfecaf2d1b43c71571f0c53` | [验收文档提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-SCREEN-EVIDENCE.md) | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46574887332) · [截图验收](V5-ALPHA5-SCREEN-EVIDENCE.md#验收) |
 | 5.0.0-alpha.5.8 故障案例库 | `7e72ee3bea5ada1d87b9eb5cd830e6ca3df848dd` | [文档与 UI 交接提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-FAULT-CASES.md) | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46600890914) · [案例验收](V5-ALPHA5-FAULT-CASES.md#验收) |
+| 5.0.0-alpha.5.9 工程日报与周报 | `0dd8c8ac3298b13d2f89ff876258f0e855b2c85c` | [验收文档及 UI 交接历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA5-WORK-REPORTS.md) | [Windows CI](https://github.com/zong-technology/DeskBox/actions/runs/46608147617) · [报告验收](V5-ALPHA5-WORK-REPORTS.md#验收) |
 
 ## alpha.2 安装哈希复核
 
@@ -142,3 +143,16 @@ Windows 运行 `46559361964` 使用源码 `334f955c460caa7e3a8d80880f231238aefd2
 从运行 `46600890914` 下载后逐项计算，与 `SHA256SUMS.txt`、GitHub 外层 ZIP 摘要、安装报告和内外构建清单核对。便携归档内程序与已安装、实际运行的受测程序字节一致。独立便携启动待实测。产物为未签名候选，工作流的安装和 UI 归档保留 7 天。
 
 [安装包、便携包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463922239) · [安装回滚验收](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463174264) · [177 张 Windows 截图、案例样例及日志](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463901954) · [原生程序、AI/MCP 与 TIA 回归](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15463313850) · [验证及恢复证据](https://github.com/zong-technology/DeskBox/actions/runs/46600890914/artifacts/15464435356)
+
+## alpha.5.9 工作报告候选 SHA-256
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-alpha.5.9-Setup.exe` | `a51e98b8860057698c7757b154b49f5ccaa8f8ddf8cda5f65727fc782ab6f17d` |
+| `DeskBox.exe` | `f241282b964c3c0c1f22bc3e6ec6b209217cc42cd503485b60c105ed61a63d08` |
+| `DeskBox-5.0.0-alpha.5.9-Portable.zip` | `c162e5b8eda11acae4c3f334409a43adb4b68cb2d2f9546446d192f09b19d54b` |
+| `DeskBox-Windows-Setup` 工作流外层 ZIP | `a7646a2906e9012ffe0792d045c06b4a43270b24cbc6f58108b00a81ffa2c74c` |
+
+由 Windows 运行 `46608147617` 构建。下载后二次核对源码、内外构建清单、安装报告、外层摘要及所有包文件的 SHA-256。便携包内程序与实际安装运行的程序相同。便携包独立启动待实测。产物为未签名候选。
+
+[安装包、便携包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46608147617/artifacts/15466353603) · [安装回滚验收](https://github.com/zong-technology/DeskBox/actions/runs/46608147617/artifacts/15466488357) · [183 张 Windows 截图、报告样例及专项日志](https://github.com/zong-technology/DeskBox/actions/runs/46608147617/artifacts/15466068584)

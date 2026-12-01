@@ -25,4 +25,12 @@
 
 ## 验收
 
-Linux 的 .NET Framework 4.8 交叉构建通过，0 错误、5 条既有警告。Mono 业务专项通过 30 项，覆盖日期边界、项目隔离、执行修订、Word 内容一致性、来源更新后重新生成、取消、重复 ID、损坏回退及报告条数。原生 Windows 受测提交及截图随候选验收归档。 [专项](../tools/v5-work-report-accept.cs) · [Windows 界面验收](../tools/v5-context-accept.cs)
+Linux 的 .NET Framework 4.8 交叉构建通过，0 错误、5 条既有警告。Mono 业务专项通过 30 项，覆盖日期边界、项目隔离、执行修订、Word 内容一致性、来源更新后重新生成、取消、重复 ID、损坏回退及报告条数。 [专项](../tools/v5-work-report-accept.cs) · [Windows 界面验收](../tools/v5-context-accept.cs)
+
+### Windows 原生验收
+
+受测提交 `0dd8c8ac3298b13d2f89ff876258f0e855b2c85c` 的工作报告专项 30 项通过。使用隔离用户、合成项目和单显示器，在实际 96、120、144 DPI（100%、125%、150%）下，各跑通 197 项工程上下文与原生操作。复核六张报告截图，日期、按钮和文档预览可见，长内容可滚动查看。 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46608147617)
+
+首轮 `46607446480` 的模态窗口切换验收超时。调整后，项目变更会清空旧草稿、停用保存并取消运行。复测确认旧窗口自行关闭，项目 B 不显示项目 A 的来源记录。183 张原生截图和两份合成 Word 草稿纳入 UI 归档。用独立 DOCX 读取库核对两份草稿的周期、事件版本、任务 ID 和项目隔离。 [截图、专项日志与 Word 样例](https://github.com/zong-technology/DeskBox/actions/runs/46608147617/artifacts/15466068584)
+
+安装、升级、回退及卸载 85 项，原生应用 138 项，AI/MCP 76 项，验证 71 项、恢复 18 项，TIA 离线 186 项通过。独立重新计算安装器、便携包及程序的 SHA-256。便携包内程序与受测的安装程序一致。独立启动、多屏、2K/4K 和 200% DPI 待复验。 [安装报告](https://github.com/zong-technology/DeskBox/actions/runs/46608147617/artifacts/15466488357) · [产物对应关系](V5-BUILD-PROVENANCE.md#alpha59-工作报告候选-sha-256)
