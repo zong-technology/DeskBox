@@ -681,8 +681,11 @@ public static class V5ContextAcceptance
             WaitFor(() => export.Enabled && report.Text.Contains("本期完成任务（0 项）"), "historical empty period safely generates a draft", true);
             Check(report.Text.Contains("暂无匹配记录") && report.Text.Contains("当前未完成任务"), "empty period gives explicit data state and preserves current follow-up");
             scopes.SetCurrent(b.Id);
-            WaitFor(() => panel.IsDisposed || !panel.Visible, "report window closes as the active project changes", true);
-        });
+            WaitFor(() => panel.DialogResult == DialogResult.Cancel, "report revokes its modal result when the active project changes", true);
+            Check(report.Text.Length == 0 && !export.Enabled, "project switch clears the old draft and revokes export");
+        }, allowSelfClose: true);
+        Check(!Application.OpenForms.Cast<Form>().Any(window => window.Name == "project-work-report" && window.Visible),
+            "report window closed without assistance when its project changed");
         UseDialog(entry, "project-work-report", panel =>
         {
             var preview = Find(panel, "work-report-preview");
@@ -907,7 +910,7 @@ public static class V5ContextAcceptance
         });
     }
 
-    private static void UseDialog(Control entry, string name, Action<Form> check)
+    private static void UseDialog(Control entry, string name, Action<Form> check, bool allowSelfClose = false)
     {
         Exception failure = null;
         bool opened = false;
@@ -921,7 +924,7 @@ public static class V5ContextAcceptance
                 opened = true;
                 try { Pump(); check(panel); }
                 catch (Exception error) { failure = error; }
-                finally { if (!panel.IsDisposed && panel.Visible) panel.Close(); }
+                finally { if ((!allowSelfClose || failure != null) && !panel.IsDisposed && panel.Visible) panel.Close(); }
             };
             timer.Start();
             var standardButton = entry as Button;

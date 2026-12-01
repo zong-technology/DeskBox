@@ -85,7 +85,17 @@ namespace DeskBox.UI
                 status.Text = "正在取消…";
             };
             Shown += (sender, args) => { scopeWatch.Start(); Generate(); };
-            scopeWatch.Tick += (sender, args) => { if (!project.SameScope(active())) Close(); };
+            scopeWatch.Tick += (sender, args) =>
+            {
+                if (project.SameScope(active())) return;
+                scopeWatch.Stop();
+                if (running != null) running.Cancel();
+                draft = null;
+                preview.Clear();
+                save.Enabled = false;
+                DialogResult = DialogResult.Cancel;
+                Close();
+            };
             FormClosed += (sender, args) => { scopeWatch.Dispose(); if (running != null) running.Cancel(); };
             UpdateActions();
         }
