@@ -51,7 +51,7 @@ public static class V5ContextAcceptance
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error);
+            Console.WriteLine(error);
             Console.WriteLine("V5 context: PASS " + passed + " / FAIL 1");
             return 1;
         }
@@ -727,8 +727,9 @@ public static class V5ContextAcceptance
         Check(history.Items[0].ToString().Contains("已完成") && history.Items[0].ToString().Contains("r_") &&
             !File.Exists(Path.Combine(scopes.Context.Root, relative)), "preview displays a stable receipt without a file write");
         CaptureWindow(main, Path.Combine(output, "project-workflow-receipt-dpi" + dpi + ".png"));
-        Check(trigger.Enabled && trigger.Text == "启用文件触发" && triggerStatus.Text.Contains("未启用"),
-            "file triggers start disabled");
+        Check(!selected.FileTriggerEnabled && triggerStatus.Text.Contains("未启用"), "file triggers start disabled");
+        WaitFor(() => trigger.Visible && trigger.Enabled && trigger.Text == "启用文件触发",
+            "enable action becomes available after manual preview", true);
         UseDialog(trigger, "workflow-file-trigger-confirm", window => window.CancelButton.PerformClick());
         Check(triggerStatus.Text.Contains("未启用"), "cancelling confirmation leaves monitoring disabled");
         UseDialog(trigger, "workflow-file-trigger-confirm", window =>

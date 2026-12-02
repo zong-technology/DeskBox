@@ -144,14 +144,14 @@ namespace DeskBox.UI
                 reports.Enabled = displayedScope != null && !busy;
                 create.Visible = displayedScope != null;
                 create.Enabled = displayedScope != null && !busy;
-                dry.Enabled = execute.Enabled = current != null && !busy;
                 cancel.Visible = displayedScope != null;
                 cancel.Enabled = running != null && !running.IsCancellationRequested;
                 save.Enabled = !busy && current != null && node != null && parameters.Rows.Count > 0;
-                list.Enabled = query.Enabled = history.Enabled = !busy;
                 fileTrigger.Visible = triggerStatus.Visible = displayedScope != null && current != null;
-                fileTrigger.Enabled = current != null && !busy;
                 if (current != null) fileTrigger.Text = current.FileTriggerEnabled ? "停用文件触发" : "启用文件触发";
+                fileTrigger.Enabled = displayedScope != null && current != null && !busy;
+                list.Enabled = query.Enabled = history.Enabled = !busy;
+                dry.Enabled = execute.Enabled = current != null && !busy;
             };
             Action<bool> showReceipt = keepEditor =>
             {
