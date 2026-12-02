@@ -6,17 +6,15 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.6.1` 项目报告计划，WinForms / .NET Framework 4.8 |
-| 功能实现提交 | `929b651545424f6214f37622241f31085b9dbb1c` |
-| Windows 受测源码 | `332b33e44d0a1bd73000607e85156ac7b4878c3d`，含 Windows 原子写入期间的验收探针修正 |
-| Windows 构建与验收 | 运行 `46658615760` 成功。调度 28 项、旧工作流 23 项、日报周报 30 项、AI/MCP 76 项、安装/升级/回滚/卸载 85 项、原生应用 138 项、TIA 离线 186 项通过。验证、恢复、截图、案例、知识检索等既有套件通过 |
-| 原生 UI | 96、120、144 DPI（100%、125%、150%）下工程上下文各 204 项通过。归档 189 张截图，含 6 张计划和回执截图。运行器为单个 1920×1080 显示器 |
-| 交付产物 | 安装包、便携 ZIP 和程序的 SHA-256 已重新计算。便携归档程序与受测安装程序字节一致。 [包哈希](V5-BUILD-PROVENANCE.md#alpha61-报告计划候选-sha-256) |
-| 验收文档 | Windows 运行后的报告、UI 交接和功能矩阵通过独立文档提交追踪。 [报告提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-p0/docs/V5-ALPHA6-REPORT-SCHEDULES.md) |
-| 开发策略 | 功能优先，保留现有数据与可用入口。验证业务可脱离 UI 测试，集中视觉重构留到 beta |
-| 本轮入口 | 自动化中心 → 项目报告计划…，按工程分别启用每日或每周计划，查看出件与失败回执。项目中心保持人工预览和导出入口 |
+| 最新验收版本 | `5.0.0-alpha.6.2` 项目工作流及回执，WinForms / .NET Framework 4.8 |
+| 功能实现提交 | `1c9a254` |
+| Windows 受测源码 | `3efc0f679ed22ce781b73559dfc9d4fe16b5e411` |
+| Windows 构建与验收 | 项目工作流 25 项、全局工作流回归 23 项、安装升级及回退 85 项、原生应用 138 项通过 |
+| 原生 UI | 实测 96、120、144 DPI 下工程上下文各通过 208 项，归档 195 张截图 |
+| 产物 | 已复算安装包、便携包与程序的 SHA-256。 [构建与校验](V5-BUILD-PROVENANCE.md#alpha62-项目工作流候选-sha-256) |
+| 本轮入口 | 自动化中心 → 项目工作流…，可配置、预演、人工执行及查看回执 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46658615760) · [alpha.6.1 调度验收](V5-ALPHA6-REPORT-SCHEDULES.md#验收) · [alpha.5.9 报告验收](V5-ALPHA5-WORK-REPORTS.md#验收) · [版本证据](V5-BUILD-PROVENANCE.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46715355712) · [项目工作流](V5-ALPHA6-PROJECT-WORKFLOWS.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 

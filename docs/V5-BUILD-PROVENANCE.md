@@ -170,3 +170,16 @@ Windows 运行 `46559361964` 使用源码 `334f955c460caa7e3a8d80880f231238aefd2
 由 Windows 运行 `46658615760` 构建。核对安装器、程序、便携 ZIP、GitHub 外层 ZIP、构建清单与实际安装报告。便携包内程序与实际安装运行的程序一致。便携包独立启动待实测。产物为未签名候选，安装包和 UI 归档保留 7 天。
 
 [安装包、便携包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46658615760/artifacts/15492753221) · [安装回滚验收](https://github.com/zong-technology/DeskBox/actions/runs/46658615760/artifacts/15493117236) · [189 张 Windows 截图、草稿、回执与专项日志](https://github.com/zong-technology/DeskBox/actions/runs/46658615760/artifacts/15493582396)
+
+## alpha.6.2 项目工作流候选 SHA-256
+
+Windows 受测源码 `3efc0f679ed22ce781b73559dfc9d4fe16b5e411`。安装器与便携包重新计算 SHA-256。便携包内程序与受测安装程序字节一致，独立启动待实测。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `f87d2741b295b8ae52d7845ae249630f15c8cdfddb2c08c307a0d57da74b3fbe` |
+| `DeskBox-5.0.0-alpha.6.2-Setup.exe` | `e95d2b7440c9a7bc55a6742466fedeb0b5617cf5957028e0be9b39ad354ab5a6` |
+| `DeskBox-5.0.0-alpha.6.2-Portable.zip` | `b347bf165a26730730550e66799e6dab986291b4ff33caf8ad07c3666e5745cf` |
+| GitHub 外层 ZIP | `00c9b5ee947646e3c46eaf8e295b9b098db4c8e3059b2bd49ff184c862f6c653` |
+
+[候选包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15524288317) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15525100818) · [界面与业务验证](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15523923711) · [操作文档](V5-ALPHA6-PROJECT-WORKFLOWS.md)

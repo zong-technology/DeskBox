@@ -21,3 +21,5 @@
 ## 验收
 
 使用隔离数据目录和合成工程验证预演、人工确认、本机写入、禁止覆盖、跨项目拒绝、取消、回执回读及损坏回退。Windows 流水线包含原生 UI 操作和独立业务测试。 [专项](../tools/v5-project-workflow-accept.cs) · [原生操作](../tools/v5-context-accept.cs)
+
+最终 Windows 受测提交 `3efc0f679ed22ce781b73559dfc9d4fe16b5e411`。专项 25 项、全局工作流 23 项、安装升级与回退 85 项、原生应用 138 项通过。在 96／120／144 DPI 下工程上下文各通过 208 项。已核对项目创建、预演回执、切换工程和高 DPI 节点状态截图。备份测试验证了终态文件与原文件字节一致。早期候选发现 Windows 回执和命名备份路径过长，已缩短磁盘键并复测。 [截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15523923711) · [安装与校验](V5-BUILD-PROVENANCE.md#alpha62-项目工作流候选-sha-256)
