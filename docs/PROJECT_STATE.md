@@ -11,10 +11,12 @@
 | Windows 受测源码 | `3efc0f679ed22ce781b73559dfc9d4fe16b5e411` |
 | Windows 构建与验收 | 项目工作流 25 项、全局工作流回归 23 项、安装升级及回退 85 项、原生应用 138 项通过 |
 | 原生 UI | 实测 96、120、144 DPI 下工程上下文各通过 208 项，归档 195 张截图 |
-| 产物 | 已复算安装包、便携包与程序的 SHA-256。 [构建与校验](V5-BUILD-PROVENANCE.md#alpha62-项目工作流候选-sha-256) |
+| 产物 | GitHub Actions ZIP 内含 Windows 安装器、便携版和校验清单。 [下载 alpha.6.2](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15524288317) · [构建与校验](V5-BUILD-PROVENANCE.md#alpha62-项目工作流候选-sha-256) |
 | 本轮入口 | 自动化中心 → 项目工作流…，可配置、预演、人工执行及查看回执 |
 
 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46715355712) · [项目工作流](V5-ALPHA6-PROJECT-WORKFLOWS.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+
+alpha.6.3 文件触发已实现，仍待修正后的 Windows 界面回归。候选和最近测试见 [文件触发验收](V5-ALPHA6-FILE-TRIGGERS.md#验收)。
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 
