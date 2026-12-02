@@ -91,18 +91,21 @@ internal static class V5WorkflowFileTriggerAcceptance
                 engine.HistoryFor(workflow, project).First().ChangedFile == "file-created.csv",
                 "modifying an existing file after restart produces another scoped receipt");
 
+            var incoming = Directory.CreateDirectory(Path.Combine(projectRoot, "incoming")).FullName;
             engine.UpdateProjectNodeParams(workflow.Id, project, "search",
-                new Dictionary<string, string> { { "root", "." }, { "pattern", "*.dat" } });
-            File.WriteAllText(Path.Combine(projectRoot, "file-after-edit.dat"), "synthetic");
+                new Dictionary<string, string> { { "root", "incoming/" }, { "pattern", "*.dat" } });
+            File.WriteAllText(Path.Combine(incoming, "file-after-edit.dat"), "synthetic");
             Check(engine.FileTriggerStatus(project, workflow.Id) == "未启用" &&
                 NoNewReceipts(engine, workflow, project, 3), "editing parameters revokes the previous trigger");
             engine.ConfigureProjectFileTrigger(project, workflow.Id, true);
             Check(IsWatching(engine, workflow, project), "changed mask can be explicitly reapproved");
-            File.WriteAllText(Path.Combine(projectRoot, "fresh.dat"), "synthetic");
-            Check(AwaitReceipt(engine, workflow, project, "fresh.dat"), "reapproved listener honors its new mask");
+            File.WriteAllText(Path.Combine(projectRoot, "foreign-fresh.dat"), "synthetic");
+            File.WriteAllText(Path.Combine(incoming, "fresh.dat"), "synthetic");
+            Check(AwaitReceipt(engine, workflow, project, Path.Combine("incoming", "fresh.dat").Replace(Path.DirectorySeparatorChar, '/')) &&
+                NoNewReceipts(engine, workflow, project, 4), "reapproved listener honors new mask and directory with a trailing separator");
 
             engine.ConfigureProjectFileTrigger(project, workflow.Id, false);
-            File.WriteAllText(Path.Combine(projectRoot, "disabled.dat"), "synthetic");
+            File.WriteAllText(Path.Combine(incoming, "disabled.dat"), "synthetic");
             Check(engine.FileTriggerStatus(project, workflow.Id) == "未启用" &&
                 NoNewReceipts(engine, workflow, project, 4), "explicit disable persists and prevents further previews");
 

@@ -25,10 +25,20 @@ namespace DeskBox.Automation
             internal string Directory, Pattern, Output;
             internal bool Accepts(string file)
             {
-                return string.Equals(Path.GetDirectoryName(file), Directory, Comparison) &&
-                    !string.Equals(file, Output, Comparison) &&
-                    MatchesPattern(Path.GetFileName(file), Pattern);
+                try
+                {
+                    return string.Equals(ComparableDirectory(Path.GetDirectoryName(file)), ComparableDirectory(Directory), Comparison) &&
+                        !string.Equals(file, Output, Comparison) && MatchesPattern(Path.GetFileName(file), Pattern);
+                }
+                catch (ArgumentException) { return false; }
+                catch (PathTooLongException) { return false; }
+                catch (NotSupportedException) { return false; }
             }
+        }
+
+        private static string ComparableDirectory(string path)
+        {
+            return (path ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
         private static readonly StringComparison Comparison = Path.DirectorySeparatorChar == '\\'
@@ -221,7 +231,8 @@ namespace DeskBox.Automation
 
             internal bool Matches(ProjectContext scope, WatchedDirectory other)
             {
-                return !Failed && project.SameScope(scope) && string.Equals(other.Directory, watch.Directory, Comparison)
+                return !Failed && project.SameScope(scope) &&
+                    string.Equals(ComparableDirectory(other.Directory), ComparableDirectory(watch.Directory), Comparison)
                     && other.Pattern == watch.Pattern && string.Equals(other.Output, watch.Output, Comparison);
             }
 
