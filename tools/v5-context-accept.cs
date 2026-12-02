@@ -215,250 +215,264 @@ public static class V5ContextAcceptance
         using (var form = new MainForm(store))
         {
             form.TopMost = true;
-            form.Show();
-            form.Activate();
-            Pump();
-            uint dpi = GetDpiForWindow(form.Handle);
-            Check(dpi == expectedDpi, "actual Windows DPI " + dpi + " (requested " + expectedDpi + ")");
-            var workspace = form.Controls.OfType<ReferenceWorkspace>().Single();
-            var picker = (DarkSelect)Find(workspace, "active-project");
-            var scopes = (WorkspaceStore)Field(form, "_workspaces");
-            form.SwitchView("tasks");
-            var taskView = Find(workspace, "page-tasks").Controls.OfType<TasksView>().Single();
-            var tasks = (DarkList)Field(taskView, "_list");
-            Check(tasks.Rows.Any(row => (string)row.Tag == "task-a") && tasks.Rows.All(row => (string)row.Tag != "task-b"), "task page initially shows A");
-            picker.SelectedIndex = picker.Inner.FindStringExact("DCS engineering B");
-            Check(scopes.Current.Id == b.Id && tasks.Rows.Count == 1 && (string)tasks.Rows[0].Tag == "task-b", "header selector updates the visible task page");
-            form.SwitchView("incidents");
-            var issues = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>().Single(list => list.Rows.Any(row => row.Tag is SyncRecord));
-            Check(issues.Rows.Count == 1 && ((SyncRecord)issues.Rows[0].Tag).Id == "incident-b", "incident page follows selected project");
-            form.SwitchView("search");
-            var search = Descendants(Find(workspace, "page-search")).OfType<SearchView>().Single();
-            var knowledge = Descendants(search).OfType<DarkButton>().FirstOrDefault(button => button.Text == "工程文档正文检索");
-            Check(knowledge != null && knowledge.Enabled && knowledge.AccessibleName.Contains("当前工程"), "knowledge search entry is available for the active project");
-            VerifyKnowledgePagination(search, knowledge, output, dpi);
-            search.SetProjectScope(a.Root, "foreign folder");
-            Check(search.FolderScope == b.Root && ((DarkList)Field(search, "_list")).Rows.All(row => ((FileEntry)row.Tag).Path != aFile), "search cannot keep scope from A");
-            form.SwitchView("dcs");
-            var docs = (DarkList)Find(workspace, "dcs-project-files");
-            Check(docs.RowCount == 1 && (string)docs.Rows[0].Tag == dcsFile, "DCS list uses configured real source");
-            docs.SelectIndex(0);
-            Press(docs, Keys.Enter);
-            var preview = (RichTextBox)Find(workspace, "dcs-export-preview");
-            WaitFor(() => preview.Text.Contains("MODULE_INSTANCE") || preview.Text.Contains("读取失败"), "DCS text preview", true);
-            Check(preview.Text.Contains("MODULE_INSTANCE"), "actual FHX text visible: " + (preview.Text.Contains("MODULE_INSTANCE") ? "loaded" : preview.Text));
-            CaptureWindow(form, Path.Combine(output, "dcs-preview-dpi" + dpi + ".png"));
-            UseDialog(Find(workspace, "dcs-structured-analysis"), "engineering-data-dialog", panel =>
+            Exception failure = null;
+            form.Shown += delegate
             {
-                var list = (ListView)Find(panel, "engineering-document-list");
-                WaitFor(() => list.Items.Count == 2, "DCS structured parser visible", true);
-                Check(list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "B_Review") &&
-                    list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "Flow.PV"), "DCS hierarchy and real tag render");
-                var import = Descendants(panel).OfType<Button>().Single(button => button.Text == "映射并预览 Tag…");
-                import.PerformClick();
-                WaitFor(() => list.Items.Count == 1 && list.Items[0].SubItems[1].Text == "Flow.PV", "DCS Tag preview visible", true);
-                Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
-                CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
-            });
-            CheckHistorianUi(workspace, scopes.Context, output, dpi);
-            form.SwitchView("tia");
-            var tia = (TiaEngineerView)Find(workspace, "page-tia");
-            tia.LoadExports(new[] { bFile });
-            WaitFor(() => Field(tia, "snapshot") != null, "offline TIA export", true);
-            picker.SelectedIndex = picker.Inner.FindStringExact("Name collision");
-            var newTia = (TiaEngineerView)Find(workspace, "page-tia");
-            Check(tia.IsDisposed && newTia != tia && Field(newTia, "snapshot") == null, "PLC switch discards previous workbench");
-            newTia.LoadExports(new[] { aFile });
-            WaitFor(() => Field(newTia, "snapshot") != null, "A export after scope switch", true);
-            ((TabControl)Field(newTia, "tabs")).SelectedIndex = 4;
-            Pump();
-            var plcData = Descendants(newTia).OfType<DarkButton>().Single(button => button.Text == "统一 Tag 与比较");
-            UseDialog(plcData, "engineering-data-dialog", panel =>
-            {
-                var list = (ListView)Find(panel, "engineering-document-list");
-                WaitFor(() => list.Items.Count == 1, "loaded PLC file reaches engineering-data entry", true);
-                Check(list.Items[0].SubItems[1].Text == "A_Review", "PLC structured view links current export and preserves block name");
-                CaptureWindow(panel, Path.Combine(output, "plc-export-source-dpi" + dpi + ".png"));
-            });
-            new TagCenter().Save(scopes.Context, new EngineeringTag
-                { TagName = "A-MANUAL", SystemId = "PLC-A", DataType = "Bool" }, 0, CancellationToken.None);
-            form.SwitchView("project-context");
-            UseDialog(Find(workspace, "project-tag-center"), "engineering-data-dialog", panel =>
-            {
-                var list = (ListView)Find(panel, "engineering-tags-list");
-                WaitFor(() => list.Items.Count == 1, "project Tag ledger loads", true);
-                Check(list.Items[0].SubItems[1].Text == "A-MANUAL", "project route queries actual project Tag data");
-                CaptureWindow(panel, Path.Combine(output, "project-tags-dpi" + dpi + ".png"));
-            });
-            var validation = new ValidationService();
-            validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
-                Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
-            form.SwitchView("validation");
-            UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
-            {
-                var table = (DataGridView)Find(panel, "validation-records");
-                var sectionPicker = (ComboBox)Find(panel, "validation-section");
-                WaitFor(() => sectionPicker.Enabled && table.Rows.Count >= 14, "validation overview uses persisted data", true);
-                CaptureWindow(panel, Path.Combine(output, "validation-overview-dpi" + dpi + ".png"));
-                sectionPicker.SelectedIndex = sectionPicker.FindStringExact("需求管理");
-                WaitFor(() => table.Rows.Count == 1, "validation requirements are readable", true);
-                Check(table.Rows[0].Cells[0].Value.ToString() == "URS-UI", "validation workbench opens current project's real ledger");
-                sectionPicker.SelectedIndex = sectionPicker.FindStringExact("RTM");
-                WaitFor(() => sectionPicker.Enabled && table.Rows.Count == 1, "validation RTM computes persisted uncovered requirement", true);
-                Check(table.Rows[0].Cells[0].Value.ToString() == "URS-UI", "RTM surfaces uncovered requirement through native route");
-                CaptureWindow(panel, Path.Combine(output, "validation-rtm-dpi" + dpi + ".png"));
-            });
-            var instruments = new InstrumentService();
-            var asset = instruments.Save(scopes.Context, new InstrumentAsset { Number = "PT-UI", Name = "Synthetic pressure transmitter",
-                Kind = "压力变送器" }, 0, CancellationToken.None);
-            var date = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-            instruments.Record(scopes.Context, new InstrumentActivity { AssetId = asset.Id, Kind = "calibration", Date = date, DueDate = date,
-                Notes = "Synthetic native UI record." }, CancellationToken.None);
-            form.SwitchView("incidents");
-            CheckCommunicationUi(workspace, scopes.Context, output, dpi);
-            UseDialog(Find(workspace, "instrument-workbench-open"), "instrument-workbench", panel =>
-            {
-                var list = (DataGridView)Find(panel, "instrument-assets");
-                var records = (DataGridView)Find(panel, "instrument-history");
-                WaitFor(() => list.Rows.Count == 1, "instrument ledger loads from field operations", true);
-                list.CurrentCell = list.Rows[0].Cells[0];
-                Check(list.Rows[0].Cells[0].Value.ToString() == "PT-UI" && list.Rows[0].Cells[5].Value.ToString() == "今日到期",
-                    "instrument ledger shows the recorded calibration due date");
-                WaitFor(() => records.Rows.Count == 1, "instrument calibration history is visible", true);
-                CaptureWindow(panel, Path.Combine(output, "instrument-ledger-dpi" + dpi + ".png"));
-                var entryButton = Find(panel, "instrument-links-open");
-                Check(entryButton.CanSelect && entryButton.Focus(), "instrument link entry accepts keyboard focus");
-                UseDialog(entryButton, "instrument-links", linked =>
+                form.BeginInvoke(new Action(() =>
                 {
-                    var filter = (TextBox)Find(linked, "instrument-link-filter");
-                    var add = (Button)Find(linked, "instrument-link-add");
-                    var candidates = (DataGridView)Find(linked, "instrument-link-candidates");
-                    var history = (DataGridView)Find(linked, "instrument-link-history");
-                    WaitFor(() => candidates.Rows.Count == 2, "project link options load", true);
-                    filter.Text = "Issue A";
-                    WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current incident", true);
-                    add.PerformClick();
-                    WaitFor(() => history.Rows.Count == 1, "incident link was saved", true);
-                    filter.Text = "URS-UI";
-                    WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current validation requirement", true);
-                    add.PerformClick();
-                    WaitFor(() => history.Rows.Count == 2, "validation link was saved", true);
-                    filter.Clear();
-                    Check(history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("URS-UI"))
-                        && history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("Issue A")),
-                        "saved sources appear in link history");
-                    var empty = Find(linked, "instrument-link-empty");
-                    Check(empty.Visible && empty.ClientSize.Width >= TextRenderer.MeasureText(empty.Text, empty.Font).Width + empty.Padding.Horizontal,
-                        "instrument association empty-state guidance fits without clipping");
-                    CaptureWindow(linked, Path.Combine(output, "instrument-links-dpi" + dpi + ".png"));
-                });
-            });
-            var incidentList = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>()
-                .Single(list => list.Rows.Any(row => row.Tag is SyncRecord));
-            incidentList.SelectIndex(0);
-            UseDialog(Find(workspace, "instrument-incident-reverse"), "instrument-workbench", table =>
-                CheckLinkedAsset(table, "field-event reverse route"));
-            form.SwitchView("validation");
-            UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
-            {
-                var sectionPicker = (ComboBox)Find(panel, "validation-section");
-                var table = (DataGridView)Find(panel, "validation-records");
-                WaitFor(() => sectionPicker.Enabled && table.Rows.Count >= 14, "validation overview reload", true);
-                sectionPicker.SelectedIndex = sectionPicker.FindStringExact("需求管理");
-                WaitFor(() => table.Rows.Count == 1, "validation requirement reload", true);
-                var reverse = Descendants(panel).OfType<Button>().Single(button => button.Text == "关联仪表…");
-                UseDialog(reverse, "instrument-workbench", linked => CheckLinkedAsset(linked, "validation reverse route"));
-            });
-            var notices = (NotificationStore)Field(form, "_notifications");
-            scopes.SetCurrent(b.Id);
-            Check(!notices.Items.Any(item => item.Kind == "calibration"), "calibration notices are scoped on project change");
-            scopes.SetCurrent(a.Id);
-            WaitFor(() => notices.Items.Any(item => item.Kind == "calibration"), "automatic calibration notice for active project", true);
-            form.SwitchView("home");
-            var entry = Find(workspace, "dashboard-notifications-open");
-            Check(entry.Text.StartsWith("通知 ", StringComparison.Ordinal), "dashboard displays unread notification count");
-            UseDialog(entry, "notifications-dialog", panel =>
-            {
-                var list = (DarkList)Find(panel, "notification-list");
-                list.SelectIndex(list.Rows.FindIndex(row => ((AppNotification)row.Tag).Kind == "calibration"));
-                var open = Find(panel, "notification-open-calibration");
-                Check(open.Enabled && open.Focus(), "calibration action is reachable by keyboard");
-                Check(open.Parent.Controls.OfType<DarkButton>().All(button =>
-                    button.ClientSize.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width + 10),
-                    "notification toolbar leaves room for Chinese labels");
-                CaptureWindow(panel, Path.Combine(output, "calibration-notification-dpi" + dpi + ".png"));
-                UseDialog(open, "instrument-workbench", ledger =>
-                {
-                    Check(((CheckBox)Find(ledger, "instrument-due-only")).Checked, "notification opens the due-only ledger");
-                    var table = (DataGridView)Find(ledger, "instrument-assets");
-                    WaitFor(() => table.Rows.Count == 1, "instrument notice opens real ledger rows", true);
-                    Check(table.Rows[0].Cells[0].Value.ToString() == "PT-UI", "notice shows only the current project's due asset");
-                });
-            });
-            form.SwitchView("ai");
-            var chat = (ChatService)Field(form, "_chat");
-            Check(chat.Current.ProjectId == a.Id, "AI page and header share project");
-            chat.Send("工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":12,\"low\":0,\"high\":100}}");
-            WaitFor(() => !chat.Busy, "local Agent command via text chat", true);
-            Check(chat.Current.Messages.Last().Content.Contains("工程值=50"), "local Agent command reached the normal chat route");
-            UseDialog(Find(workspace, "agent-tasks-open"), "agent-tasks-dialog", panel =>
-            {
-                var log = Find(panel, "agent-task-receipt");
-                WaitFor(() => log.Text.Contains("local.tool"), "agent tasks read from persistent store", true);
-                Check(log.Text.Contains("engineering-calculator") && log.Text.Contains("完成"), "execution record shows real successful step");
-                Check(log.ClientSize.Height > panel.ClientSize.Height / 2, "execution record has room to display steps");
-                CaptureWindow(panel, Path.Combine(output, "agent-task-record-dpi" + dpi + ".png"));
-            });
-            form.SwitchView("mcp");
-            var mcp = Find(workspace, "page-mcp");
-            var probe = Descendants(mcp).OfType<DarkButton>().Single(button => button.Text == "检测 MCP 协议");
-            Press(probe, Keys.Enter);
-            var receipt = Find(workspace, "mcp-actual-receipt");
-            WaitFor(() => receipt.Text.Contains("probe_succeeded") || receipt.Text.Contains("检测失败"), "MCP handshake", true);
-            Check(receipt.Text.Contains("probe_succeeded"), "actual stdio MCP initialize and tool discovery");
-            CaptureWindow(form, Path.Combine(output, "mcp-probe-dpi" + dpi + ".png"));
-            string python = Environment.GetEnvironmentVariable("DESKBOX_MCP_TEST_PYTHON");
-            if (string.IsNullOrEmpty(python)) throw new InvalidOperationException("CI must provide the Python stdio fixture executable.");
-            VerifyThirdPartyDialog(Find(mcp, "mcp-gateway-open"), output, dpi, python);
-            form.SwitchView("incidents");
-            VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
-            VerifyWorkReportUi(form, workspace, scopes, output, dpi);
-            VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
-            VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
+                    try { CheckUiOnShown(form, output, expectedDpi); }
+                    catch (Exception error) { failure = error; }
+                    finally { form.Close(); }
+                }));
+            };
+            Application.Run(form);
+            if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
 
-            foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
-                new Size(2560, 1440), new Size(3840, 2160) })
+    private static void CheckUiOnShown(MainForm form, string output, uint expectedDpi)
+    {
+        form.Activate();
+        Pump();
+        uint dpi = GetDpiForWindow(form.Handle);
+        Check(dpi == expectedDpi, "actual Windows DPI " + dpi + " (requested " + expectedDpi + ")");
+        var workspace = form.Controls.OfType<ReferenceWorkspace>().Single();
+        var picker = (DarkSelect)Find(workspace, "active-project");
+        var scopes = (WorkspaceStore)Field(form, "_workspaces");
+        form.SwitchView("tasks");
+        var taskView = Find(workspace, "page-tasks").Controls.OfType<TasksView>().Single();
+        var tasks = (DarkList)Field(taskView, "_list");
+        Check(tasks.Rows.Any(row => (string)row.Tag == "task-a") && tasks.Rows.All(row => (string)row.Tag != "task-b"), "task page initially shows A");
+        picker.SelectedIndex = picker.Inner.FindStringExact("DCS engineering B");
+        Check(scopes.Current.Id == b.Id && tasks.Rows.Count == 1 && (string)tasks.Rows[0].Tag == "task-b", "header selector updates the visible task page");
+        form.SwitchView("incidents");
+        var issues = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>().Single(list => list.Rows.Any(row => row.Tag is SyncRecord));
+        Check(issues.Rows.Count == 1 && ((SyncRecord)issues.Rows[0].Tag).Id == "incident-b", "incident page follows selected project");
+        form.SwitchView("search");
+        var search = Descendants(Find(workspace, "page-search")).OfType<SearchView>().Single();
+        var knowledge = Descendants(search).OfType<DarkButton>().FirstOrDefault(button => button.Text == "工程文档正文检索");
+        Check(knowledge != null && knowledge.Enabled && knowledge.AccessibleName.Contains("当前工程"), "knowledge search entry is available for the active project");
+        VerifyKnowledgePagination(search, knowledge, output, dpi);
+        search.SetProjectScope(a.Root, "foreign folder");
+        Check(search.FolderScope == b.Root && ((DarkList)Field(search, "_list")).Rows.All(row => ((FileEntry)row.Tag).Path != aFile), "search cannot keep scope from A");
+        form.SwitchView("dcs");
+        var docs = (DarkList)Find(workspace, "dcs-project-files");
+        Check(docs.RowCount == 1 && (string)docs.Rows[0].Tag == dcsFile, "DCS list uses configured real source");
+        docs.SelectIndex(0);
+        Press(docs, Keys.Enter);
+        var preview = (RichTextBox)Find(workspace, "dcs-export-preview");
+        WaitFor(() => preview.Text.Contains("MODULE_INSTANCE") || preview.Text.Contains("读取失败"), "DCS text preview", true);
+        Check(preview.Text.Contains("MODULE_INSTANCE"), "actual FHX text visible: " + (preview.Text.Contains("MODULE_INSTANCE") ? "loaded" : preview.Text));
+        CaptureWindow(form, Path.Combine(output, "dcs-preview-dpi" + dpi + ".png"));
+        UseDialog(Find(workspace, "dcs-structured-analysis"), "engineering-data-dialog", panel =>
+        {
+            var list = (ListView)Find(panel, "engineering-document-list");
+            WaitFor(() => list.Items.Count == 2, "DCS structured parser visible", true);
+            Check(list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "B_Review") &&
+                list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "Flow.PV"), "DCS hierarchy and real tag render");
+            var import = Descendants(panel).OfType<Button>().Single(button => button.Text == "映射并预览 Tag…");
+            import.PerformClick();
+            WaitFor(() => list.Items.Count == 1 && list.Items[0].SubItems[1].Text == "Flow.PV", "DCS Tag preview visible", true);
+            Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
+            CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
+        });
+        CheckHistorianUi(workspace, scopes.Context, output, dpi);
+        form.SwitchView("tia");
+        var tia = (TiaEngineerView)Find(workspace, "page-tia");
+        tia.LoadExports(new[] { bFile });
+        WaitFor(() => Field(tia, "snapshot") != null, "offline TIA export", true);
+        picker.SelectedIndex = picker.Inner.FindStringExact("Name collision");
+        var newTia = (TiaEngineerView)Find(workspace, "page-tia");
+        Check(tia.IsDisposed && newTia != tia && Field(newTia, "snapshot") == null, "PLC switch discards previous workbench");
+        newTia.LoadExports(new[] { aFile });
+        WaitFor(() => Field(newTia, "snapshot") != null, "A export after scope switch", true);
+        ((TabControl)Field(newTia, "tabs")).SelectedIndex = 4;
+        Pump();
+        var plcData = Descendants(newTia).OfType<DarkButton>().Single(button => button.Text == "统一 Tag 与比较");
+        UseDialog(plcData, "engineering-data-dialog", panel =>
+        {
+            var list = (ListView)Find(panel, "engineering-document-list");
+            WaitFor(() => list.Items.Count == 1, "loaded PLC file reaches engineering-data entry", true);
+            Check(list.Items[0].SubItems[1].Text == "A_Review", "PLC structured view links current export and preserves block name");
+            CaptureWindow(panel, Path.Combine(output, "plc-export-source-dpi" + dpi + ".png"));
+        });
+        new TagCenter().Save(scopes.Context, new EngineeringTag
+            { TagName = "A-MANUAL", SystemId = "PLC-A", DataType = "Bool" }, 0, CancellationToken.None);
+        form.SwitchView("project-context");
+        UseDialog(Find(workspace, "project-tag-center"), "engineering-data-dialog", panel =>
+        {
+            var list = (ListView)Find(panel, "engineering-tags-list");
+            WaitFor(() => list.Items.Count == 1, "project Tag ledger loads", true);
+            Check(list.Items[0].SubItems[1].Text == "A-MANUAL", "project route queries actual project Tag data");
+            CaptureWindow(panel, Path.Combine(output, "project-tags-dpi" + dpi + ".png"));
+        });
+        var validation = new ValidationService();
+        validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
+            Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
+        form.SwitchView("validation");
+        UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
+        {
+            var table = (DataGridView)Find(panel, "validation-records");
+            var sectionPicker = (ComboBox)Find(panel, "validation-section");
+            WaitFor(() => sectionPicker.Enabled && table.Rows.Count >= 14, "validation overview uses persisted data", true);
+            CaptureWindow(panel, Path.Combine(output, "validation-overview-dpi" + dpi + ".png"));
+            sectionPicker.SelectedIndex = sectionPicker.FindStringExact("需求管理");
+            WaitFor(() => table.Rows.Count == 1, "validation requirements are readable", true);
+            Check(table.Rows[0].Cells[0].Value.ToString() == "URS-UI", "validation workbench opens current project's real ledger");
+            sectionPicker.SelectedIndex = sectionPicker.FindStringExact("RTM");
+            WaitFor(() => sectionPicker.Enabled && table.Rows.Count == 1, "validation RTM computes persisted uncovered requirement", true);
+            Check(table.Rows[0].Cells[0].Value.ToString() == "URS-UI", "RTM surfaces uncovered requirement through native route");
+            CaptureWindow(panel, Path.Combine(output, "validation-rtm-dpi" + dpi + ".png"));
+        });
+        var instruments = new InstrumentService();
+        var asset = instruments.Save(scopes.Context, new InstrumentAsset { Number = "PT-UI", Name = "Synthetic pressure transmitter",
+            Kind = "压力变送器" }, 0, CancellationToken.None);
+        var date = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        instruments.Record(scopes.Context, new InstrumentActivity { AssetId = asset.Id, Kind = "calibration", Date = date, DueDate = date,
+            Notes = "Synthetic native UI record." }, CancellationToken.None);
+        form.SwitchView("incidents");
+        CheckCommunicationUi(workspace, scopes.Context, output, dpi);
+        UseDialog(Find(workspace, "instrument-workbench-open"), "instrument-workbench", panel =>
+        {
+            var list = (DataGridView)Find(panel, "instrument-assets");
+            var records = (DataGridView)Find(panel, "instrument-history");
+            WaitFor(() => list.Rows.Count == 1, "instrument ledger loads from field operations", true);
+            list.CurrentCell = list.Rows[0].Cells[0];
+            Check(list.Rows[0].Cells[0].Value.ToString() == "PT-UI" && list.Rows[0].Cells[5].Value.ToString() == "今日到期",
+                "instrument ledger shows the recorded calibration due date");
+            WaitFor(() => records.Rows.Count == 1, "instrument calibration history is visible", true);
+            CaptureWindow(panel, Path.Combine(output, "instrument-ledger-dpi" + dpi + ".png"));
+            var entryButton = Find(panel, "instrument-links-open");
+            Check(entryButton.CanSelect && entryButton.Focus(), "instrument link entry accepts keyboard focus");
+            UseDialog(entryButton, "instrument-links", linked =>
             {
-                if (Screen.PrimaryScreen.Bounds.Width < size.Width || Screen.PrimaryScreen.Bounds.Height < size.Height)
-                { Console.WriteLine("BLOCKED capture " + size + " display " + Screen.PrimaryScreen.Bounds.Size); continue; }
-                form.Bounds = new Rectangle(Point.Empty, size);
+                var filter = (TextBox)Find(linked, "instrument-link-filter");
+                var add = (Button)Find(linked, "instrument-link-add");
+                var candidates = (DataGridView)Find(linked, "instrument-link-candidates");
+                var history = (DataGridView)Find(linked, "instrument-link-history");
+                WaitFor(() => candidates.Rows.Count == 2, "project link options load", true);
+                filter.Text = "Issue A";
+                WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current incident", true);
+                add.PerformClick();
+                WaitFor(() => history.Rows.Count == 1, "incident link was saved", true);
+                filter.Text = "URS-UI";
+                WaitFor(() => candidates.Rows.Count == 1 && add.Enabled, "find actual current validation requirement", true);
+                add.PerformClick();
+                WaitFor(() => history.Rows.Count == 2, "validation link was saved", true);
+                filter.Clear();
+                Check(history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("URS-UI"))
+                    && history.Rows.Cast<DataGridViewRow>().Any(row => Convert.ToString(row.Cells[0].Value).Contains("Issue A")),
+                    "saved sources appear in link history");
+                var empty = Find(linked, "instrument-link-empty");
+                Check(empty.Visible && empty.ClientSize.Width >= TextRenderer.MeasureText(empty.Text, empty.Font).Width + empty.Padding.Horizontal,
+                    "instrument association empty-state guidance fits without clipping");
+                CaptureWindow(linked, Path.Combine(output, "instrument-links-dpi" + dpi + ".png"));
+            });
+        });
+        var incidentList = Descendants(Find(workspace, "page-incidents")).OfType<DarkList>()
+            .Single(list => list.Rows.Any(row => row.Tag is SyncRecord));
+        incidentList.SelectIndex(0);
+        UseDialog(Find(workspace, "instrument-incident-reverse"), "instrument-workbench", table =>
+            CheckLinkedAsset(table, "field-event reverse route"));
+        form.SwitchView("validation");
+        UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
+        {
+            var sectionPicker = (ComboBox)Find(panel, "validation-section");
+            var table = (DataGridView)Find(panel, "validation-records");
+            WaitFor(() => sectionPicker.Enabled && table.Rows.Count >= 14, "validation overview reload", true);
+            sectionPicker.SelectedIndex = sectionPicker.FindStringExact("需求管理");
+            WaitFor(() => table.Rows.Count == 1, "validation requirement reload", true);
+            var reverse = Descendants(panel).OfType<Button>().Single(button => button.Text == "关联仪表…");
+            UseDialog(reverse, "instrument-workbench", linked => CheckLinkedAsset(linked, "validation reverse route"));
+        });
+        var notices = (NotificationStore)Field(form, "_notifications");
+        scopes.SetCurrent(b.Id);
+        Check(!notices.Items.Any(item => item.Kind == "calibration"), "calibration notices are scoped on project change");
+        scopes.SetCurrent(a.Id);
+        WaitFor(() => notices.Items.Any(item => item.Kind == "calibration"), "automatic calibration notice for active project", true);
+        form.SwitchView("home");
+        var entry = Find(workspace, "dashboard-notifications-open");
+        Check(entry.Text.StartsWith("通知 ", StringComparison.Ordinal), "dashboard displays unread notification count");
+        UseDialog(entry, "notifications-dialog", panel =>
+        {
+            var list = (DarkList)Find(panel, "notification-list");
+            list.SelectIndex(list.Rows.FindIndex(row => ((AppNotification)row.Tag).Kind == "calibration"));
+            var open = Find(panel, "notification-open-calibration");
+            Check(open.Enabled && open.Focus(), "calibration action is reachable by keyboard");
+            Check(open.Parent.Controls.OfType<DarkButton>().All(button =>
+                button.ClientSize.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width + 10),
+                "notification toolbar leaves room for Chinese labels");
+            CaptureWindow(panel, Path.Combine(output, "calibration-notification-dpi" + dpi + ".png"));
+            UseDialog(open, "instrument-workbench", ledger =>
+            {
+                Check(((CheckBox)Find(ledger, "instrument-due-only")).Checked, "notification opens the due-only ledger");
+                var table = (DataGridView)Find(ledger, "instrument-assets");
+                WaitFor(() => table.Rows.Count == 1, "instrument notice opens real ledger rows", true);
+                Check(table.Rows[0].Cells[0].Value.ToString() == "PT-UI", "notice shows only the current project's due asset");
+            });
+        });
+        form.SwitchView("ai");
+        var chat = (ChatService)Field(form, "_chat");
+        Check(chat.Current.ProjectId == a.Id, "AI page and header share project");
+        chat.Send("工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":12,\"low\":0,\"high\":100}}");
+        WaitFor(() => !chat.Busy, "local Agent command via text chat", true);
+        Check(chat.Current.Messages.Last().Content.Contains("工程值=50"), "local Agent command reached the normal chat route");
+        UseDialog(Find(workspace, "agent-tasks-open"), "agent-tasks-dialog", panel =>
+        {
+            var log = Find(panel, "agent-task-receipt");
+            WaitFor(() => log.Text.Contains("local.tool"), "agent tasks read from persistent store", true);
+            Check(log.Text.Contains("engineering-calculator") && log.Text.Contains("完成"), "execution record shows real successful step");
+            Check(log.ClientSize.Height > panel.ClientSize.Height / 2, "execution record has room to display steps");
+            CaptureWindow(panel, Path.Combine(output, "agent-task-record-dpi" + dpi + ".png"));
+        });
+        form.SwitchView("mcp");
+        var mcp = Find(workspace, "page-mcp");
+        var probe = Descendants(mcp).OfType<DarkButton>().Single(button => button.Text == "检测 MCP 协议");
+        Press(probe, Keys.Enter);
+        var receipt = Find(workspace, "mcp-actual-receipt");
+        WaitFor(() => receipt.Text.Contains("probe_succeeded") || receipt.Text.Contains("检测失败"), "MCP handshake", true);
+        Check(receipt.Text.Contains("probe_succeeded"), "actual stdio MCP initialize and tool discovery");
+        CaptureWindow(form, Path.Combine(output, "mcp-probe-dpi" + dpi + ".png"));
+        string python = Environment.GetEnvironmentVariable("DESKBOX_MCP_TEST_PYTHON");
+        if (string.IsNullOrEmpty(python)) throw new InvalidOperationException("CI must provide the Python stdio fixture executable.");
+        VerifyThirdPartyDialog(Find(mcp, "mcp-gateway-open"), output, dpi, python);
+        form.SwitchView("incidents");
+        VerifyScreenshotUi(form, workspace, scopes.Context, output, dpi);
+        VerifyWorkReportUi(form, workspace, scopes, output, dpi);
+        VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
+        VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
+
+        foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
+            new Size(2560, 1440), new Size(3840, 2160) })
+        {
+            if (Screen.PrimaryScreen.Bounds.Width < size.Width || Screen.PrimaryScreen.Bounds.Height < size.Height)
+            { Console.WriteLine("BLOCKED capture " + size + " display " + Screen.PrimaryScreen.Bounds.Size); continue; }
+            form.Bounds = new Rectangle(Point.Empty, size);
+            Pump();
+            var header = Find(workspace, "engineering-header");
+            var rail = (Panel)Find(workspace, "engineering-navigation");
+            Check(!rail.HorizontalScroll.Visible, "primary navigation has no horizontal overflow at " + size);
+            Check(header.Height >= (54 * dpi / 96), "header height follows measured DPI at " + size);
+            var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
+            Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
+                visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
+                "header contained and no overlaps at " + size);
+            foreach (var route in ReferenceWorkspace.ReferencePages)
+            {
+                var nav = Find(workspace, "nav-" + route);
+                nav.Focus();
+                Press(nav, Keys.Enter);
                 Pump();
-                var header = Find(workspace, "engineering-header");
-                var rail = (Panel)Find(workspace, "engineering-navigation");
-                Check(!rail.HorizontalScroll.Visible, "primary navigation has no horizontal overflow at " + size);
-                Check(header.Height >= (54 * dpi / 96), "header height follows measured DPI at " + size);
-                var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
-                Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
-                    visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
-                    "header contained and no overlaps at " + size);
-                foreach (var route in ReferenceWorkspace.ReferencePages)
+                var page = Find(workspace, "page-" + route);
+                Check(workspace.CurrentPage == route && page.Visible && page.Width > 0 && page.Height > 0, "keyboard route " + route + " at " + size);
+                if (new[] { "home", "dcs", "validation" }.Contains(route))
                 {
-                    var nav = Find(workspace, "nav-" + route);
-                    nav.Focus();
-                    Press(nav, Keys.Enter);
-                    Pump();
-                    var page = Find(workspace, "page-" + route);
-                    Check(workspace.CurrentPage == route && page.Visible && page.Width > 0 && page.Height > 0, "keyboard route " + route + " at " + size);
-                    if (new[] { "home", "dcs", "validation" }.Contains(route))
-                    {
-                        var title = Find(page, "engineering-page-title");
-                        Check(title.Height >= title.Font.Height, "page title room at " + route + " " + size);
-                    }
-                    string name = Path.Combine(output, size.Width + "x" + size.Height + "-dpi" + dpi + "-" + route + ".png");
-                    CaptureWindow(form, name);
+                    var title = Find(page, "engineering-page-title");
+                    Check(title.Height >= title.Font.Height, "page title room at " + route + " " + size);
                 }
+                string name = Path.Combine(output, size.Width + "x" + size.Height + "-dpi" + dpi + "-" + route + ".png");
+                CaptureWindow(form, name);
             }
-            form.Close();
         }
     }
 
