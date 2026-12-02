@@ -707,6 +707,10 @@ public static class V5ContextAcceptance
         var rows = (DarkList)Find(workspace, "workflow-list");
         var preview = Find(workspace, "workflow-preview");
         var history = (ComboBox)Find(workspace, "workflow-receipts");
+        var trigger = Find(workspace, "workflow-file-trigger");
+        var triggerStatus = Find(workspace, "workflow-file-trigger-status");
+        var runStatus = Find(workspace, "workflow-status");
+        var parameters = (DataGridView)Find(workspace, "workflow-node-parameters");
         string relative = "synthetic-workflow-output.txt";
         UseDialog(create, "project-workflow-form", window =>
         {
@@ -723,12 +727,41 @@ public static class V5ContextAcceptance
         Check(history.Items[0].ToString().Contains("已完成") && history.Items[0].ToString().Contains("r_") &&
             !File.Exists(Path.Combine(scopes.Context.Root, relative)), "preview displays a stable receipt without a file write");
         CaptureWindow(main, Path.Combine(output, "project-workflow-receipt-dpi" + dpi + ".png"));
+        Check(trigger.Enabled && trigger.Text == "启用文件触发" && triggerStatus.Text.Contains("未启用"),
+            "file triggers start disabled");
+        UseDialog(trigger, "workflow-file-trigger-confirm", window => window.CancelButton.PerformClick());
+        Check(triggerStatus.Text.Contains("未启用"), "cancelling confirmation leaves monitoring disabled");
+        UseDialog(trigger, "workflow-file-trigger-confirm", window =>
+        {
+            CaptureWindow(window, Path.Combine(output, "project-workflow-file-trigger-confirm-dpi" + dpi + ".png"));
+            ((Button)Find(window, "workflow-file-trigger-confirm-save")).PerformClick();
+        });
+        WaitFor(() => trigger.Enabled && trigger.Text == "停用文件触发" && triggerStatus.Text.Contains("监听中"),
+            "file trigger listens after explicit confirmation", true);
+        var pattern = parameters.Rows.Cast<DataGridViewRow>().Single(row => Convert.ToString(row.Cells[0].Value) == "pattern");
+        pattern.Cells[1].Value = "unsaved-*.csv";
+        const string changedFile = "native-file-trigger.csv";
+        File.WriteAllText(Path.Combine(b.Root, "foreign-native-file-trigger.csv"), "foreign engineering fixture");
+        File.WriteAllText(Path.Combine(scopes.Context.Root, changedFile), "scope,fixture" + Environment.NewLine + "project,current");
+        WaitFor(() => history.Items.Count >= 2 && runStatus.Text.Contains(changedFile) &&
+            history.Items[0].ToString().Contains("文件触发预演") && history.Items[0].ToString().Contains("已完成"),
+            "matching file produces a read-only preview receipt with its relative path", true);
+        Check(history.Items.Count == 2 && !runStatus.Text.Contains("foreign-native-file-trigger.csv") &&
+            !File.Exists(Path.Combine(scopes.Context.Root, relative)),
+            "file change previews ignore nested files and never save output");
+        Check(Convert.ToString(pattern.Cells[1].Value) == "unsaved-*.csv" && parameters.Rows.Cast<DataGridViewRow>().Contains(pattern),
+            "background receipt refresh preserves edited node parameters");
+        CaptureWindow(main, Path.Combine(output, "project-workflow-file-trigger-dpi" + dpi + ".png"));
+        UseDialog(trigger, "workflow-file-trigger-confirm", window =>
+            ((Button)Find(window, "workflow-file-trigger-confirm-save")).PerformClick());
+        WaitFor(() => trigger.Enabled && trigger.Text == "启用文件触发" && triggerStatus.Text.Contains("未启用"),
+            "file trigger is disabled after explicit confirmation", true);
         string active = scopes.Context.Id;
         scopes.SetCurrent(b.Id);
         WaitFor(() => rows.Rows.Count == 0 && history.Items.Count == 0, "workflow list and preview clear on project change", true);
-        Check(!preview.Enabled, "another project's selected workflow cannot be previewed");
+        Check(!preview.Enabled && !trigger.Visible, "another project's selected workflow cannot be previewed or monitored");
         scopes.SetCurrent(active);
-        WaitFor(() => rows.Rows.Count == 1 && history.Items.Count == 1, "workflow receipt returns with original project", true);
+        WaitFor(() => rows.Rows.Count == 1 && history.Items.Count == 2, "manual and automatic preview receipts return with original project", true);
     }
 
     private static void VerifyReportScheduleUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)

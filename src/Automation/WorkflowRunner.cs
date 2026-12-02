@@ -352,10 +352,11 @@ namespace DeskBox.Automation
                 string directory = ScopedWorkflowPath.Resolve(project, root);
                 record.InputSummary = root + " / " + pattern;
                 var files = new List<string>();
-                foreach (var file in Directory.EnumerateFiles(directory, pattern, SearchOption.TopDirectoryOnly))
+                foreach (var file in Directory.EnumerateFiles(directory))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (project.CanAccessPath(file)) files.Add(EngineeringFiles.Relative(project, file));
+                    if (WorkflowFileTriggers.MatchesPattern(Path.GetFileName(file), pattern) && project.CanAccessPath(file))
+                        files.Add(EngineeringFiles.Relative(project, file));
                 }
                 files.Sort(StringComparer.OrdinalIgnoreCase);
                 context.Files = files.Take(200).ToList();

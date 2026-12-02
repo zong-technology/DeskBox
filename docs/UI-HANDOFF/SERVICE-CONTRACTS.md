@@ -87,3 +87,7 @@
 ## alpha.6.2 项目工作流
 
 `WorkflowEngine.CreateProjectWorkflow / UpdateProjectNodeParams / RunProject / ListFor / HistoryFor` 提供业务动作。调用传入稳定项目上下文。执行检查相对路径，写入请求人工确认。 [操作与接口](../V5-ALPHA6-PROJECT-WORKFLOWS.md)
+
+## alpha.6.3 项目文件触发
+
+`ConfigureProjectFileTrigger` 写入项目授权，`FileTriggerStatus` 读取启用／监听／暂停状态及错误。 [操作与接口](../V5-ALPHA6-FILE-TRIGGERS.md)

@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- alpha.6.3 支持项目本机文件变化触发检索预演。显式启停、合并连续变化，并在回执显示触发来源。 [项目文件触发](docs/V5-ALPHA6-FILE-TRIGGERS.md)
+
 - alpha.6.2 增加项目工作流、文件清单预演和人工执行、按项目隔离的持久化回执。 [操作与验收](docs/V5-ALPHA6-PROJECT-WORKFLOWS.md)
 
 - alpha.6.1 支持项目授权的定时日报、周报草稿和真实回执。计划按固定项目目录出件，处理同一周期去重、文件冲突、应用中断及损坏回退。Windows 专项 28 项及旧工作流回归 23 项通过。 [使用与验收](docs/V5-ALPHA6-REPORT-SCHEDULES.md)

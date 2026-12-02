@@ -82,6 +82,7 @@ namespace DeskBox.UI
             selected.Height = 64;
             var parameters = new DataGridView
             {
+                Name = "workflow-node-parameters",
                 Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
                 RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
                 BackgroundColor = _p.CardBg, BorderStyle = BorderStyle.None, EnableHeadersVisualStyles = false,
@@ -108,10 +109,22 @@ namespace DeskBox.UI
             var save = Button("保存节点参数", () => { }, false, 180);
             save.Dock = DockStyle.Bottom;
             save.Height = 38;
+            var fileTrigger = Button("启用文件触发", () => { }, false, 180);
+            fileTrigger.Name = "workflow-file-trigger";
+            fileTrigger.Dock = DockStyle.Bottom;
+            fileTrigger.Height = Math.Max(38, fileTrigger.Font.Height + 12);
+            var triggerStatus = TextLabel("", 9, false, _p.TextDim);
+            triggerStatus.Name = "workflow-file-trigger-status";
+            triggerStatus.AccessibleRole = AccessibleRole.StatusBar;
+            triggerStatus.Dock = DockStyle.Bottom;
+            triggerStatus.Margin = new Padding(0);
+            triggerStatus.Height = triggerStatus.Font.Height * 2 + 6;
             inspector.Controls.Add(parameters);
             inspector.Controls.Add(selected);
             inspector.Controls.Add(save);
             inspector.Controls.Add(inspection);
+            inspector.Controls.Add(fileTrigger);
+            inspector.Controls.Add(triggerStatus);
             parameters.BringToFront();
             inspector.Controls.SetChildIndex(inspectorHeader, inspector.Controls.Count - 1);
 
@@ -119,8 +132,12 @@ namespace DeskBox.UI
             Workflow current = null;
             WorkflowNode node = null;
             string baseline = "";
-            bool busy = false, reloading = false;
+            bool busy = false, reloading = false, polling = false;
+            int monitorRevision = 0;
+            var triggerTimer = new System.Windows.Forms.Timer { Interval = 1000 };
             CancellationTokenSource running = null;
+            Action<NodeRecord> showNodeResult = record => inspection.Text = record == null ? "变更参数后重新预演。" :
+                record.Describe() + Environment.NewLine + "输入 " + record.InputSummary + Environment.NewLine + "输出 " + record.OutputSummary;
             Action refreshButtons = () =>
             {
                 legacy.Enabled = !busy;
@@ -132,8 +149,11 @@ namespace DeskBox.UI
                 cancel.Enabled = running != null && !running.IsCancellationRequested;
                 save.Enabled = !busy && current != null && node != null && parameters.Rows.Count > 0;
                 list.Enabled = query.Enabled = history.Enabled = !busy;
+                fileTrigger.Visible = triggerStatus.Visible = displayedScope != null && current != null;
+                fileTrigger.Enabled = current != null && !busy;
+                if (current != null) fileTrigger.Text = current.FileTriggerEnabled ? "停用文件触发" : "启用文件触发";
             };
-            Action showReceipt = () =>
+            Action<bool> showReceipt = keepEditor =>
             {
                 if (reloading) return;
                 var option = history.SelectedItem as WorkflowReceiptOption;
@@ -145,12 +165,35 @@ namespace DeskBox.UI
                 }).ToList());
                 if (run != null && run.NodeRecords.Count == 0)
                     records.SetRows(run.Steps.Select(step => new ListRow { Cells = new[] { step, "记录", "—" } }).ToList());
-                graph.SelectFirstNode();
+                if (!keepEditor) graph.SelectFirstNode();
+                else if (node != null) showNodeResult(run == null ? null : run.NodeRecords.LastOrDefault(record => record.NodeId == node.Id));
                 runStatus.Text = run == null
                     ? current == null
                         ? displayedScope == null ? "暂无全局工作流。可新建或编排流程。" : "当前项目暂无工作流。可用「项目工作流…」创建。"
                         : "尚无执行记录。先预演检查节点。"
-                    : WorkflowReceiptOption.Summary(run, displayedScope != null) + Environment.NewLine + run.Message;
+                    : WorkflowReceiptOption.Summary(run, displayedScope != null) +
+                        (run.Trigger == "file-change" ? Environment.NewLine + "变更文件 · " + run.ChangedFile : "") +
+                        Environment.NewLine + run.Message;
+            };
+            Action<List<WorkflowRun>, bool> refreshReceipts = (receipts, keepEditor) =>
+            {
+                var known = history.Items.Cast<WorkflowReceiptOption>().Select(option => option.Run).ToList();
+                if (keepEditor && known.Select(run => run.Id + run.ReceiptState)
+                    .SequenceEqual(receipts.Select(run => run.Id + run.ReceiptState))) return;
+                var previous = history.SelectedItem as WorkflowReceiptOption;
+                int index = keepEditor && history.SelectedIndex > 0 && previous != null
+                    ? receipts.FindIndex(run => run.Id == previous.Run.Id) : 0;
+                reloading = true;
+                try
+                {
+                    history.BeginUpdate();
+                    history.Items.Clear();
+                    foreach (var run in receipts)
+                        history.Items.Add(new WorkflowReceiptOption(run, displayedScope != null));
+                    if (history.Items.Count > 0) history.SelectedIndex = Math.Max(0, index);
+                }
+                finally { history.EndUpdate(); reloading = false; }
+                showReceipt(keepEditor);
             };
             Action showWorkflow = () =>
             {
@@ -160,23 +203,22 @@ namespace DeskBox.UI
                 parameters.Rows.Clear();
                 inspection.Text = "";
                 selected.Text = current == null ? "请选择工作流" : "点击节点查看参数";
+                triggerStatus.Text = displayedScope != null && current != null
+                    ? current.FileTriggerEnabled ? "正在读取监听状态…" : "文件触发 · 未启用" : "";
                 string historyError = null;
-                reloading = true;
                 try
                 {
-                    history.Items.Clear();
-                    if (current != null)
-                        foreach (var run in _workflows.HistoryFor(current, displayedScope))
-                            history.Items.Add(new WorkflowReceiptOption(run, displayedScope != null));
-                    if (history.Items.Count > 0) history.SelectedIndex = 0;
+                    refreshReceipts(current == null ? new List<WorkflowRun>() : _workflows.HistoryFor(current, displayedScope), false);
                 }
-                catch (Exception error) { historyError = error.Message; }
-                finally { reloading = false; }
-                showReceipt();
+                catch (Exception error)
+                {
+                    historyError = error.Message;
+                    refreshReceipts(new List<WorkflowRun>(), false);
+                }
                 if (historyError != null) runStatus.Text = "读取工作流回执失败 · " + historyError;
                 refreshButtons();
             };
-            history.SelectedIndexChanged += (sender, args) => showReceipt();
+            history.SelectedIndexChanged += (sender, args) => showReceipt(false);
             list.SelectionChanged += (sender, args) => showWorkflow();
 
             graph.InspectRequested += (selectedNode, record) =>
@@ -187,8 +229,7 @@ namespace DeskBox.UI
                     parameters.Rows.Add(entry.Key, entry.Value);
                 baseline = current == null ? "" : Json.ToJson(current);
                 selected.Text = node.Label + Environment.NewLine + node.Type + " · " + (node.Enabled ? "启用" : "停用");
-                inspection.Text = record == null ? "修改参数后先保存，再进行预演。" :
-                    record.Describe() + Environment.NewLine + "输入 " + record.InputSummary + Environment.NewLine + "输出 " + record.OutputSummary;
+                showNodeResult(record);
                 refreshButtons();
             };
             save.Click += (sender, args) =>
@@ -272,6 +313,71 @@ namespace DeskBox.UI
                 refreshButtons();
                 runStatus.Text = "正在取消…";
             };
+            fileTrigger.Click += async (sender, args) =>
+            {
+                var scope = displayedScope;
+                var workflow = current;
+                if (scope == null || workflow == null || busy || !IsSameWorkflowScope(scope, _projects.Context)) return;
+                bool enable = !workflow.FileTriggerEnabled;
+                if (!ConfirmWorkflowFileTrigger(FindForm(), workflow.Name, enable) ||
+                    !IsSameWorkflowScope(scope, _projects.Context) || current != workflow) return;
+                monitorRevision++;
+                busy = true;
+                refreshButtons();
+                triggerStatus.Text = enable ? "正在启用文件触发…" : "正在停用文件触发…";
+                try
+                {
+                    await Task.Run(() => _workflows.ConfigureProjectFileTrigger(scope, workflow.Id, enable));
+                    if (!page.IsDisposed && IsSameWorkflowScope(scope, _projects.Context) && current == workflow)
+                    {
+                        workflow.FileTriggerEnabled = enable;
+                        baseline = Json.ToJson(workflow);
+                        triggerStatus.Text = enable ? "文件触发 · 正在建立监听" : "文件触发 · 未启用";
+                    }
+                }
+                catch (Exception error)
+                {
+                    if (!page.IsDisposed && IsSameWorkflowScope(scope, _projects.Context) && current == workflow)
+                        triggerStatus.Text = "配置文件触发失败 · " + error.Message;
+                }
+                finally
+                {
+                    busy = false;
+                    if (!page.IsDisposed) refreshButtons();
+                }
+            };
+            triggerTimer.Tick += async (sender, args) =>
+            {
+                var scope = displayedScope;
+                var workflow = current;
+                int revision = monitorRevision;
+                if (!page.Visible || busy || polling || scope == null || workflow == null || !workflow.FileTriggerEnabled ||
+                    history.DroppedDown || !IsSameWorkflowScope(scope, _projects.Context)) return;
+                polling = true;
+                try
+                {
+                    var result = await Task.Run(() => new
+                    {
+                        Status = _workflows.FileTriggerStatus(scope, workflow.Id),
+                        Runs = _workflows.HistoryFor(workflow, scope)
+                    });
+                    if (!page.IsDisposed && !busy && revision == monitorRevision && workflow.FileTriggerEnabled && !history.DroppedDown &&
+                        IsSameWorkflowScope(scope, _projects.Context) && current == workflow)
+                    {
+                        triggerStatus.Text = "文件触发 · " + result.Status;
+                        refreshReceipts(result.Runs, true);
+                    }
+                }
+                catch (Exception error)
+                {
+                    if (!page.IsDisposed && !busy && revision == monitorRevision && workflow.FileTriggerEnabled &&
+                        IsSameWorkflowScope(scope, _projects.Context) && current == workflow)
+                        triggerStatus.Text = "读取文件触发状态失败 · " + error.Message;
+                }
+                finally { polling = false; }
+            };
+            page.VisibleChanged += (sender, args) => triggerTimer.Enabled = page.Visible;
+            triggerTimer.Start();
 
             _reload["automation"] = () =>
             {
@@ -306,6 +412,7 @@ namespace DeskBox.UI
             page.Disposed += (sender, args) =>
             {
                 _projects.Changed -= onProjectChanged;
+                triggerTimer.Dispose();
                 if (running != null) running.Cancel();
             };
             columns.Controls.Add(catalog, 0, 0);
@@ -318,6 +425,34 @@ namespace DeskBox.UI
         private static bool IsSameWorkflowScope(ProjectContext previous, ProjectContext current)
         {
             return previous == null ? current == null : previous.SameScope(current);
+        }
+
+        private static bool ConfirmWorkflowFileTrigger(IWin32Window owner, string workflow, bool enable)
+        {
+            using (var dialog = new Form { Name = "workflow-file-trigger-confirm",
+                Text = enable ? "确认启用文件触发" : "确认停用文件触发",
+                AutoScaleMode = AutoScaleMode.Font, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterParent,
+                MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false })
+            {
+                var layout = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown,
+                    WrapContents = false, Padding = new Padding(12) };
+                layout.Controls.Add(new Label { Text = "工作流 · " + workflow, AutoSize = true,
+                    MaximumSize = new Size(430, 0), UseMnemonic = false });
+                layout.Controls.Add(new Label { Text = enable ? "监听当前检索目录内匹配的文件。文件变化时自动保存只读预演回执。" :
+                    "停止监听。已有预演回执仍可查看。", AutoSize = true, MaximumSize = new Size(430, 0) });
+                var approve = new Button { Name = "workflow-file-trigger-confirm-save", Text = enable ? "启用" : "停用",
+                    DialogResult = DialogResult.OK, AutoSize = true };
+                var cancel = new Button { Text = "取消", DialogResult = DialogResult.Cancel, AutoSize = true };
+                var actions = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight };
+                actions.Controls.AddRange(new Control[] { approve, cancel });
+                layout.Controls.Add(actions);
+                dialog.Controls.Add(layout);
+                dialog.AcceptButton = cancel;
+                dialog.CancelButton = cancel;
+                dialog.ActiveControl = cancel;
+                return dialog.ShowDialog(owner) == DialogResult.OK;
+            }
         }
 
         private sealed class WorkflowReceiptOption
@@ -340,7 +475,8 @@ namespace DeskBox.UI
                     default: state = run.Cancelled ? "已取消" : run.Ok ? "已完成" : "未完成"; break;
                 }
                 string time = run.Ts > 0 ? " · " + DateTimeOffset.FromUnixTimeMilliseconds(run.Ts).LocalDateTime.ToString("yyyy-MM-dd HH:mm") : "";
-                return (run.DryRun ? "预演" : "执行") + " · " + state + time + (scoped ? " · 回执 " + run.Id : "");
+                return (run.Trigger == "file-change" ? "文件触发预演" : run.DryRun ? "预演" : "执行") +
+                    " · " + state + time + (scoped ? " · 回执 " + run.Id : "");
             }
         }
     }

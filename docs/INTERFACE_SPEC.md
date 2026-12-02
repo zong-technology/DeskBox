@@ -49,6 +49,8 @@
 
 `WorkflowEngine` 提供独立的项目定义、参数保存、手动执行与按工程查询真实回执。项目工作流首批可查找文件、读取纯文本并保存新清单。窗口传入取消令牌，写入需要操作者确认。 [接口和数据](V5-ALPHA6-PROJECT-WORKFLOWS.md)
 
+`WorkflowEngine.ConfigureProjectFileTrigger` 保存项目工作流的监听授权，`FileTriggerStatus` 返回实际监听状态。自动结果仅含检索预演与来源回执。 [文件触发接口](V5-ALPHA6-FILE-TRIGGERS.md)
+
 ## AI 与集成
 
 | 接口 | 调用边界 |

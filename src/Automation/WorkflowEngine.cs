@@ -37,6 +37,7 @@ namespace DeskBox.Automation
         public string Description = "";
         public bool UseNodes = false;
         public string ProjectId = "", ProjectRoot = "";
+        public bool FileTriggerEnabled;
     }
 
     public class WorkflowRun
@@ -54,6 +55,7 @@ namespace DeskBox.Automation
         public List<NodeRecord> NodeRecords = new List<NodeRecord>();
         public long ElapsedMs = 0;
         public string ProjectId = "", ReceiptState = "";
+        public string Trigger = "", ChangedFile = "";
         public long FinishedAt;
     }
 
@@ -403,6 +405,7 @@ namespace DeskBox.Automation
         public void StartScheduler()
         {
             StopScheduler();
+            StartWorkflowFileTriggers();
             _timer = new Timer(OnTick, null, 30000, 60000);
             if (ReportSchedules != null)
             {
@@ -428,6 +431,7 @@ namespace DeskBox.Automation
 
         public void StopScheduler()
         {
+            StopWorkflowFileTriggers();
             if (_timer != null) { _timer.Dispose(); _timer = null; }
             if (_startupTimer != null) { _startupTimer.Dispose(); _startupTimer = null; }
             lock (_reportClock)

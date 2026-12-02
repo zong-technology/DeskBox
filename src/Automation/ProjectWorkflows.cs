@@ -15,6 +15,8 @@ namespace DeskBox.Automation
         private WorkspaceStore workflowProjects;
         private ProjectWorkflowRunStore projectReceipts;
         private string projectDefinitions;
+        private WorkflowFileTriggers fileTriggers;
+        private readonly object fileTriggerLifecycle = new object();
 
         private void InitializeProjectWorkflows(WorkspaceStore projects, string directory)
         {
@@ -74,20 +76,98 @@ namespace DeskBox.Automation
                 throw new ArgumentException("节点参数超出允许范围。");
             WithProjectDefinitions(CancellationToken.None, definitions =>
             {
-                var node = RequireDefinition(definitions, workflowId, project).Nodes.SingleOrDefault(item => item.Id == nodeId);
+                var workflow = RequireDefinition(definitions, workflowId, project);
+                var node = workflow.Nodes.SingleOrDefault(item => item != null && item.Id == nodeId);
                 if (node == null) throw new InvalidOperationException("节点不存在。");
                 node.Params = new Dictionary<string, string>(values);
+                workflow.FileTriggerEnabled = false;
                 Json.SaveAtomic(projectDefinitions, definitions, true);
                 return true;
             });
+            DropFileTrigger(workflowId);
+        }
+
+        public void ConfigureProjectFileTrigger(ProjectContext project, string workflowId, bool enabled)
+        {
+            RequireProjectWorkflowScope(project);
+            WithProjectDefinitions(CancellationToken.None, definitions =>
+            {
+                RequireProjectWorkflowScope(project);
+                var workflow = enabled ? RequireDefinition(definitions, workflowId, project)
+                    : definitions.SingleOrDefault(item => item.Id == workflowId && item.ProjectId == project.Id);
+                if (workflow == null) throw new UnauthorizedAccessException("工作流不存在或属于另一工程。");
+                if (enabled) WorkflowFileTriggers.Describe(project, workflow);
+                workflow.FileTriggerEnabled = enabled;
+                Json.SaveAtomic(projectDefinitions, definitions, true);
+                return true;
+            });
+            if (enabled) RefreshWorkflowFileTriggers();
+            else DropFileTrigger(workflowId);
+        }
+
+        private void DropFileTrigger(string id)
+        {
+            lock (fileTriggerLifecycle) { if (fileTriggers != null) fileTriggers.Drop(id); }
+        }
+
+        public string FileTriggerStatus(ProjectContext project, string workflowId)
+        {
+            var workflow = ListFor(project).SingleOrDefault(item => item.Id == workflowId);
+            if (workflow == null || !workflow.FileTriggerEnabled) return "未启用";
+            lock (fileTriggerLifecycle)
+                return fileTriggers == null ? "监听暂停 · 调度器未启动" : fileTriggers.Status(workflowId);
+        }
+
+        private void StartWorkflowFileTriggers()
+        {
+            if (workflowProjects == null) return;
+            lock (fileTriggerLifecycle) fileTriggers = new WorkflowFileTriggers(workflowProjects, ReadFileTriggerDefinitions, RunFileTrigger);
+        }
+
+        private List<Workflow> ReadFileTriggerDefinitions()
+        {
+            return WithProjectDefinitions(CancellationToken.None, definitions => definitions.Where(item => item.FileTriggerEnabled).ToList());
+        }
+
+        private void StopWorkflowFileTriggers()
+        {
+            lock (fileTriggerLifecycle)
+            {
+                if (fileTriggers != null) fileTriggers.Dispose();
+                fileTriggers = null;
+            }
+        }
+
+        private void RefreshWorkflowFileTriggers()
+        {
+            lock (fileTriggerLifecycle) { if (fileTriggers != null) fileTriggers.Refresh(); }
+        }
+
+        private void RunFileTrigger(ProjectContext project, string id, string file, CancellationToken token)
+        {
+            var workflow = WithProjectDefinitions(token, definitions => RequireDefinition(definitions, id, project));
+            if (!workflow.FileTriggerEnabled) return;
+            var watch = WorkflowFileTriggers.Describe(project, workflow);
+            string full = ScopedWorkflowPath.Resolve(project, file);
+            if (!watch.Accepts(full)) return;
+            workflow.Nodes = workflow.Nodes.Where(node => node != null && node.Enabled && node.Type == "action" &&
+                node.Kind == "search").Take(1).ToList();
+            if (workflow.Nodes.Count != 1) return;
+            RunProjectDefinition(project, workflow, true, file, token);
         }
 
         public WorkflowRun RunProject(string workflowId, ProjectContext project, bool dryRun, CancellationToken token)
         {
             RequireProjectWorkflowScope(project);
             var workflow = WithProjectDefinitions(token, definitions => RequireDefinition(definitions, workflowId, project));
+            return RunProjectDefinition(project, workflow, dryRun, null, token);
+        }
+
+        private WorkflowRun RunProjectDefinition(ProjectContext project, Workflow workflow, bool dryRun, string changedFile, CancellationToken token)
+        {
             var run = new WorkflowRun { Id = "r_" + Guid.NewGuid().ToString("N"), WorkflowId = workflow.Id, WorkflowName = workflow.Name,
-                ProjectId = project.Id, ReceiptState = "running", Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), DryRun = dryRun };
+                ProjectId = project.Id, ReceiptState = "running", Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), DryRun = dryRun,
+                Trigger = changedFile == null ? "manual" : "file-change", ChangedFile = changedFile ?? "" };
             projectReceipts.Begin(run, token);
             var timer = System.Diagnostics.Stopwatch.StartNew();
             try

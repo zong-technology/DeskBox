@@ -208,6 +208,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Project workflow acceptance compile failed' }
           & .\dist\v5-project-workflow-accept.exe | Tee-Object dist\v5-qa\project-workflow-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Project workflow acceptance failed' }
+          & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-workflow-file-trigger-accept.exe tools\v5-workflow-file-trigger-accept.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Workflow file trigger acceptance compile failed' }
+          & .\dist\v5-workflow-file-trigger-accept.exe | Tee-Object dist\v5-qa\workflow-file-trigger-accept.log
+          if ($LASTEXITCODE -ne 0) { throw 'Workflow file trigger acceptance failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-context-accept.exe tools\v5-context-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Engineering OS acceptance compile failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-stream-accept.exe tools\v5-stream-accept.cs
