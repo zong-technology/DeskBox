@@ -196,3 +196,18 @@ Windows 受测源码 `dc9474857f3d498654b2ec459b2f3b0b61abdd89`。96、120、144
 | GitHub 外层 ZIP | `cb24771e125c2c84500e47ac8496681d60fbd1ba88a882ec255f76630b076cf5` |
 
 [候选包](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15636771104) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15636870971) · [界面与业务验证](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15635325683)
+
+## alpha.6.4 AI 输入与工程驾驶舱候选 SHA-256
+
+受测源码 `612bf2b0c7707d0c00c11cc61911589f0d2f8bd2`。Windows 运行通过原生应用 138 项、安装升级与回退 85 项，96、120、144 DPI 的原生工程上下文各通过 226 项并归档 213 张截图。实际对话输入、Shift+Enter 换行、Enter 调用本地工程计算、回复可见边界、空任务布局、长记录和项目隔离均有用例。便携包内 EXE 与受测程序字节一致，独立启动待实测。
+
+早期候选 `2c3c27b` 的 150% 缩放截图有正文空间不足，候选 `8ae5779` 的 144 DPI 回复边界检查失败。此表仅对应修复后通过的 Windows 运行。打包前再次核对各档 DPI 的报告。 [中间候选诊断](https://github.com/zong-technology/DeskBox/actions/runs/47003991265)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `c9b7c7d7fa1dd18c043818dfdab554847f387e49fa7954f82fe104a10ca00b1f` |
+| `DeskBox-5.0.0-alpha.6.4-Setup.exe` | `9bf9413d005a7c9dea37b718950f6d4f62436be1cbdd5f3f7bae5e75c4f9e8b1` |
+| `DeskBox-5.0.0-alpha.6.4-Portable.zip` | `3e5cfce386ba5c07bc9f8a7b45dbd4a38adff0627c3626cd9690a8acc6ce5e52` |
+| GitHub 外层 ZIP | `60853cb25ac7788060a87f25d708b414809dcfde0b46ffc8fec31f42c902cadf` |
+
+[下载候选包](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672455620) · [界面日志和原生截图](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265)

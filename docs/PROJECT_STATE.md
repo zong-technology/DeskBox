@@ -6,17 +6,17 @@
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.6.3` 项目文件触发，WinForms / .NET Framework 4.8 |
-| 功能实现提交 | `41e2749` |
-| Windows 受测源码 | `dc9474857f3d498654b2ec459b2f3b0b61abdd89` |
-| Windows 构建与验收 | 文件触发 18 项、项目工作流 25 项、全局工作流 23 项、安装升级及回退 85 项、原生应用 138 项通过 |
-| 原生 UI | 96、120、144 DPI 下工程上下文各通过 215 项，归档 201 张截图。其后收到 AI 输入区、驾驶舱实机使用问题。 |
-| 产物 | GitHub Actions ZIP 含安装器、便携版及校验清单。 [下载 alpha.6.3](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15636771104) · [构建与校验](V5-BUILD-PROVENANCE.md#alpha63-项目文件触发候选-sha-256) |
-| 本轮入口 | 自动化中心 → 项目工作流，选中流程后启用文件触发，以查看只读预演回执 |
+| 最新验收版本 | `5.0.0-alpha.6.4` AI 输入区与工程驾驶舱，WinForms / .NET Framework 4.8 |
+| 功能实现提交 | `2c3c27b`、`8ae5779`、`612bf2b` |
+| Windows 受测源码 | `612bf2b0c7707d0c00c11cc61911589f0d2f8bd2` |
+| Windows 构建与验收 | 原生应用 138 项、安装升级及回退 85 项、文件触发 18 项、项目工作流 25 项、全局工作流 23 项通过 |
+| 原生 UI | 96、120、144 DPI 下工程上下文各通过 226 项。复看 1366×768 的 AI 回复和驾驶舱实测截图。归档 213 张截图。 |
+| 产物 | GitHub Actions ZIP 含安装器、便携版及校验清单。 [下载 alpha.6.4](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) · [构建与校验](V5-BUILD-PROVENANCE.md#alpha64-ai-输入与工程驾驶舱候选-sha-256) |
+| 本轮入口 | AI 工程中心支持多行输入，工程驾驶舱可从列表查看完整事件描述并跳到现场记录 |
 
-[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/46932812612) · [项目工作流](V5-ALPHA6-PROJECT-WORKFLOWS.md) · [功能矩阵](V5-FUNCTION-MATRIX.md)
+[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/47004815346) · [原生截图和日志](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
-alpha.6.4 优先修复 AI 输入和工程驾驶舱的实机使用问题。增加紧凑窗口下空与非空数据、键盘发送与完整记录阅读的原生检查。 [验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱)
+Windows 云测试使用单屏和合成工程资料。1366×768、1600×900、1920×1080 窗口已采集。2K、4K、200% 缩放、多屏及便携包独立启动仍待实测。 [验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 
