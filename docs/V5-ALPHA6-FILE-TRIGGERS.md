@@ -19,4 +19,4 @@
 
 测试使用隔离项目和合成文件。专项覆盖匹配、隔离、合并、停止与重启，Windows 界面验收覆盖显式确认、真实事件和来源回执。 [专项程序](../tools/v5-workflow-file-trigger-accept.cs) · [原生测试](../tools/v5-context-accept.cs)
 
-Windows 候选 `a2bdbb9` 的文件触发专项通过 18 项，原生界面在首次预演回执之后的触发按钮状态检查失败。验收用例 `536ac4f` 使用 `Application.Run` 保持 WinForms 同步上下文，并等待按钮恢复可用。该提交的 Linux 交叉构建通过，工程上下文无界面测试 32 项、文件触发专项 18 项通过。修正后的原生界面、安装及回滚结果待确认。 [初次候选验收](https://github.com/zong-technology/DeskBox/actions/runs/46780384635)
+Windows 候选 `a2bdbb9` 的文件触发专项通过 18 项，原生界面在首次预演回执之后的触发按钮状态检查失败。候选 `dc94748` 刷新按钮后重新通过三档 DPI 原生回归，并通过安装和回退。后续验收用例 `536ac4f` 采用 `Application.Run` 保持 WinForms 同步上下文。 [初次候选验收](https://github.com/zong-technology/DeskBox/actions/runs/46780384635) · [通过的验收与校验](V5-BUILD-PROVENANCE.md#alpha63-项目文件触发候选-sha-256)

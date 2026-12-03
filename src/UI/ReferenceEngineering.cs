@@ -27,47 +27,69 @@ namespace DeskBox.UI
             _dashboardNotifications.Name = "dashboard-notifications-open";
             toolbar.Controls.Add(_dashboardNotifications);
 
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
-            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Math.Max(138, 3 * FontOf(10).Height + 70)));
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
-            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+            var scroll = new Panel { Name = "dashboard-content", AutoScroll = true };
+            var grid = new Panel { Dock = DockStyle.Top };
+            scroll.Controls.Add(grid);
 
-            var tasks = List(new[] { "任务", "截止", "优先级" }, new[] { 285, 125, 80 });
-            var issues = List(new[] { "事件", "设备", "状态" }, new[] { 270, 140, 88 });
-            var files = List(new[] { "工程文件", "修改时间" }, new[] { 310, 170 });
-            var recent = List(new[] { "最近工作", "时间" }, new[] { 310, 170 });
-            tasks.Name = "dashboard-tasks";
-            issues.Name = "dashboard-issues";
-            files.Name = "dashboard-files";
-            recent.Name = "dashboard-activity";
-            tasks.RowActivated += delegate { Navigate("tasks"); };
-            issues.RowActivated += delegate { Navigate("incidents"); };
-            files.RowActivated += delegate
+            var tasks = BuildDashboardSection("task", "tasks", "今日与近期待办", "查看任务", "tasks",
+                new[] { "任务", "截止", "优先级" }, new[] { 410, 125, 45 });
+            var issues = BuildDashboardSection("issue", "issues", "未关闭问题", "查看现场事件", "incidents",
+                new[] { "事件", "设备", "状态" }, new[] { 415, 125, 60 });
+            var files = BuildDashboardSection("files", "files", "最近变更文件", "查看工程资料", "search",
+                new[] { "工程文件", "修改时间" }, new[] { 410, 165 });
+            var recent = BuildDashboardSection("activity", "activity", "最近工作", null, null,
+                new[] { "最近工作", "时间" }, new[] { 410, 165 });
+            tasks.List.RowActivated += delegate { Navigate("tasks"); };
+            issues.List.RowActivated += delegate { Navigate("incidents"); };
+            files.List.RowActivated += delegate
             {
                 var scope = _projects.Context;
-                var path = files.SelectedRow == null ? null : files.SelectedRow.Tag as string;
+                var path = files.List.SelectedRow == null ? null : files.List.SelectedRow.Tag as string;
                 if (scope != null && scope.CanAccessPath(path)) OpenPath(path);
             };
-            recent.RowActivated += delegate
+            recent.List.RowActivated += delegate
             {
-                var route = recent.SelectedRow == null ? null : recent.SelectedRow.Tag as string;
+                var route = recent.List.SelectedRow == null ? null : recent.List.SelectedRow.Tag as string;
                 if (!string.IsNullOrEmpty(route)) Navigate(route);
             };
-            var progressText = TextLabel("", 10, false, _p.TextDim);
-            var environmentText = TextLabel("", 10, false, _p.TextDim);
-            progressText.Dock = environmentText.Dock = DockStyle.Fill;
-            Label unused, taskHint, issueHint, filesHint, recentHint;
-            grid.Controls.Add(OperationsPanel("工程进度", "", progressText, out unused), 0, 0);
-            unused.Visible = false;
-            grid.Controls.Add(OperationsPanel("工作建议与服务状态", "", environmentText, out unused), 1, 0);
-            unused.Visible = false;
-            grid.Controls.Add(OperationsPanel("今日任务", "", tasks, out taskHint), 0, 1);
-            grid.Controls.Add(OperationsPanel("未关闭问题", "", issues, out issueHint), 1, 1);
-            grid.Controls.Add(OperationsPanel("最近变更文件", "", files, out filesHint), 0, 2);
-            grid.Controls.Add(OperationsPanel("最近工作", "", recent, out recentHint), 1, 2);
-            foreach (Control panel in grid.Controls) panel.Margin = new Padding(0, 0, 10, 10);
+
+            var progress = BuildDashboardSummary("工程进度");
+            var environment = BuildDashboardSummary("工作建议与服务状态");
+            grid.Controls.AddRange(new Control[] { progress.Item1, environment.Item1, tasks.Panel, issues.Panel, files.Panel, recent.Panel });
+            bool layingOut = false;
+            int lastWidth = 0;
+            Action layoutCards = () =>
+            {
+                if (layingOut || grid.ClientSize.Width == 0) return;
+                layingOut = true;
+                grid.SuspendLayout();
+                try
+                {
+                    lastWidth = grid.ClientSize.Width;
+                    int gap = WorkbenchPixels(DesignTokens.Space12);
+                    bool twoColumns = lastWidth >= WorkbenchPixels(660);
+                    int leftWidth = twoColumns ? (lastWidth - gap) / 2 : lastWidth;
+                    int rightWidth = lastWidth - gap - leftWidth;
+                    int left = 0, right = 0;
+                    for (int i = 0; i < grid.Controls.Count; i++)
+                    {
+                        var card = grid.Controls[i];
+                        if (twoColumns && i % 2 == 1)
+                        {
+                            card.SetBounds(leftWidth + gap, right, rightWidth, card.Height);
+                            right += card.Height + gap;
+                        }
+                        else
+                        {
+                            card.SetBounds(0, left, leftWidth, card.Height);
+                            left += card.Height + gap;
+                        }
+                    }
+                    grid.Height = Math.Max(left, right);
+                }
+                finally { grid.ResumeLayout(); layingOut = false; }
+            };
+            grid.SizeChanged += delegate { if (grid.ClientSize.Width != lastWidth) layoutCards(); };
 
             _reload["home"] = delegate
             {
@@ -82,11 +104,11 @@ namespace DeskBox.UI
                 var stepData = project == null ? null : project.ValidationSteps;
                 bool hasProgress = project != null && ((stepData != null && stepData.Count > 0)
                     || (project.StageProgress != null && project.StageProgress.Any(stage => stage.Value > 0)));
-                progressText.Text = scope == null ? "请选择项目，或在项目中心绑定工程目录。"
+                progress.Item2.Text = scope == null ? "请在项目中心选择项目或绑定工程目录。"
                     : "阶段 " + ValueOr(scope.Stage) + "   ·   版本 " + ValueOr(scope.Version)
                        + "\r\n加权进度 " + (hasProgress ? ValidationProgress.Display(project) : "待录入")
-                       + "   ·   需求覆盖率待建立追踪矩阵"
-                       + "\r\n当前任务 " + ValueOr(scopedTasks.Where(task => task.Id == scope.CurrentTaskId).Select(task => task.Title).FirstOrDefault());
+                       + "\r\n当前任务 " + ValueOr(DashboardSingleLine(scopedTasks.Where(task => task.Id == scope.CurrentTaskId)
+                           .Select(task => task.Title).FirstOrDefault()));
 
                 var index = FileIndex.Instance;
                 var paths = ScopedFiles(scope, scope == null ? null : scope.Root, null, 8);
@@ -95,36 +117,160 @@ namespace DeskBox.UI
                 string next = scope == null ? "选择工程项目" : !Directory.Exists(scope.Root) ? "检查工程目录"
                     : pending.Length > 0 ? "优先处理 " + pending[0].Title
                     : openIssues.Length > 0 ? "复核未关闭现场事件" : !hasProgress ? "录入验证进度" : "检查项目资料与交付项";
-                environmentText.Text = next + "\r\nAI " + ai + "   ·   文件索引 " + index.State + "\r\n"
+                environment.Item2.Text = DashboardSingleLine(next) + "\r\nAI " + ai + "   ·   文件索引 " + index.State + "\r\n"
                     + (_sync.Running ? "局域网同步运行中" : "局域网同步未启动") + "   ·   "
                     + (_cloud.Connected ? "云同步在线" : "云同步未连接");
-                taskHint.Text = scope == null ? "选择项目查看任务" : pending.Length == 0 ? "近 7 日无到期待办"
-                    : pending.Count(task => TaskDate(task) < DateTime.Today) + " 项逾期 · "
-                    + pending.Count(task => TaskDate(task) == DateTime.Today) + " 项今日到期 · 近 7 日共 " + pending.Length + " 项";
-                issueHint.Text = scope == null ? "选择项目查看现场问题" : openIssues.Length == 0 ? "暂无未关闭问题" : openIssues.Length + " 项待跟进";
-                filesHint.Text = scope == null ? "选择项目后查看文件"
+                var overdue = pending.Count(task => TaskDate(task) < DateTime.Today);
+                var today = pending.Count(task => TaskDate(task) == DateTime.Today);
+                string taskState = scope == null ? "选择项目后查看任务"
+                    : pending.Length == 0 ? open.Length == 0 ? "当前项目没有待办" : "近 7 日无到期任务 · 仍有 " + open.Length + " 项待办"
+                    : overdue + " 项逾期 · " + today + " 项今日到期 · " + (pending.Length - overdue - today) + " 项即将到期";
+                string issueState = scope == null ? "选择项目后查看现场事件"
+                    : openIssues.Length == 0 ? "当前项目无未关闭问题" : openIssues.Length + " 项待跟进";
+                string filesState = scope == null ? "选择项目后查看文件"
                     : !Directory.Exists(scope.Root) ? "项目目录不可访问"
                     : index.IsIndexing ? "索引更新中" : paths.Length == 0 ? "索引暂无工程文件" : "双击或按 Enter 打开源文件";
-                tasks.SetRows(pending.Take(10).Select(task => new ListRow
+                tasks.Show(taskState, scope != null, pending.Take(10).Select(task => new ListRow
                 {
-                    Cells = new[] { task.Title, task.Due, task.Priority == "high" ? "高" : task.Priority == "low" ? "低" : "普通" }
+                    Cells = new[] { DashboardSingleLine(task.Title), task.Due, task.Priority == "high" ? "高" : task.Priority == "low" ? "低" : "普通" },
+                    Tip = task.Title, Tag = task.Id
                 }).ToList());
-                issues.SetRows(openIssues.Take(10).Select(item => new ListRow
+                issues.Show(issueState, scope != null, openIssues.Take(10).Select(item => new ListRow
                 {
-                    Cells = new[] { item.Description, item.Equipment, IncidentsView.StateText(item.Status) }
+                    Cells = new[] { DashboardSingleLine(item.Description), DashboardSingleLine(item.Equipment), IncidentsView.StateText(item.Status) },
+                    Tip = item.Description, Tag = item.Id
                 }).ToList());
-                files.SetRows(paths.Select(path => new ListRow { Cells = new[] { path.Name, TimeText(path.Mtime) }, Tag = path.Path }).ToList());
+                files.Show(filesState, scope != null, paths.Select(path => new ListRow
+                    { Cells = new[] { path.Name, TimeText(path.Mtime) }, Tag = path.Path, Tip = path.Path }).ToList());
                 var activity = scopedTasks.Where(task => task.Done && task.DoneAt > 0).Select(task => Tuple.Create(task.DoneAt, "完成任务 · " + task.Title, "tasks"))
                     .Concat(events.Where(item => item.UpdatedAt > 0).Select(item => Tuple.Create(item.UpdatedAt, "更新事件 · " + item.Description, "incidents")))
                     .Concat((stepData ?? new List<ValidationStep>()).Where(step => step.UpdatedAt > 0).Select(step => Tuple.Create(step.UpdatedAt, "更新验证 · " + step.Name, "validation")))
                     .Concat(_library.Recent.Where(item => scope != null && scope.IncludesPath(item.Path)).Take(8)
                         .Select(item => Tuple.Create(item.LastOpenAt, "打开文件 · " + Path.GetFileName(item.Path), "search")))
                     .OrderByDescending(item => item.Item1).Take(8).ToArray();
-                recentHint.Text = scope == null ? "选择项目查看历史" : activity.Length == 0 ? "暂无工作记录" : "来自任务、事件、验证和文件操作";
-                recent.SetRows(activity.Select(item => new ListRow { Cells = new[] { item.Item2, TimeText(item.Item1) }, Tag = item.Item3 }).ToList());
+                string recentState = scope == null ? "选择项目后查看历史"
+                    : activity.Length == 0 ? "记录任务、事件或验证后会在这里显示" : "来自任务、事件、验证和文件操作";
+                recent.Show(recentState, scope != null, activity.Select(item => new ListRow
+                    { Cells = new[] { DashboardSingleLine(item.Item2), TimeText(item.Item1) }, Tag = item.Item3, Tip = item.Item2 }).ToList());
+                layoutCards();
             };
-            AddMain(page, grid, toolbar);
+            AddMain(page, scroll, toolbar);
             return page;
+        }
+
+        private Tuple<Panel, Label> BuildDashboardSummary(string title)
+        {
+            var body = TextLabel("", DesignTokens.Caption, false, _p.Text);
+            body.Dock = DockStyle.Fill;
+            Label unused;
+            var card = OperationsPanel(title, "", body, out unused);
+            unused.Visible = false;
+            card.Dock = DockStyle.None;
+            card.Padding = new Padding(WorkbenchPixels(DesignTokens.Space12));
+            var heading = card.Controls.OfType<Label>().Single(label => label != body && label != unused);
+            card.Height = heading.Height + body.Font.Height * 4 + card.Padding.Vertical;
+            return Tuple.Create(card, body);
+        }
+
+        private DashboardSection BuildDashboardSection(string panelName, string listName, string title, string action,
+            string route, string[] columns, int[] widths)
+        {
+            int padding = WorkbenchPixels(DesignTokens.Space12);
+            var panel = new ReferenceCard(_p) { Name = "dashboard-" + panelName + "-card", Padding = new Padding(padding) };
+            var heading = TextLabel(title, DesignTokens.BodySm, true);
+            heading.TextAlign = ContentAlignment.MiddleLeft;
+            heading.Dock = DockStyle.Fill;
+            var header = new Panel { Dock = DockStyle.Top, TabIndex = 0, Height = Math.Max(WorkbenchPixels(34), heading.Font.Height + 6) };
+            header.Controls.Add(heading);
+            DarkButton open = null;
+            if (!string.IsNullOrEmpty(action))
+            {
+                open = Button(action, () => Navigate(_projects.Context == null ? "projects" : route));
+                open.Name = "dashboard-" + panelName + "-open";
+                open.Font = FontOf(DesignTokens.Caption);
+                open.Dock = DockStyle.Right;
+                header.Controls.Add(open);
+                heading.BringToFront();
+            }
+            var hint = TextLabel("", DesignTokens.Caption, false, _p.TextDim);
+            hint.Dock = DockStyle.Top;
+            hint.TextAlign = ContentAlignment.MiddleLeft;
+            hint.Height = Math.Max(WorkbenchPixels(26), hint.Font.Height + 6);
+            var list = List(columns, widths);
+            list.Name = "dashboard-" + listName;
+            list.AccessibleName = title;
+            list.ShowRowToolTips = false;
+            list.ScaleHeaderWithFont = true;
+            list.ShowKeyboardFocus = true;
+            list.Dock = DockStyle.Top;
+            list.TabIndex = 1;
+            list.Font = FontOf(DesignTokens.Caption);
+            list.RowHeight = Math.Max(WorkbenchPixels(31), list.Font.Height + 10);
+            var detail = new TextBox { Name = list.Name + "-detail", AccessibleName = title + "详情", Dock = DockStyle.Fill,
+                ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical, Font = list.Font,
+                BackColor = _p.PanelAlt, ForeColor = _p.Text, BorderStyle = BorderStyle.None };
+            list.SelectionChanged += delegate
+            {
+                detail.Text = list.SelectedRow == null ? "使用方向键选择记录，查看完整内容。"
+                    : (list.SelectedRow.Tip ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Replace("\n", Environment.NewLine);
+            };
+            Panel detailShell = new Panel { Dock = DockStyle.Fill, TabIndex = 2, Padding = new Padding(0, WorkbenchPixels(DesignTokens.Space8), 0, 0) };
+            detailShell.Controls.Add(detail);
+            panel.Controls.AddRange(new Control[] { detailShell, list, hint, header });
+            return new DashboardSection(panel, list, detailShell, hint, header, open, action, detail.Font.Height * 3);
+        }
+
+        private static string DashboardSingleLine(string value)
+        {
+            return (value ?? "").Replace("\r\n", " · ").Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+        }
+
+        private sealed class DashboardSection
+        {
+            internal readonly Panel Panel;
+            internal readonly DarkList List;
+            private readonly Panel _detail, _header;
+            private readonly Label _hint;
+            private readonly DarkButton _open;
+            private readonly string _action;
+            private readonly int _detailHeight;
+
+            internal DashboardSection(Panel panel, DarkList list, Panel detail, Label hint, Panel header, DarkButton open,
+                string action, int detailHeight)
+            {
+                Panel = panel;
+                List = list;
+                _detail = detail;
+                _hint = hint;
+                _header = header;
+                _open = open;
+                _action = action;
+                _detailHeight = detailHeight;
+            }
+
+            internal void Show(string hint, bool hasProject, List<ListRow> rows)
+            {
+                bool showList = rows.Count > 0;
+                Panel.SuspendLayout();
+                try
+                {
+                    _hint.Text = hint;
+                    if (_open != null)
+                    {
+                        _open.Text = hasProject ? _action : "选择项目";
+                        _open.Width = TextRenderer.MeasureText(_open.Text, _open.Font).Width + Panel.Padding.Horizontal;
+                    }
+                    var selected = List.SelectedRow;
+                    int selectedIndex = selected == null ? -1 : rows.FindIndex(row => Equals(row.Tag, selected.Tag) && row.Tip == selected.Tip);
+                    List.Height = showList ? List.HeaderHeight + List.RowHeight * Math.Min(6, rows.Count) : 0;
+                    Panel.Height = Panel.Padding.Vertical + _header.Height + _hint.Height + List.Height
+                        + (showList ? _detailHeight + _detail.Padding.Vertical : 0);
+                    List.SetRows(rows);
+                    List.Visible = _detail.Visible = showList;
+                    if (showList) List.SelectIndex(Math.Max(0, selectedIndex));
+                }
+                finally { Panel.ResumeLayout(); }
+            }
         }
 
         private static DateTime TaskDate(TaskItem task)

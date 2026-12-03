@@ -28,7 +28,8 @@ alpha.6 和 alpha.5 表记录最新工程增量，alpha.4、alpha.3 与 alpha.2 
 | --- | --- | --- |
 | 项目日报与周报计划 | VERIFIED | Windows 运行 `46658615760` 通过专项 28 项、旧工作流回归 23 项及三档 DPI 原生工程上下文各 204 项。覆盖本机实际定时器、按项目授权、补跑一次、同名保护、取消、去重和停用恢复。 [操作与验收](V5-ALPHA6-REPORT-SCHEDULES.md) |
 | 项目工作流及执行回执 | VERIFIED | 按项目和目录绑定、检索和预演、本机新建文件及回执持久化。 [操作与验收](V5-ALPHA6-PROJECT-WORKFLOWS.md) |
-| 项目文件变化触发 | IMPLEMENTED | 当前工程目录内的匹配文件变更可生成只读预演及来源回执。默认停用，操作员可显式启停。 [操作与验收](V5-ALPHA6-FILE-TRIGGERS.md) |
+| 项目文件变化触发 | VERIFIED | Windows 专项 18 项，原生界面验证显式启停、匹配文件只读预演回执和项目隔离。 [操作与验收](V5-ALPHA6-FILE-TRIGGERS.md) |
+| AI 输入区与驾驶舱布局 | IMPLEMENTED | 多行输入、键盘发送、空任务紧凑显示、事件全文阅读。 [原生验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱) |
 
 ## V5.0-alpha.4 制药验证与工程追溯
 

@@ -239,6 +239,7 @@ public static class V5ContextAcceptance
         var workspace = form.Controls.OfType<ReferenceWorkspace>().Single();
         var picker = (DarkSelect)Find(workspace, "active-project");
         var scopes = (WorkspaceStore)Field(form, "_workspaces");
+        VerifyDashboardUi(form, workspace, scopes, output, dpi);
         form.SwitchView("tasks");
         var taskView = Find(workspace, "page-tasks").Controls.OfType<TasksView>().Single();
         var tasks = (DarkList)Field(taskView, "_list");
@@ -414,9 +415,7 @@ public static class V5ContextAcceptance
         form.SwitchView("ai");
         var chat = (ChatService)Field(form, "_chat");
         Check(chat.Current.ProjectId == a.Id, "AI page and header share project");
-        chat.Send("工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":12,\"low\":0,\"high\":100}}");
-        WaitFor(() => !chat.Busy, "local Agent command via text chat", true);
-        Check(chat.Current.Messages.Last().Content.Contains("工程值=50"), "local Agent command reached the normal chat route");
+        VerifyAiComposerUi(form, workspace, chat, output, dpi);
         UseDialog(Find(workspace, "agent-tasks-open"), "agent-tasks-dialog", panel =>
         {
             var log = Find(panel, "agent-task-receipt");
@@ -474,6 +473,105 @@ public static class V5ContextAcceptance
                 CaptureWindow(form, name);
             }
         }
+    }
+
+    private static void VerifyDashboardUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        var previousBounds = form.Bounds;
+        var previousProject = scopes.Context.Id;
+        var emptyRoot = Path.Combine(root, "Dashboard fixtures");
+        Directory.CreateDirectory(emptyRoot);
+        var fixture = scopes.Add("Dashboard layout fixture", emptyRoot, "PLC");
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 1366, 768);
+            scopes.SetCurrent(fixture.Id);
+            form.SwitchView("home");
+            Pump();
+            var tasks = (DarkList)Find(workspace, "dashboard-tasks");
+            var issues = (DarkList)Find(workspace, "dashboard-issues");
+            var taskCard = Find(workspace, "dashboard-task-card");
+            var issueCard = Find(workspace, "dashboard-issue-card");
+            var filesCard = Find(workspace, "dashboard-files-card");
+            var taskRoute = Find(workspace, "dashboard-task-open");
+            Check(!tasks.Visible && !issues.Visible && taskRoute.Visible,
+                "empty dashboard hides bare tables and keeps the task route available");
+            Press(taskRoute, Keys.Enter);
+            Check(workspace.CurrentPage == "tasks", "empty task section opens the real task page by keyboard");
+            form.SwitchView("home");
+            var sync = (LocalSyncCoordinator)Field(form, "_localSync");
+            const string description = "Synthetic dashboard incident with a long inspection summary. " +
+                "The full text records the actual observation and the next inspection step. Reference QA-DASH-007.";
+            sync.SaveIncident(new IncidentDto { Id = "dashboard-long-incident", ProjectId = fixture.Id,
+                Description = description, Equipment = "Test equipment" }, 0);
+            form.SwitchView("home");
+            WaitFor(() => issues.Visible && issues.RowCount == 1, "long current-project incident appears in the dashboard", true);
+            int precedingBottom = filesCard.Left == issueCard.Left ? issueCard.Bottom : taskCard.Bottom;
+            Check(!tasks.Visible && taskCard.Height < issueCard.Height && filesCard.Top >= precedingBottom &&
+                filesCard.Top - precedingBottom < tasks.RowHeight,
+                "empty tasks use a compact section while populated issues remain visible");
+            issues.SelectIndex(0);
+            var detail = Find(workspace, "dashboard-issues-detail");
+            Check(detail.Visible && detail.Text.Contains(description) &&
+                issueCard.RectangleToScreen(issueCard.ClientRectangle).Contains(detail.RectangleToScreen(detail.ClientRectangle)),
+                "long issue text is reachable inside the dashboard without a floating tooltip");
+            CaptureWindow(form, Path.Combine(output, "dashboard-compact-long-issue-dpi" + dpi + ".png"));
+            Press(issues, Keys.Enter);
+            Check(workspace.CurrentPage == "incidents", "dashboard issue keyboard activation opens field records");
+            scopes.SetCurrent(previousProject);
+            form.SwitchView("home");
+            WaitFor(() => tasks.Visible && tasks.Rows.Any(row => row.Cells[0] == "Review PLC A"),
+                "restored project shows real due tasks", true);
+            Check(issues.Rows.All(row => row.Cells[0] != description), "dashboard drops the earlier project's issue on switch");
+            CaptureWindow(form, Path.Combine(output, "dashboard-populated-dpi" + dpi + ".png"));
+        }
+        finally
+        {
+            scopes.SetCurrent(previousProject);
+            form.Bounds = previousBounds;
+        }
+    }
+
+    private static void VerifyAiComposerUi(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)
+    {
+        var previousBounds = form.Bounds;
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 1366, 768);
+            chat.NewSession();
+            Pump();
+            var composer = Find(workspace, "ai-composer");
+            var input = (TextBox)Find(workspace, "ai-compose-input");
+            var send = Find(workspace, "ai-compose-send");
+            var attach = Find(workspace, "ai-compose-attach");
+            var model = Find(workspace, "ai-compose-model");
+            var welcome = Find(workspace, "ai-empty-state");
+            var areas = new[] { input, send, attach, model }.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
+            var boundary = composer.RectangleToScreen(composer.ClientRectangle);
+            var page = Find(workspace, "page-ai");
+            Check(input.Multiline && input.ClientSize.Height >= 3 * input.Font.Height && input.Focus(),
+                "compact AI composer has a keyboard-focusable input for at least three lines");
+            Check(new Control[] { input, send, attach, model }.All(control => control.Visible) &&
+                page.RectangleToScreen(page.ClientRectangle).Contains(boundary) && areas.All(boundary.Contains) &&
+                areas.SelectMany((area, index) => areas.Skip(index + 1)
+                    .Select(other => !area.IntersectsWith(other))).All(clear => clear),
+                "composer input, send, attachment and model controls fit without overlap");
+            Check(welcome.Visible && Descendants(welcome).OfType<Label>().Any(label => label.Visible && !string.IsNullOrWhiteSpace(label.Text)),
+                "empty conversation offers visible guidance");
+            CaptureWindow(form, Path.Combine(output, "ai-compose-empty-dpi" + dpi + ".png"));
+            input.Text = "synthetic draft";
+            input.SelectionStart = input.TextLength;
+            SendKeys.SendWait("+{ENTER}");
+            WaitFor(() => input.Text.EndsWith(Environment.NewLine, StringComparison.Ordinal) && chat.Current.Messages.Count == 0,
+                "Shift+Enter adds a line without submitting the draft", true);
+            input.Text = "工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":12,\"low\":0,\"high\":100}}";
+            SendKeys.SendWait("{ENTER}");
+            WaitFor(() => !chat.Busy && chat.Current.Messages.Any(message => message.Role == "assistant" &&
+                message.Content.Contains("工程值=50")), "local Agent command via composer Enter", true);
+            Check(input.Text.Length == 0 && !welcome.Visible, "successful send clears the editor and dismisses empty guidance");
+            CaptureWindow(form, Path.Combine(output, "ai-compose-result-dpi" + dpi + ".png"));
+        }
+        finally { form.Bounds = previousBounds; }
     }
 
     private static void VerifyKnowledgePagination(SearchView search, DarkButton entry, string output, uint dpi)

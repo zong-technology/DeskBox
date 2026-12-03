@@ -36,6 +36,9 @@ namespace DeskBox.UI
         public bool ShowHeader = true;
         public bool CardSurface;
         internal bool InsetRows, StackFirstTwoCells;
+        internal bool ShowRowToolTips = true;
+        internal bool ScaleHeaderWithFont;
+        internal bool ShowKeyboardFocus;
         public event EventHandler SelectionChanged;
         public event EventHandler RowActivated;
         public event MouseEventHandler RowContextMenu;
@@ -94,20 +97,23 @@ namespace DeskBox.UI
             if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty);
         }
 
-        private int HeaderH { get { return ShowHeader ? 26 : 0; } }
+        internal int HeaderHeight
+        {
+            get { return ShowHeader ? ScaleHeaderWithFont ? Math.Max(26, Font.Height + 10) : 26 : 0; }
+        }
 
         private void EnsureVisible()
         {
-            if (_selected < 0 || Height - HeaderH < _rowH) return;
+            if (_selected < 0 || Height - HeaderHeight < _rowH) return;
             int top = _selected * _rowH - _scroll;
             if (top < 0) _scroll = _selected * _rowH;
-            else if (top + _rowH > Height - HeaderH) _scroll = _selected * _rowH - (Height - HeaderH) + _rowH;
+            else if (top + _rowH > Height - HeaderHeight) _scroll = _selected * _rowH - (Height - HeaderHeight) + _rowH;
             _scroll = Math.Max(0, Math.Min(MaxScroll, _scroll));
         }
 
         private int MaxScroll
         {
-            get { return Math.Max(0, _rows.Count * _rowH - (Height - HeaderH)); }
+            get { return Math.Max(0, _rows.Count * _rowH - (Height - HeaderHeight)); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -121,7 +127,7 @@ namespace DeskBox.UI
             if (ShowHeader)
             {
                 using (var b = new SolidBrush(Palette.HeaderBg))
-                    g.FillRectangle(b, 0, 0, Width, HeaderH);
+                    g.FillRectangle(b, 0, 0, Width, HeaderHeight);
                 using (var f = new Font(Font.FontFamily, Font.Size - 0.5f, FontStyle.Bold))
                 {
                     int x = x0;
@@ -133,7 +139,7 @@ namespace DeskBox.UI
                     }
                 }
                 using (var p = new Pen(Palette.Line))
-                    g.DrawLine(p, 0, HeaderH - 1, Width, HeaderH - 1);
+                    g.DrawLine(p, 0, HeaderHeight - 1, Width, HeaderHeight - 1);
             }
 
             if (_rows.Count == 0)
@@ -148,11 +154,11 @@ namespace DeskBox.UI
             }
 
             int first = Math.Max(0, _scroll / _rowH);
-            int last = Math.Min(_rows.Count - 1, ( _scroll + Height - HeaderH) / _rowH + 1);
+            int last = Math.Min(_rows.Count - 1, ( _scroll + Height - HeaderHeight) / _rowH + 1);
             for (int i = first; i <= last; i++)
             {
                 var row = _rows[i];
-                int y = HeaderH + i * _rowH - _scroll;
+                int y = HeaderHeight + i * _rowH - _scroll;
                 if (y > Height) break;
                 var rect = new Rectangle(4, y, Width - 8, _rowH - 1);
                 if (InsetRows)
@@ -169,11 +175,14 @@ namespace DeskBox.UI
                     var flags = TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
                         TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
                     int width = Math.Max(1, Width - 26);
-                    TextRenderer.DrawText(g, row.Cells[0], Font, new Rectangle(12, y + 3, width, 20),
+                    var detailFont = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
+                    int titleHeight = (int)Math.Ceiling(Font.GetHeight(g)) + 3;
+                    int detailHeight = (int)Math.Ceiling(detailFont.GetHeight(g)) + 3;
+                    int labelTop = y + Math.Max(2, (_rowH - titleHeight - detailHeight) / 2);
+                    TextRenderer.DrawText(g, row.Cells[0], Font, new Rectangle(12, labelTop, width, titleHeight),
                         row.Accent ?? Palette.Text, flags);
-                    TextRenderer.DrawText(g, row.Cells[1],
-                        UiKit.CachedFont("Microsoft YaHei UI", 8, FontStyle.Regular),
-                        new Rectangle(12, y + 23, width, 15), Palette.TextDim, flags);
+                    TextRenderer.DrawText(g, row.Cells[1], detailFont,
+                        new Rectangle(12, labelTop + titleHeight, width, detailHeight), Palette.TextDim, flags);
                     continue;
                 }
 
@@ -202,17 +211,20 @@ namespace DeskBox.UI
             // 滚动条
             if (MaxScroll > 0)
             {
-                int trackH = Height - HeaderH - 8;
-                int barH = Math.Max(30, (int)(trackH * (double)(Height - HeaderH) / (_rows.Count * _rowH)));
-                int barY = HeaderH + 4 + (int)((trackH - barH) * (double)_scroll / Math.Max(1, MaxScroll));
+                int trackH = Height - HeaderHeight - 8;
+                int barH = Math.Max(30, (int)(trackH * (double)(Height - HeaderHeight) / (_rows.Count * _rowH)));
+                int barY = HeaderHeight + 4 + (int)((trackH - barH) * (double)_scroll / Math.Max(1, MaxScroll));
                 Palette.FillRounded(g, Color.FromArgb(90, Palette.TextFaint), new Rectangle(Width - 7, barY, 4, barH), 2);
             }
+
+            if (ShowKeyboardFocus && Focused && ClientSize.Width > 4 && ClientSize.Height > 4)
+                ControlPaint.DrawFocusRectangle(g, Rectangle.Inflate(ClientRectangle, -2, -2), Palette.Text, Palette.CardBg);
         }
 
         private int RowIndexAt(Point p)
         {
-            if (p.Y < HeaderH) return -1;
-            int idx = (p.Y - HeaderH + _scroll) / _rowH;
+            if (p.Y < HeaderHeight) return -1;
+            int idx = (p.Y - HeaderHeight + _scroll) / _rowH;
             return idx >= 0 && idx < _rows.Count ? idx : -1;
         }
 
@@ -220,7 +232,7 @@ namespace DeskBox.UI
         {
             base.OnMouseMove(e);
             int idx = RowIndexAt(e.Location);
-            if (idx != _hover) { _hover = idx; _tip.SetToolTip(this,idx>=0 ? RowText(_rows[idx]) : ""); Cursor = idx >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            if (idx != _hover) { _hover = idx; _tip.SetToolTip(this,ShowRowToolTips && idx>=0 ? RowText(_rows[idx]) : ""); Cursor = idx >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
         }
 
         protected override void OnMouseLeave(EventArgs e)
@@ -269,6 +281,14 @@ namespace DeskBox.UI
 
         private static string RowText(ListRow row) { return string.IsNullOrEmpty(row.Tip) ? string.Join(" · ",row.Cells.Where(c=>!string.IsNullOrEmpty(c)).ToArray()) : row.Tip; }
         protected override void Dispose(bool disposing) { if(disposing)_tip.Dispose();base.Dispose(disposing); }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            return (ShowKeyboardFocus && (keyData == Keys.Up || keyData == Keys.Down || keyData == Keys.Enter)) || base.IsInputKey(keyData);
+        }
+
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); if (ShowKeyboardFocus) Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); if (ShowKeyboardFocus) Invalidate(); }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {

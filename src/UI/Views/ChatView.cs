@@ -25,20 +25,17 @@ namespace DeskBox.UI.Views
         private Panel _params;
         private Label _status, _ctxInfo;
         private bool _paramsOpen = true;
-        private bool _busyUi;
         private ChatMessage _pendingDelta;
         private System.Windows.Forms.Timer _streamUi;
-        private Label _execution, _referenceContext;
-        private Panel _referenceCore, _referenceRight;
+        private Label _execution, _referenceContext, _referenceStatus, _referenceContextTitle;
+        private Panel _referenceStatusBar, _referenceRight, _emptyConversation, _composer;
         private DarkList _referenceFiles;
         private string _displayedSessionId;
         private string _displayedProjectId;
         private DarkButton _coreStop;
-        private string _coreTitle = "待命", _coreDetail = "";
-        private Color _coreColor;
-        private bool _coreMoving;
         private Panel _referenceToolbar, _sessionHost, _composerFooter, _chatCenter;
-        private Label _sessionCaption, _conversationCaption;
+        private Label _sessionCaption, _conversationCaption, _composerTitle, _emptyConversationTitle;
+        private DarkButton _referenceAttach, _referenceModel;
         private DarkInput _sessionSearch;
 
         public event EventHandler SettingsRequested;
@@ -47,7 +44,7 @@ namespace DeskBox.UI.Views
         {
             Build();
             _streamUi = new System.Windows.Forms.Timer { Interval = 80 };
-            _streamUi.Tick += delegate { FlushStreaming(); if (_coreMoving && _referenceCore != null && _referenceCore.Visible) _referenceCore.Invalidate(); };
+            _streamUi.Tick += delegate { FlushStreaming(); };
             _streamUi.Start();
         }
 
@@ -151,10 +148,15 @@ namespace DeskBox.UI.Views
             _board = new MessageBoard(Palette) { Dock = DockStyle.Fill };
             _board.CopyRequested += delegate(string text) { CopyText(text); };
 
-            var inputWrap = new Panel { Dock = DockStyle.Bottom, Height = 118, BackColor = Palette.Bg, Padding = new Padding(0, 6, 0, 0) };
+            var inputWrap = _composer = new Panel { Name = "ai-composer", Dock = DockStyle.Bottom, Height = 118,
+                BackColor = Palette.Bg, Padding = new Padding(0, 6, 0, 0) };
             _input = new DarkInput { Dock = DockStyle.Fill, Placeholder = "输入消息，Enter 发送，Shift+Enter 换行" };
             _input.Palette = Palette;
             _input.Inner.Multiline = true;
+            _input.Inner.Name = "ai-compose-input";
+            _input.Inner.AccessibleName = "工程问题";
+            _input.Inner.AccessibleDescription = "Enter 发送，Shift+Enter 换行";
+            _input.Inner.AcceptsReturn = true;
             _input.Inner.ScrollBars = ScrollBars.Vertical;
             _input.Inner.Font = new Font("Microsoft YaHei UI", 9.5F);
             _input.KeyPressed += delegate(object s, KeyEventArgs e)
@@ -171,11 +173,11 @@ namespace DeskBox.UI.Views
                 Left = 2, Top = 8, AutoSize = true, ForeColor = Palette.TextFaint,
                 Font = new Font("Microsoft YaHei UI", 8.5F), BackColor = Palette.Bg, Text = ""
             };
-            _btnSend = new DarkButton("发送") { Primary = true, Left = 0, Top = 3, Width = 88, Height = 28 };
+            _btnSend = new DarkButton("发送") { Name = "ai-compose-send", Primary = true, Left = 0, Top = 3, Width = 88, Height = 28 };
             _btnSend.Click += delegate { Send(); };
             bottom.Controls.Add(_ctxInfo);
             bottom.Controls.Add(_btnSend);
-            bottom.Resize += delegate { _btnSend.Left = Math.Max(120, bottom.Width - 96); };
+            bottom.Resize += delegate { if (_composerTitle == null) _btnSend.Left = Math.Max(120, bottom.Width - 96); };
 
             inputWrap.Controls.Add(_input);
             inputWrap.Controls.Add(bottom);
@@ -260,28 +262,27 @@ namespace DeskBox.UI.Views
             _sessionHost.Show();
 
             _sessionCaption.Text = "会话历史";
-            _sessionCaption.Height = 30;
-            _sessionCaption.Font = UiKit.CachedFont("Microsoft YaHei UI", 11, FontStyle.Bold);
+            _sessionCaption.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.BodySm, FontStyle.Bold);
+            _sessionSearch.Inner.AccessibleName = "搜索历史会话";
             _sessionSearch.UseDrawnPlaceholder = true;
-            _sessionHost.Padding = new Padding(8);
             _sessionHost.BackColor = Palette.CardBg;
             _sessions.InsetRows = true;
             _sessions.StackFirstTwoCells = true;
             _sessions.ShowHeader = false;
-            _sessions.RowHeight = 44;
-            _chatCenter.Padding = new Padding(10, 0, 10, 0);
             _board.UseCardSurface = true;
-            _conversationCaption = new Label { Dock = DockStyle.Top, Height = 34, UseMnemonic = false,
-                AutoEllipsis = true, Padding = new Padding(10, 8, 0, 0), ForeColor = Palette.Text };
+            _conversationCaption = new Label { Dock = DockStyle.Top, UseMnemonic = false, AutoEllipsis = true,
+                Font = _sessionCaption.Font, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Palette.Text };
             _chatCenter.Controls.Add(_conversationCaption);
 
-            var composeHint = new Label { Dock = DockStyle.Top, Height = 22, ForeColor = Palette.TextDim,
-                Text = "输入工程问题 · Enter 发送 · Shift+Enter 换行", UseMnemonic = false };
-            _input.Parent.Controls.Add(composeHint);
-            var attach = new DarkButton("附件") { Left = 0, Top = 3, Width = 66, Height = 28, Palette = Palette };
+            _input.Inner.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Body, FontStyle.Regular);
+            _composerTitle = new Label { Name = "ai-compose-title", Dock = DockStyle.Top, ForeColor = Palette.Text,
+                Text = "工程问题", Font = _sessionCaption.Font, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
+            _composer.Controls.Add(_composerTitle);
+            _composer.BackColor = Palette.CardBg;
+            _composerFooter.BackColor = Palette.CardBg;
+            var attach = _referenceAttach = new DarkButton("添加附件") { Name = "ai-compose-attach", Dock = DockStyle.Left, Palette = Palette, TabIndex = 0 };
             attach.Click += delegate { AttachDocument(); };
-            _composerFooter.Controls.Add(attach);
-            var model = new DarkButton("模型") { Left = 72, Top = 3, Width = 64, Height = 28,
+            var model = _referenceModel = new DarkButton("选择模型") { Name = "ai-compose-model", Dock = DockStyle.Left, TabIndex = 1,
                 Palette = Palette, AccessibleName = "选择会话模型" };
             model.Click += delegate
             {
@@ -300,14 +301,37 @@ namespace DeskBox.UI.Views
                 menu.Closed += delegate { BeginInvoke(new Action(menu.Dispose)); };
                 menu.Show(model, new Point(0, -2), ToolStripDropDownDirection.AboveRight);
             };
-            _composerFooter.Controls.Add(model);
-            _ctxInfo.Left = 146;
+            _btnSend.Dock = DockStyle.Right;
+            _btnSend.TabIndex = 2;
+            _ctxInfo.AutoSize = false;
+            _ctxInfo.AutoEllipsis = true;
+            _ctxInfo.Dock = DockStyle.Fill;
+            _ctxInfo.BackColor = Palette.CardBg;
+            _ctxInfo.ForeColor = Palette.TextDim;
+            _ctxInfo.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
+            _ctxInfo.TextAlign = ContentAlignment.MiddleLeft;
+            _ctxInfo.Text = "Enter 发送 · Shift+Enter 换行";
+            _composerFooter.Controls.Clear();
+            _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
+            _input.TabIndex = 0;
+            _composerFooter.TabIndex = 1;
+
+            _emptyConversation = new Panel { Name = "ai-empty-state", Dock = DockStyle.Fill,
+                BackColor = Palette.CardBg, TabStop = false };
+            var emptyTitle = _emptyConversationTitle = new Label { Text = "开始新对话", Dock = DockStyle.Top, AutoSize = true,
+                Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Subtitle, FontStyle.Bold), ForeColor = Palette.Text };
+            var emptyGuide = new Label { Text = "在下方输入工程问题，或添加当前项目的附件。", Dock = DockStyle.Top,
+                AutoSize = true, Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.BodySm, FontStyle.Regular), ForeColor = Palette.TextDim };
+            _emptyConversation.Controls.Add(emptyGuide);
+            _emptyConversation.Controls.Add(emptyTitle);
+            _emptyConversation.SizeChanged += delegate { emptyGuide.MaximumSize = new Size(Math.Max(1, _emptyConversation.DisplayRectangle.Width), 0); };
+            _board.Controls.Add(_emptyConversation);
 
             _referenceRight = new ReferenceCard(Palette) { Dock = DockStyle.Right, Width = 265, Padding = new Padding(10) };
-            var contextTitle = new Label { Dock = DockStyle.Top, Height = 29, Text = "工程上下文",
-                ForeColor = Palette.Text, Font = UiKit.CachedFont("Microsoft YaHei UI", 11, FontStyle.Bold) };
-            _referenceContext = new Label { Dock = DockStyle.Top, Height = 75,
-                AutoEllipsis = true, UseMnemonic = false, ForeColor = Palette.TextDim };
+            _referenceContextTitle = new Label { Dock = DockStyle.Top, Text = "工程上下文", TextAlign = ContentAlignment.MiddleLeft,
+                ForeColor = Palette.Text, Font = _sessionCaption.Font };
+            _referenceContext = new Label { Dock = DockStyle.Top, AutoEllipsis = true, UseMnemonic = false,
+                Font = _ctxInfo.Font, ForeColor = Palette.TextDim };
             _referenceFiles = new DarkList { Dock = DockStyle.Top, Height = 147, RowHeight = 42, Palette = Palette,
                 CardSurface = true, InsetRows = true, ShowHeader = false, AutoFitColumns = true };
             _referenceFiles.SetColumns(new[] { "所选文件" }, new[] { 180 });
@@ -318,117 +342,90 @@ namespace DeskBox.UI.Views
             _referenceRight.Controls.Add(_params);
             _referenceRight.Controls.Add(_referenceFiles);
             _referenceRight.Controls.Add(_referenceContext);
-            _referenceRight.Controls.Add(contextTitle);
+            _referenceRight.Controls.Add(_referenceContextTitle);
             Body.Controls.Add(_referenceRight);
             Body.Controls.SetChildIndex(_referenceRight, Body.Controls.GetChildIndex(_sessionHost));
             Body.Resize += delegate { SizeReferencePanels(); };
 
-            _referenceCore = new Panel { Dock = DockStyle.Top, Height = 50, BackColor = Palette.CardBg,
-                AccessibleName = "智能中枢" };
-            _referenceCore.Cursor = Cursors.Hand;
-            _referenceCore.Click += delegate { FocusInput(); };
-            _coreStop = new DarkButton("停止回复") { Dock = DockStyle.Right, Width = 100, Palette = Palette };
+            _referenceStatusBar = new Panel { Dock = DockStyle.Top, BackColor = Palette.HeaderBg };
+            _referenceStatus = new Label { Name = "ai-conversation-status", Dock = DockStyle.Fill, AccessibleRole = AccessibleRole.StatusBar,
+                Font = _ctxInfo.Font, AutoEllipsis = true, UseMnemonic = false, ForeColor = Palette.TextDim, TextAlign = ContentAlignment.MiddleLeft };
+            _coreStop = new DarkButton("停止回复") { Name = "ai-reply-stop", Dock = DockStyle.Right, Palette = Palette };
             _coreStop.Click += delegate { if (_chat != null && _chat.Busy) _chat.Cancel(); };
-            _referenceCore.Controls.Add(_coreStop);
-            _referenceCore.Paint += PaintCore;
-            _chatCenter.Controls.Add(_referenceCore);
+            _referenceStatusBar.Controls.Add(_referenceStatus);
+            _referenceStatusBar.Controls.Add(_coreStop);
+            _chatCenter.Controls.Add(_referenceStatusBar);
             _chatCenter.Controls.SetChildIndex(_conversationCaption, _chatCenter.Controls.Count - 1);
             SizeReferencePanels();
+            RefreshEmptyConversation();
             RefreshEngineeringContext();
         }
 
         private void SizeReferencePanels()
         {
             int width = Body.ClientSize.Width;
-            _sessionHost.Width = Math.Max(145, Math.Min(265, width * 17 / 100));
-            _referenceRight.Width = Math.Max(190, Math.Min(293, width * 23 / 100));
-            _referenceFiles.Height = Body.ClientSize.Height < 550 ? 100 : 147;
+            Func<int, int> px = value => TiaWorkbenchStyle.Pixels(this, value);
+            _sessionHost.Width = Math.Max(px(132), Math.Min(px(235), width * 17 / 100));
+            _referenceRight.Width = Math.Max(px(_paramsOpen ? 234 : 145), Math.Min(px(265), width * 19 / 100));
+            _sessionHost.Padding = new Padding(px(8));
+            _referenceRight.Padding = new Padding(px(10));
+            _chatCenter.Padding = new Padding(px(8), 0, px(8), 0);
+            _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
+            _conversationCaption.Padding = new Padding(px(10), 0, 0, 0);
+            _referenceContext.Height = px(90);
+            _sessionSearch.Height = px(36);
+            _sessions.RowHeight = px(44);
+            _referenceFiles.RowHeight = px(40);
+            _referenceFiles.Height = px(Body.ClientSize.Height < px(550) ? 88 : 128);
+            _emptyConversation.Padding = new Padding(px(18));
+
+            _referenceStatusBar.Height = px(36);
+            _referenceStatus.Padding = new Padding(px(10), 0, px(8), 0);
+            _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
+
+            _composer.Padding = new Padding(px(10), px(6), px(10), px(8));
+            _composerTitle.Height = px(28);
+            _composerFooter.Padding = new Padding(0, px(8), 0, 0);
+            _composerFooter.Height = px(48);
+            _ctxInfo.Padding = new Padding(px(10), 0, px(4), 0);
+            foreach (var action in new[] { _referenceAttach, _referenceModel, _btnSend })
+                action.Width = Math.Max(px(88), TextRenderer.MeasureText(action.Text, action.Font).Width + px(14));
+            _composer.Height = _composer.Padding.Vertical + _composerTitle.Height + _composerFooter.Height +
+                Math.Max(px(90), _input.Inner.Font.Height * 3 + 12);
         }
 
         private void RefreshCore()
         {
-            if (_referenceCore == null) return;
+            if (_referenceStatus == null) return;
             var session = _chat == null ? null : _chat.Current;
             bool active = session != null && _chat.Busy && session.Id == _chat.ActiveSessionId;
             var latest = session == null ? null : session.Messages.LastOrDefault(m => m.Role == "assistant");
-            string status = active ? (_chat.Status ?? "") : "";
-            _coreMoving = false;
-            _coreColor = Palette.Accent;
-            if (active && status.StartsWith("已取消", StringComparison.Ordinal))
-            {
-                _coreTitle = "正在停止";
-                _coreDetail = "保留已收到的内容";
-            }
+            string status = active ? _chat.Status ?? "" : "";
+            bool stopping = active && status.StartsWith("已取消", StringComparison.Ordinal);
+            if (stopping) status = "正在停止 · 保留已收到的内容";
             else if (active)
             {
-                _coreMoving = true;
-                if (status.StartsWith("正在执行工具", StringComparison.Ordinal))
-                {
-                    _coreTitle = "正在执行工程工具";
-                    _coreDetail = status;
-                    _coreColor = Color.Gold;
-                }
-                else if (latest != null && latest.Streaming && !string.IsNullOrEmpty(latest.Content))
-                {
-                    _coreTitle = "正在接收回复";
-                    _coreDetail = "已收到 " + latest.Content.Length + " 字符";
-                }
-                else
-                {
-                    _coreTitle = "正在等待回复";
-                    _coreDetail = string.IsNullOrWhiteSpace(status) ? "等待服务商响应" : status;
-                }
+                if (latest != null && latest.Streaming && !string.IsNullOrEmpty(latest.Content) &&
+                    !status.StartsWith("正在执行工具", StringComparison.Ordinal))
+                    status = "正在接收回复 · " + latest.Content.Length + " 字符";
+                else if (string.IsNullOrWhiteSpace(status)) status = "等待服务商响应";
             }
-            else if (latest != null && latest.ErrorKind == "cancelled")
-            {
-                _coreTitle = "已停止";
-                _coreDetail = "点击中枢继续输入";
-            }
-            else if (latest != null && !string.IsNullOrEmpty(latest.Error))
-            {
-                _coreTitle = "回复失败";
-                _coreDetail = latest.Error;
-                _coreColor = Color.IndianRed;
-            }
-            else if (latest != null && !string.IsNullOrEmpty(latest.Content))
-            {
-                _coreTitle = "回复完成";
-                _coreDetail = "点击中枢继续输入";
-            }
-            else
-            {
-                _coreTitle = "待命";
-                _coreDetail = "点击中枢输入工程问题";
-            }
+            else if (latest == null) status = "就绪";
+            else if (latest.ErrorKind == "cancelled") status = "回复已停止";
+            else if (!string.IsNullOrEmpty(latest.Error)) status = "回复失败 · " + latest.Error;
+            else status = string.IsNullOrEmpty(latest.Content) ? "就绪" : "回复完成";
+            _referenceStatus.Text = status;
             _coreStop.Visible = active;
-            _coreStop.Enabled = active && _coreMoving;
-            _referenceCore.AccessibleDescription = _coreTitle + " · " + _coreDetail;
-            _referenceCore.Invalidate();
+            _coreStop.Enabled = active && !stopping;
             if (_conversationCaption != null)
                 _conversationCaption.Text = session == null ? "新对话" : session.Title +
                     (string.IsNullOrWhiteSpace(session.Model) ? "" : "  ·  " + session.Model);
         }
 
-        private void PaintCore(object sender, PaintEventArgs e)
+        private void RefreshEmptyConversation()
         {
-            var graphics = e.Graphics;
-            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            using (var faint = new Pen(Color.FromArgb(75, _coreColor), 2))
-            using (var accent = new Pen(_coreColor, 2))
-            using (var brush = new SolidBrush(_coreColor))
-            {
-                var ring = new Rectangle(11, 12, 26, 26);
-                graphics.DrawEllipse(faint, ring);
-                if (_coreMoving) graphics.DrawArc(accent, ring, (Environment.TickCount & int.MaxValue) % 1200 * .3f, 125);
-                else graphics.DrawEllipse(accent, 15, 16, 18, 18);
-                graphics.FillEllipse(brush, 21, 22, 6, 6);
-            }
-            int width = Math.Max(1, _referenceCore.ClientSize.Width - 56 - (_coreStop.Visible ? _coreStop.Width : 0));
-            var format = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
-            TextRenderer.DrawText(graphics, "智能中枢 · " + _coreTitle, Font,
-                new Rectangle(47, 6, width, 18), Palette.Text, format);
-            TextRenderer.DrawText(graphics, _coreDetail, Font,
-                new Rectangle(47, 26, width, 18), Palette.TextDim, format);
+            var session = _chat == null ? null : _chat.Current;
+            if (_emptyConversation != null) _emptyConversation.Visible = session == null || session.Messages.Count == 0;
         }
 
         private void RefreshEngineeringContext()
@@ -448,7 +445,10 @@ namespace DeskBox.UI.Views
         {
             _paramsOpen = !_paramsOpen;
             _params.Visible = _paramsOpen;
+            SizeReferencePanels();
         }
+
+        internal bool ReferenceOptionsOpen { get { return _paramsOpen; } }
 
         private void AddPromptButton(Panel host, string title, string prompt, int x, int y)
         {
@@ -464,12 +464,20 @@ namespace DeskBox.UI.Views
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 if (dialog.FileNames.Any(path => _chat.Project != null && !_chat.Project.CanAccessPath(path)))
-                { _execution.Text = "请选择当前项目目录内的文件。"; return; }
+                { ShowAttachmentStatus("请选择当前项目目录内的文件。"); return; }
                 foreach (var path in dialog.FileNames) _chat.AttachPath(path);
                 _input.Text = "请使用 doc.read 读取以下文档的真实内容，必要时分段继续读取；回答时引用页码、段落或工作表/行：\r\n" + string.Join("\r\n", dialog.FileNames);
                 RefreshEngineeringContext();
-                _execution.Text = Store.Settings.AiFileAccess ? "已选择 " + dialog.FileNames.Length + " 个文档，点击发送后开始读取。仅授权所选文件。" : "已选中文档；AI 文件访问总开关仍关闭，请在设置 → 文件与隐私中启用。"; FocusInput();
+                ShowAttachmentStatus(Store.Settings.AiFileAccess ? "已选择 " + dialog.FileNames.Length + " 个文档，点击发送后开始读取。" :
+                    "文件访问已关闭，请在「设置 → 文件与隐私」中启用。");
+                FocusInput();
             }
+        }
+
+        private void ShowAttachmentStatus(string message)
+        {
+            _execution.Text = message;
+            if (_referenceStatus != null) _referenceStatus.Text = message;
         }
 
         private void ToggleParams()
@@ -552,6 +560,7 @@ namespace DeskBox.UI.Views
 
         private void ReloadMessages()
         {
+            RefreshEmptyConversation();
             if (_chat == null || _chat.Current == null) { _board.SetMessages(new List<ChatMessage>()); return; }
             bool switched = _displayedSessionId != _chat.Current.Id;
             if (_displayedProjectId != (_chat.Current.ProjectId ?? ""))
@@ -563,13 +572,13 @@ namespace DeskBox.UI.Views
             _displayedSessionId = _chat.Current.Id;
             _board.SetMessages(_chat.Current.Messages);
             if (switched) _board.ScrollToEnd();
-            _ctxInfo.Text = (_chat.Current.Messages.Count) + " 条消息 · 上下文 " + Math.Min(20, _chat.Current.Messages.Count) + " 条";
+            if (_referenceContext == null)
+                _ctxInfo.Text = (_chat.Current.Messages.Count) + " 条消息 · 上下文 " + Math.Min(20, _chat.Current.Messages.Count) + " 条";
         }
 
         private void UpdateButtons()
         {
             bool busy = _chat != null && _chat.Busy;
-            _busyUi = busy;
             _btnStop.Enabled = busy;
             _btnSend.Enabled = !busy;
             _btnRegen.Enabled = !busy && _chat != null && _chat.Current != null && _chat.Current.Messages.Any(m => m.Role == "user");
@@ -631,6 +640,7 @@ namespace DeskBox.UI.Views
         private void Send()
         {
             if (_chat == null) { _status.Text = "AI 服务未初始化"; return; }
+            if (_chat.Busy || _chat.Current == null) return;
             var text = _input.Text;
             if (string.IsNullOrWhiteSpace(text)) return;
             if (_referenceContext == null) ApplyProviderSelection();
@@ -730,6 +740,18 @@ namespace DeskBox.UI.Views
             FocusInput();
         }
 
+        public override void ApplyPalette(Palette palette)
+        {
+            base.ApplyPalette(palette);
+            _board.ApplyPalette(palette);
+            if (_composerTitle == null) return;
+            _composer.BackColor = _composerFooter.BackColor = _sessionHost.BackColor = _emptyConversation.BackColor = palette.CardBg;
+            _referenceStatusBar.BackColor = palette.HeaderBg;
+            _composerTitle.ForeColor = _conversationCaption.ForeColor = _sessionCaption.ForeColor = _referenceContextTitle.ForeColor = palette.Text;
+            foreach (Control text in _emptyConversation.Controls) text.BackColor = palette.CardBg;
+            _emptyConversationTitle.ForeColor = palette.Text;
+        }
+
         protected override void OnActivated()
         {
             if (_chat != null) _chat.RefreshPermissions();
@@ -811,13 +833,13 @@ namespace DeskBox.UI.Views
             private void Rebuild()
             {
                 _bubbles.Clear();
-                _contentH = 12;
+                _contentH = Pixels(12);
                 using (var g = CreateGraphics())
                 {
                     foreach (var m in _messages)
-                        _contentH += Measure(g, m) + 10;
+                        _contentH += Measure(g, m) + Pixels(10);
                 }
-                _contentH += 20;
+                _contentH += Pixels(20);
             }
 
             private int MaxScroll { get { return Math.Max(0, _contentH - Height); } }
@@ -886,17 +908,17 @@ namespace DeskBox.UI.Views
 
                 if (_messages.Count == 0)
                 {
-                    DrawEmpty(g);
+                    if (!UseCardSurface) DrawEmpty(g);
                     return;
                 }
 
                 _bubbles.Clear();
-                int y = 12 - _scroll;
+                int y = Pixels(12) - _scroll;
                 foreach (var m in _messages)
                 {
                     int h = Measure(g, m);
                     if (y + h >= 0 && y < Height) DrawMessage(g, m, y);
-                    y += h + 10;
+                    y += h + Pixels(10);
                 }
 
                 if (MaxScroll > 0)
@@ -947,95 +969,87 @@ namespace DeskBox.UI.Views
             {
                 if (!UseCardSurface) return Math.Max(240, Width - 120);
                 int preferred = Width * (message.Role == "user" ? 76 : 88) / 100;
-                return Math.Max(34, Math.Min(Width - 40, preferred));
+                return Math.Max(Pixels(34), Math.Min(Width - Pixels(40), preferred));
             }
+
+            private int Pixels(int size) { return TiaWorkbenchStyle.Pixels(this, size); }
+
+            private Font ReadingFont { get { return UiKit.CachedFont("Microsoft YaHei UI", UseCardSurface ? DesignTokens.BodySm : 9.5F, FontStyle.Regular); } }
+            private Font DetailFont { get { return UiKit.CachedFont("Microsoft YaHei UI", UseCardSurface ? DesignTokens.Caption : 8.5F, FontStyle.Regular); } }
 
             private int MeasureCore(Graphics g, ChatMessage m)
             {
                 if (m.Role == "tool")
-                {
-                    using (var font = new Font("Microsoft YaHei UI", 9F))
-                        return 58 + (_expandedTools.Contains(m.Id) ? Math.Min(140,MarkdownLite.Wrap(g, m.Content ?? "", font, BubbleWidth(m) - 28).Count) * 17 : 0);
-                }
-                int maxW = BubbleWidth(m);
-                using (var f = new Font("Microsoft YaHei UI", 9.5F))
-                {
-                    var blocks = MarkdownLite.Parse(m.Role=="assistant" ? Regex.Replace(m.Content??"", @"```tool[\s\S]*?(?:```|$)", "操作请求 · 结果见工具卡片",RegexOptions.IgnoreCase) : m.Content??"");
-                    int h = 0;
-                    foreach (var b in blocks) h += MarkdownLite.MeasureBlock(g, b, f, maxW - 24);
-                    if (string.IsNullOrEmpty(m.Content) && string.IsNullOrEmpty(m.Error)) h = 22;
-                    if (!string.IsNullOrEmpty(m.Error))
-                        using (var errorFont = new Font("Microsoft YaHei UI", 8.5F))
-                            h += 4 + MarkdownLite.Wrap(g, m.Error, errorFont, maxW - 24).Count * 17;
-                    return Math.Max(34, h + 26);
-                }
+                    return Pixels(58) + (_expandedTools.Contains(m.Id) ? ToolLines(g, m).Count * MarkdownLite.LineHeight(g, DetailFont) : 0);
+                int contentWidth = BubbleWidth(m) - Pixels(28);
+                int height = MessageBlocks(m).Sum(block => MarkdownLite.MeasureBlock(g, block, ReadingFont, contentWidth));
+                if (string.IsNullOrEmpty(m.Content)) height = MarkdownLite.LineHeight(g, ReadingFont);
+                if (!string.IsNullOrEmpty(m.Error))
+                    height += Pixels(4) + MarkdownLite.Wrap(g, m.Error, DetailFont, contentWidth).Count * MarkdownLite.LineHeight(g, DetailFont);
+                return height + Pixels(24) + MarkdownLite.LineHeight(g, DetailFont);
+            }
+
+            private static List<MarkdownLite.Block> MessageBlocks(ChatMessage message)
+            {
+                string content = message.Content ?? "";
+                return MarkdownLite.Parse(message.Role == "assistant" ? Regex.Replace(content, @"```tool[\s\S]*?(?:```|$)",
+                    "操作请求 · 结果见工具卡片", RegexOptions.IgnoreCase) : content);
+            }
+
+            private List<string> ToolLines(Graphics g, ChatMessage message)
+            {
+                return MarkdownLite.Wrap(g, (message.Content ?? "").Replace("\r\n", "\n"), DetailFont,
+                    BubbleWidth(message) - Pixels(28)).Take(140).ToList();
             }
 
             private int DrawMessage(Graphics g, ChatMessage m, int y)
             {
                 if (m.Role == "tool") return DrawToolCard(g, m, y);
                 bool isUser = m.Role == "user";
-                int maxW = BubbleWidth(m);
-                int x = isUser ? Width - maxW - 20 : 20;
-                int w = maxW;
-
-                using (var f = new Font("Microsoft YaHei UI", 9.5F))
-                using (var fs = new Font("Microsoft YaHei UI", 8F))
+                int w = BubbleWidth(m);
+                int x = isUser ? Width - w - Pixels(20) : Pixels(20);
+                int h = Measure(g, m);
+                int bodyInset = Pixels(14), lineHeight = MarkdownLite.LineHeight(g, DetailFont);
+                int bodyWidth = w - bodyInset * 2;
+                var rect = new Rectangle(x, y, w, h);
+                var bg = isUser ? UiKit.Mix(_p.PanelAlt, _p.Accent, 0.13) : _p.PanelAlt;
+                Palette.FillRounded(g, bg, rect, DesignTokens.RadiusMedium);
+                Palette.DrawRounded(g, _p.Line, rect, DesignTokens.RadiusMedium, 1f);
+                if (!isUser)
                 {
-                    var blocks = MarkdownLite.Parse(m.Role=="assistant" ? Regex.Replace(m.Content??"", @"```tool[\s\S]*?(?:```|$)", "操作请求 · 结果见工具卡片",RegexOptions.IgnoreCase) : m.Content??"");
-                    int h = Measure(g, m);
-
-                    var bg = isUser ? Color.FromArgb(36, 52, 78) : Color.FromArgb(22, 29, 45);
-                    var rect = new Rectangle(x, y, w, h);
-                    Palette.FillRounded(g, bg, rect, 12);
-                    Palette.DrawRounded(g, isUser ? Color.FromArgb(52, 74, 110) : _p.Line, rect, 12, 1f);
-                    if (!isUser)
-                    {
-                        using (var b = new SolidBrush(_p.Accent))
-                            g.FillRectangle(b, rect.X, rect.Y + 10, 3, rect.Height - 20);
-                    }
-
-                    int ty = y + 12;
-                    foreach (var b in blocks)
-                        ty += MarkdownLite.DrawBlock(g, b, f, rect.X + 14, ty, w - 24, _p);
-
-                    if (!string.IsNullOrEmpty(m.Error))
-                    {
-                        using (var fe = new Font("Microsoft YaHei UI", 8.5F))
-                            using (var brush = new SolidBrush(Color.FromArgb(248, 113, 113)))
-                            {
-                                ty += 2;
-                                foreach (var line in MarkdownLite.Wrap(g, m.Error, fe, w - 24))
-                                {
-                                    g.DrawString(line, fe, brush, rect.X + 14, ty);
-                                    ty += 17;
-                                }
-                            }
-                    }
-
-                    if (m.Streaming && _cursorOn)
-                    {
-                        using (var fc = new Font("Consolas", 11F))
-                            using (var brush = new SolidBrush(_p.Accent)) g.DrawString("▍", fc, brush, rect.X + 14, ty - 2);
-                    }
-
-                    // 复制按钮（悬停显示）
-                    var copyRect = new Rectangle(rect.Right - 46, rect.Bottom - 20, 38, 16);
-                    if (_hoverCopyId == m.Id)
-                    {
-                        Palette.FillRounded(g, Color.FromArgb(60, _p.PanelAlt), copyRect, 6);
-                        using (var fc = new Font("Microsoft YaHei UI", 7.5F))
-                            using (var brush = new SolidBrush(_p.TextDim)) g.DrawString("复制", fc, brush, copyRect.X + 7, copyRect.Y + 1);
-                    }
-
-                    using (var ft = new Font("Microsoft YaHei UI", 7.5F))
-                    using (var brush = new SolidBrush(_p.TextFaint))
-                        g.DrawString((isUser ? "你" : string.IsNullOrEmpty(m.SpeakerName) ? "AI&SI" : m.SpeakerName)+(m.Interrupted ? " · 已打断" : ""), ft, brush,
-                            rect.X + 14, rect.Bottom - 18);
-
-                    _bubbles.Add(new Bubble { Message = m, Rect = rect, CopyRect = copyRect });
-                    return h;
+                    using (var bar = new SolidBrush(_p.Accent))
+                        g.FillRectangle(bar, rect.X, y + Pixels(10), Pixels(3), h - Pixels(20));
                 }
+
+                int ty = y + Pixels(10);
+                foreach (var block in MessageBlocks(m))
+                    ty += MarkdownLite.DrawBlock(g, block, ReadingFont, rect.X + bodyInset, ty, bodyWidth, _p);
+                if (!string.IsNullOrEmpty(m.Error))
+                {
+                    ty += Pixels(4);
+                    using (var brush = new SolidBrush(TiaWorkbenchStyle.Error(_p)))
+                        foreach (var line in MarkdownLite.Wrap(g, m.Error, DetailFont, bodyWidth))
+                        {
+                            g.DrawString(line, DetailFont, brush, rect.X + bodyInset, ty);
+                            ty += lineHeight;
+                        }
+                }
+                if (m.Streaming && _cursorOn)
+                    using (var cursor = new SolidBrush(_p.Accent))
+                        g.DrawString("▍", DetailFont, cursor, rect.Right - Pixels(24), y + Pixels(8));
+
+                int footerY = rect.Bottom - lineHeight - Pixels(5);
+                var copyRect = new Rectangle(rect.Right - Pixels(52), footerY, Pixels(44), lineHeight);
+                var speaker = (isUser ? "你" : string.IsNullOrEmpty(m.SpeakerName) ? "AI&SI" : m.SpeakerName) +
+                    (m.Interrupted ? " · 已打断" : "");
+                var speakerBounds = new Rectangle(x + bodyInset, footerY, Math.Max(1, copyRect.Left - x - bodyInset), lineHeight);
+                TextRenderer.DrawText(g, speaker, DetailFont, speakerBounds, _p.TextDim,
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                if (_hoverCopyId == m.Id)
+                    TextRenderer.DrawText(g, "复制", DetailFont, copyRect, _p.Text,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                _bubbles.Add(new Bubble { Message = m, Rect = rect, CopyRect = copyRect });
+                return h;
             }
 
             /// <summary>工具执行结果卡片（AI 真实执行的可视化证据）。</summary>
@@ -1043,30 +1057,34 @@ namespace DeskBox.UI.Views
             {
                 int w = BubbleWidth(m);
                 bool ok = (m.Content ?? "").StartsWith("✅");
-                var accent = ok ? Color.FromArgb(52, 211, 153) : Color.FromArgb(248, 113, 113);
-                using (var f = new Font("Microsoft YaHei UI", 9F))
-                using (var ft = new Font("Microsoft YaHei UI", 8F, FontStyle.Bold))
+                var accent = ok ? TiaWorkbenchStyle.Success(_p) : TiaWorkbenchStyle.Error(_p);
+                int h = Measure(g, m);
+                int lineHeight = MarkdownLite.LineHeight(g, DetailFont);
+                var rect = new Rectangle(Pixels(20), y, w, h);
+                Palette.FillRounded(g, _p.HeaderBg, rect, DesignTokens.RadiusMedium);
+                Palette.DrawRounded(g, accent, rect, DesignTokens.RadiusMedium, 1f);
+                using (var bar = new SolidBrush(accent))
+                    g.FillRectangle(bar, rect.X, rect.Y + Pixels(8), Pixels(3), rect.Height - Pixels(16));
+                bool expanded = _expandedTools.Contains(m.Id);
+                int inset = Pixels(14);
+                string title = (expanded ? "▾ " : "▸ ") + (m.ToolName ?? "工具") + (ok ? " · 已完成" : " · 未完成");
+                var titleBounds = new Rectangle(rect.X + inset, y + Pixels(7), w - inset * 2, lineHeight);
+                TextRenderer.DrawText(g, title, DetailFont, titleBounds, accent,
+                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                string summary = expanded ? "点击收起详情" : ok ? "点击查看工具结果" : "点击查看失败原因";
+                using (var brush = new SolidBrush(_p.TextDim))
                 {
-                    var lines = MarkdownLite.Wrap(g, (m.Content ?? "").Replace("\r\n", "\n"), f, w - 28);
-                    int h = Measure(g,m);
-                    var rect = new Rectangle(20, y, w, h);
-                    Palette.FillRounded(g, Color.FromArgb(18, 26, 40), rect, 10);
-                    Palette.DrawRounded(g, accent, rect, 10, 1f);
-                    using (var bar = new SolidBrush(accent))
-                        g.FillRectangle(bar, rect.X, rect.Y + 8, 3, rect.Height - 16);
-                    using (var brush = new SolidBrush(accent)) g.DrawString((_expandedTools.Contains(m.Id)?"▾ ":"▸ ") + (m.ToolName ?? "工具") + (ok ? " · 已完成" : " · 未完成"), ft, brush, rect.X + 14, rect.Y + 7);
-                    string summary=ok?"结果已收起 · 点击查看详情":"执行未完成 · 点击查看原因";
-                    using(var brush=new SolidBrush(_p.TextDim))g.DrawString(summary,f,brush,rect.X+14,rect.Y+29);
-                    _bubbles.Add(new Bubble{Message=m,Rect=rect});
-                    if(!_expandedTools.Contains(m.Id))return h;
-                    int ty = rect.Y + 54;
-                    foreach (var line in lines.Take(140))
-                    {
-                        using (var brush = new SolidBrush(_p.TextDim)) g.DrawString(line, f, brush, rect.X + 14, ty);
-                        ty += 17;
-                    }
-                    return h;
+                    g.DrawString(summary, DetailFont, brush, rect.X + inset, y + Pixels(29));
+                    int ty = y + Pixels(52);
+                    if (expanded)
+                        foreach (var line in ToolLines(g, m))
+                        {
+                            g.DrawString(line, DetailFont, brush, rect.X + inset, ty);
+                            ty += lineHeight;
+                        }
                 }
+                _bubbles.Add(new Bubble { Message = m, Rect = rect });
+                return h;
             }
 
             protected override void Dispose(bool disposing)
@@ -1153,18 +1171,12 @@ namespace DeskBox.UI.Views
                 if (b.Kind == "gap") return 8;
                 if (b.Kind == "code")
                 {
-                    using (var f = new Font("Consolas", 9F))
-                    {
-                        int n = Wrap(g, b.Text.Replace("\r\n", "\n").TrimEnd('\n'), f, maxW - 20).Count;
-                        return n * 17 + 22;
-                    }
+                    var f = CodeFont(baseFont);
+                    int n = Wrap(g, b.Text.Replace("\r\n", "\n").TrimEnd('\n'), f, maxW - 20).Count;
+                    return n * LineHeight(g, f) + 22;
                 }
-                using (var f = FontFor(b, baseFont))
-                {
-                    var text = b.Kind == "bullet" ? "• " + b.Text : b.Kind == "quote" ? "│ " + b.Text : b.Text;
-                    var lines = Wrap(g, StripInline(text), f, maxW - (Indent(b.Kind)));
-                    return lines.Count * (int)(f.Size + 7) + 4;
-                }
+                var font = FontFor(b, baseFont);
+                return TextLines(g, b, font, maxW).Count * LineHeight(g, font) + 4;
             }
 
             public static int DrawBlock(Graphics g, Block b, Font baseFont, int x, int y, int maxW, Palette p)
@@ -1173,42 +1185,49 @@ namespace DeskBox.UI.Views
 
                 if (b.Kind == "code")
                 {
-                    using (var f = new Font("Consolas", 9F))
+                    var f = CodeFont(baseFont);
+                    int lineHeight = LineHeight(g, f);
+                    var lines = Wrap(g, b.Text.Replace("\r\n", "\n").TrimEnd('\n'), f, maxW - 20);
+                    int h = lines.Count * lineHeight + 16;
+                    var rect = new Rectangle(x, y, maxW, h);
+                    Palette.FillRounded(g, p.Bg, rect, 8);
+                    Palette.DrawRounded(g, p.Line, rect, 8, 1f);
+                    int ty = y + 8;
+                    using (var brush = new SolidBrush(p.Text))
                     {
-                        var lines = Wrap(g, b.Text.Replace("\r\n", "\n").TrimEnd('\n'), f, maxW - 20);
-                        int h = lines.Count * 17 + 16;
-                        var rect = new Rectangle(x, y, maxW, h);
-                        Palette.FillRounded(g, Color.FromArgb(14, 20, 32), rect, 8);
-                        Palette.DrawRounded(g, p.Line, rect, 8, 1f);
-                        int ty = y + 8;
                         foreach (var line in lines)
                         {
-                            using (var brush = new SolidBrush(Color.FromArgb(190, 220, 240))) g.DrawString(line, f, brush, x + 10, ty);
-                            ty += 17;
+                            g.DrawString(line, f, brush, x + 10, ty);
+                            ty += lineHeight;
                         }
-                        return h + 6;
                     }
+                    return h + 6;
                 }
 
-                int indent = Indent(b.Kind);
-                int lineH = 0;
-                using (var f = FontFor(b, baseFont))
+                var font = FontFor(b, baseFont);
+                int lineStep = LineHeight(g, font);
+                var wrapped = TextLines(g, b, font, maxW);
+                int textY = y;
+                using (var brush = new SolidBrush(b.Kind == "quote" ? p.TextDim : p.Text))
                 {
-                    lineH = (int)(f.Size + 7);
-                    var text = b.Text;
-                    if (b.Kind == "bullet") text = "• " + text;
-                    else if (b.Kind == "quote") text = "│ " + text;
-
-                    var lines = Wrap(g, StripInline(text), f, maxW - indent);
-                    int ty = y;
-                    foreach (var line in lines)
+                    foreach (var line in wrapped)
                     {
-                        var color = b.Kind == "quote" ? p.TextDim : (b.Kind == "h1" || b.Kind == "h2" ? p.Text : p.Text);
-                        using (var brush = new SolidBrush(color)) g.DrawString(line, f, brush, x + indent, ty);
-                        ty += lineH;
+                        g.DrawString(line, font, brush, x + Indent(b.Kind), textY);
+                        textY += lineStep;
                     }
-                    return lines.Count * lineH + 4;
                 }
+                return wrapped.Count * lineStep + 4;
+            }
+
+            public static int LineHeight(Graphics graphics, Font font)
+            {
+                return (int)Math.Ceiling(font.GetHeight(graphics)) + 3;
+            }
+
+            private static List<string> TextLines(Graphics graphics, Block block, Font font, int width)
+            {
+                string prefix = block.Kind == "bullet" ? "• " : block.Kind == "quote" ? "│ " : "";
+                return Wrap(graphics, StripInline(prefix + block.Text), font, width - Indent(block.Kind));
             }
 
             private static int Indent(string kind)
@@ -1220,11 +1239,13 @@ namespace DeskBox.UI.Views
 
             private static Font FontFor(Block b, Font baseFont)
             {
-                if (b.Kind == "h1") return new Font("Microsoft YaHei UI", 12.5F, FontStyle.Bold);
-                if (b.Kind == "h2") return new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
-                if (b.Kind == "quote") return new Font("Microsoft YaHei UI", 9F, FontStyle.Italic);
-                return new Font("Microsoft YaHei UI", 9.5F);
+                if (b.Kind == "h1") return UiKit.CachedFont(baseFont.FontFamily.Name, baseFont.Size + 3, FontStyle.Bold);
+                if (b.Kind == "h2") return UiKit.CachedFont(baseFont.FontFamily.Name, baseFont.Size + 1.5F, FontStyle.Bold);
+                if (b.Kind == "quote") return UiKit.CachedFont(baseFont.FontFamily.Name, baseFont.Size, FontStyle.Italic);
+                return baseFont;
             }
+
+            private static Font CodeFont(Font baseFont) { return UiKit.CachedFont("Consolas", baseFont.Size - .5F, FontStyle.Regular); }
 
             private static string StripInline(string text)
             {

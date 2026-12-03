@@ -317,7 +317,7 @@ jobs:
         shell: powershell
         run: .\tools\package-portable.ps1 | Tee-Object .\dist\installer\PORTABLE-PACKAGE-ACCEPT.log
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: steps.v5_ui.outcome == 'success' && steps.portable_package.outcome == 'success'
         with:
           name: DeskBox-Windows-Setup
           retention-days: 7

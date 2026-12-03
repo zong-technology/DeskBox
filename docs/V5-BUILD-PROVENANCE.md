@@ -183,3 +183,16 @@ Windows 受测源码 `3efc0f679ed22ce781b73559dfc9d4fe16b5e411`。安装器与�
 | GitHub 外层 ZIP | `00c9b5ee947646e3c46eaf8e295b9b098db4c8e3059b2bd49ff184c862f6c653` |
 
 [候选包与清单](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15524288317) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15525100818) · [界面与业务验证](https://github.com/zong-technology/DeskBox/actions/runs/46715355712/artifacts/15523923711) · [操作文档](V5-ALPHA6-PROJECT-WORKFLOWS.md)
+
+## alpha.6.3 项目文件触发候选 SHA-256
+
+Windows 受测源码 `dc9474857f3d498654b2ec459b2f3b0b61abdd89`。96、120、144 DPI 各通过 215 项上下文检查，生成 201 张截图。文件触发 18 项、项目工作流 25 项、全局工作流 23 项、安装回退 85 项、原生应用 138 项通过。重新计算分发文件哈希，便携版内 EXE 与受测程序字节一致，独立启动待实测。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `6174d2d6c180046b2ee8bcf3e26274dc70dfb53e4d47db06f622e567a2fb4e47` |
+| `DeskBox-5.0.0-alpha.6.3-Setup.exe` | `ff1744de79ef320924c2333dd79a3b961183bd0bcf4dc4905609ea154f74154f` |
+| `DeskBox-5.0.0-alpha.6.3-Portable.zip` | `dc7535291a5949a9ea61c1e480de7bb4e1d3446adf280c91a7c00a58187b7cd3` |
+| GitHub 外层 ZIP | `cb24771e125c2c84500e47ac8496681d60fbd1ba88a882ec255f76630b076cf5` |
+
+[候选包](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15636771104) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15636870971) · [界面与业务验证](https://github.com/zong-technology/DeskBox/actions/runs/46932812612/artifacts/15635325683)

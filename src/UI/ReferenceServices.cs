@@ -24,17 +24,28 @@ namespace DeskBox.UI
             DarkButton allFiles = null, currentProject = null;
             if(id=="ai")
             {
-                SetSampleHeading(page, "ENGINEERING COPILOT", "全息 AI 通话", () =>
-                {
-                    var main = FindForm() as MainForm;
-                    if (main != null) main.ShowLiveVoice();
-                });
                 toolbar.WrapContents = true;
                 toolbar.AutoSize = true;
                 toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 toolbar.Controls.Add(Button("新对话", () => _chat.NewSession(), true, 100));
                 var chat = view as Views.ChatView;
-                if (chat != null) toolbar.Controls.Add(Button("会话参数", chat.ToggleReferenceOptions, false, 112));
+                if (chat != null)
+                {
+                    DarkButton options = null;
+                    options = Button("会话设置", () =>
+                    {
+                        chat.ToggleReferenceOptions();
+                        options.Text = chat.ReferenceOptionsOpen ? "收起设置" : "会话设置";
+                        options.Invalidate();
+                    }, false, 112);
+                    options.Name = "ai-session-options";
+                    toolbar.Controls.Add(options);
+                }
+                toolbar.Controls.Add(Button("全息 AI 通话", () =>
+                {
+                    var main = FindForm() as MainForm;
+                    if (main != null) main.ShowLiveVoice();
+                }, false, 138));
                 DarkButton tools = null;
                 tools = Button("工程工具", delegate
                 {
