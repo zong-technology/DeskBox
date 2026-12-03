@@ -2429,7 +2429,12 @@ namespace DeskBox.UI
             else if (e.Control && e.Shift && e.KeyCode == Keys.A) { SwitchView("ai"); if (_chatView != null) BeginInvoke(new Action(_chatView.FocusInput)); e.Handled = true; }
             else if (e.Control && e.Shift && e.KeyCode == Keys.E) { SwitchView("engineering"); e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.D1) { SwitchView("home"); e.Handled = true; }
-            else if (_currentView == "desktop" && HandleDesktopShortcut(e)) { e.Handled = true; e.SuppressKeyPress = true; }
+            else if (_currentView == "desktop" && !_search.Focused &&
+                (_referenceDesktopFilter == null || !_referenceDesktopFilter.Focused) && HandleDesktopShortcut(e))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
             else if (e.KeyCode == Keys.F5) { if (_currentView == "desktop") LoadItems(true);else if(_referenceActive)_reference.RefreshCurrentPage(); else { var v = _views.ContainsKey(_currentView) ? _views[_currentView] as DeskBox.UI.Views.ViewBase : null; if (v != null) v.Activate(); } e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.F)
             {

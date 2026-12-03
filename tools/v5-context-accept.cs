@@ -17,6 +17,7 @@ using DeskBox.Engineering;
 using DeskBox.Engineering.Tia;
 using DeskBox.Fs;
 using DeskBox.Native;
+using DeskBox.Shell;
 using DeskBox.Sync;
 using DeskBox.UI;
 using DeskBox.UI.Views;
@@ -45,7 +46,9 @@ public static class V5ContextAcceptance
         {
             SetUp();
             CheckCore();
-            if (args.Length > 0) CheckUi(Path.GetFullPath(args[0]), args.Length > 1 ? uint.Parse(args[1]) : 96);
+            if (args.Length > 0)
+                CheckUi(Path.GetFullPath(args[0]), args.Length > 1 ? uint.Parse(args[1]) : 96,
+                    args.Length > 2 && args[2] == "--light-routes");
             Console.WriteLine("V5 context: PASS " + passed + " / FAIL 0");
             return 0;
         }
@@ -206,12 +209,13 @@ public static class V5ContextAcceptance
         }
     }
 
-    private static void CheckUi(string output, uint expectedDpi)
+    private static void CheckUi(string output, uint expectedDpi, bool lightRoutes)
     {
         Directory.CreateDirectory(output);
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        if (lightRoutes) store.Settings.Theme = "daylight";
         using (var form = new MainForm(store))
         {
             form.TopMost = true;
@@ -220,7 +224,16 @@ public static class V5ContextAcceptance
             {
                 form.BeginInvoke(new Action(() =>
                 {
-                    try { CheckUiOnShown(form, output, expectedDpi); }
+                    try
+                    {
+                        if (lightRoutes)
+                        {
+                            uint dpi = GetDpiForWindow(form.Handle);
+                            Check(dpi == expectedDpi && form.Palette.IsLight, "actual Windows DPI " + dpi + " and daylight palette");
+                            VerifyPrimaryRoutes(form, form.Controls.OfType<ReferenceWorkspace>().Single(), output, dpi);
+                        }
+                        else CheckUiOnShown(form, output, expectedDpi);
+                    }
                     catch (Exception error) { failure = error; }
                     finally { form.Close(); }
                 }));
@@ -441,7 +454,11 @@ public static class V5ContextAcceptance
         VerifyWorkReportUi(form, workspace, scopes, output, dpi);
         VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
         VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
+        VerifyPrimaryRoutes(form, workspace, output, dpi);
+    }
 
+    private static void VerifyPrimaryRoutes(MainForm form, ReferenceWorkspace workspace, string output, uint dpi)
+    {
         foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
             new Size(2560, 1440), new Size(3840, 2160) })
         {
@@ -490,11 +507,33 @@ public static class V5ContextAcceptance
             var recent = (DarkList)Find(workspace, "desktop-recent-files");
             var taskNames = (Label[])Field(form, "_referenceTaskNames");
             var filter = (TextBox)Find(workspace, "desktop-folder-filter");
-            filter.Text = "folder filter fixture";
+            var folder = (FolderSession)Field(form, "_folderSession");
+            var board = (IconBoard)Field(form, "_board");
+            filter.Text = Path.GetFileName(b.Root);
             recent.Focus();
             SendKeys.SendWait("^f");
             WaitFor(() => filter.Focused && filter.SelectionLength == filter.TextLength,
                 "Ctrl+F focuses and selects the visible desktop filter", true);
+            Check(board.Focus(), "desktop file board can receive keyboard focus");
+            SendKeys.SendWait("^a");
+            WaitFor(() => board.SelectedItems.Count == 1 && board.SelectedItems[0].Path == b.Root,
+                "board Ctrl+A selects the real folder matching the filter", true);
+            SendKeys.SendWait("{ENTER}");
+            WaitFor(() => folder.Current == b.Root, "board Enter opens the real folder", true);
+            filter.Text = "folder filter fixture";
+            filter.Focus();
+            filter.SelectAll();
+            SendKeys.SendWait("{BACKSPACE}");
+            WaitFor(() => filter.TextLength == 0 && folder.Current == b.Root,
+                "Backspace edits the filter without changing the folder", true);
+            filter.Text = "temporary filter text";
+            SendKeys.SendWait("^a{DELETE}");
+            WaitFor(() => filter.TextLength == 0 && folder.Current == b.Root,
+                "Ctrl+A and Delete edit the filter without acting on files", true);
+            Check(File.Exists(bFile), "editing the filter preserves the actual files in the folder");
+            board.Focus();
+            SendKeys.SendWait("{BACKSPACE}");
+            WaitFor(() => folder.Current == FolderSession.DesktopHome, "board Backspace returns to the desktop", true);
             filter.Clear();
             Check(recent.Visible && recent.Rows.Any(row => (string)row.Tag == aFile) &&
                 recent.Rows.All(row => (string)row.Tag != bFile),

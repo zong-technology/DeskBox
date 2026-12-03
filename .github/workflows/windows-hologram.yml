@@ -227,6 +227,15 @@ jobs:
             if ($exitCode -ne 0 -or $summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
               throw "Engineering OS project context or UI acceptance failed at ${dpi} DPI (exit $exitCode). $summary"
             }
+            if ($env:GITHUB_REF_NAME -eq 'codex/deskbox-v5-recovery') {
+              $lightReceipt = "dist\v5-qa\context-accept-light-${dpi}.log"
+              & .\dist\v5-context-accept.exe .\dist\v5-qa\daylight $dpi --light-routes | Tee-Object $lightReceipt
+              $exitCode = $LASTEXITCODE
+              $summary = Get-Content -LiteralPath $lightReceipt -Tail 1
+              if ($exitCode -ne 0 -or $summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
+                throw "Recovery daylight page checks failed at ${dpi} DPI (exit $exitCode). $summary"
+              }
+            }
           }
           foreach ($resolution in @(@(3840,2160),@(2560,1440))) {
             $result = [DeskBoxCIDisplay]::SetSize($resolution[0],$resolution[1])
