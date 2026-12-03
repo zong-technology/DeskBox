@@ -39,18 +39,26 @@ namespace DeskBox.UI
                 new[] { "工程文件", "修改时间" }, new[] { 350, 225 });
             var recent = BuildDashboardSection("activity", "activity", "最近工作", null, null,
                 new[] { "最近工作", "时间" }, new[] { 350, 225 });
-            tasks.List.RowActivated += delegate { Navigate("tasks"); };
-            issues.List.RowActivated += delegate { Navigate("incidents"); };
+            string displayedProject = null;
+            tasks.List.RowActivated += delegate
+            {
+                if (tasks.List.SelectedRow != null)
+                    OpenDashboardRecord(displayedProject, "tasks", (string)tasks.List.SelectedRow.Tag);
+            };
+            issues.List.RowActivated += delegate
+            {
+                if (issues.List.SelectedRow != null)
+                    OpenDashboardRecord(displayedProject, "incidents", (string)issues.List.SelectedRow.Tag);
+            };
             files.List.RowActivated += delegate
             {
-                var scope = _projects.Context;
-                var path = files.List.SelectedRow == null ? null : files.List.SelectedRow.Tag as string;
-                if (scope != null && scope.CanAccessPath(path)) OpenPath(path);
+                if (files.List.SelectedRow != null)
+                    OpenDashboardRecord(displayedProject, "file", (string)files.List.SelectedRow.Tag);
             };
             recent.List.RowActivated += delegate
             {
-                var route = recent.List.SelectedRow == null ? null : recent.List.SelectedRow.Tag as string;
-                if (!string.IsNullOrEmpty(route)) Navigate(route);
+                var target = recent.List.SelectedRow == null ? null : recent.List.SelectedRow.Tag as Tuple<string, string>;
+                if (target != null) OpenDashboardRecord(displayedProject, target.Item1, target.Item2);
             };
 
             var progress = BuildDashboardSummary("工程进度");
@@ -94,6 +102,7 @@ namespace DeskBox.UI
             _reload["home"] = delegate
             {
                 var scope = _projects.Context;
+                displayedProject = scope == null ? null : scope.Id;
                 var project = CurrentProject();
                 var scopedTasks = _store.Tasks.Where(task => scope != null && scope.IncludesTask(task)).ToArray();
                 var events = _sync.Incidents.Where(item => scope != null && item.ProjectId == scope.Id).ToArray();
@@ -142,20 +151,43 @@ namespace DeskBox.UI
                 }).ToList());
                 files.Show(filesState, scope != null, paths.Select(path => new ListRow
                     { Cells = new[] { path.Name, TimeText(path.Mtime) }, Tag = path.Path, Tip = path.Path }).ToList());
-                var activity = scopedTasks.Where(task => task.Done && task.DoneAt > 0).Select(task => Tuple.Create(task.DoneAt, "完成任务 · " + task.Title, "tasks"))
-                    .Concat(events.Where(item => item.UpdatedAt > 0).Select(item => Tuple.Create(item.UpdatedAt, "更新事件 · " + item.Description, "incidents")))
-                    .Concat((stepData ?? new List<ValidationStep>()).Where(step => step.UpdatedAt > 0).Select(step => Tuple.Create(step.UpdatedAt, "更新验证 · " + step.Name, "validation")))
+                var activity = scopedTasks.Where(task => task.Done && task.DoneAt > 0).Select(task => Tuple.Create(task.DoneAt, "完成任务 · " + task.Title, "tasks", task.Id))
+                    .Concat(events.Where(item => item.UpdatedAt > 0).Select(item => Tuple.Create(item.UpdatedAt, "更新事件 · " + item.Description, "incidents", item.Id)))
+                    .Concat((stepData ?? new List<ValidationStep>()).Where(step => step.UpdatedAt > 0).Select(step => Tuple.Create(step.UpdatedAt, "更新验证 · " + step.Name, "validation", "")))
                     .Concat(_library.Recent.Where(item => scope != null && scope.IncludesPath(item.Path)).Take(8)
-                        .Select(item => Tuple.Create(item.LastOpenAt, "打开文件 · " + Path.GetFileName(item.Path), "search")))
+                        .Select(item => Tuple.Create(item.LastOpenAt, "打开文件 · " + Path.GetFileName(item.Path), "file", item.Path)))
                     .OrderByDescending(item => item.Item1).Take(8).ToArray();
                 string recentState = scope == null ? "选择项目后查看历史"
                     : activity.Length == 0 ? "记录任务、事件或验证后会在这里显示" : "来自任务、事件、验证和文件操作";
                 recent.Show(recentState, scope != null, activity.Select(item => new ListRow
-                    { Cells = new[] { DashboardSingleLine(item.Item2), TimeText(item.Item1) }, Tag = item.Item3, Tip = item.Item2 }).ToList());
+                    { Cells = new[] { DashboardSingleLine(item.Item2), TimeText(item.Item1) }, Tag = Tuple.Create(item.Item3, item.Item4), Tip = item.Item2 }).ToList());
                 layoutCards();
             };
             AddMain(page, scroll, toolbar);
             return page;
+        }
+
+        private void OpenDashboardRecord(string projectId, string route, string recordId)
+        {
+            var scope = _projects.Context;
+            if (scope == null || scope.Id != projectId)
+            {
+                _status.Text = "项目已切换。请在当前项目重新选择记录。";
+                return;
+            }
+            if (route == "file")
+            {
+                if (scope.CanAccessPath(recordId)) OpenPath(recordId);
+                else _status.Text = "当前项目无法访问该文件。";
+                return;
+            }
+            Navigate(route);
+            ViewBase view;
+            if (!_serviceViews.TryGetValue(route, out view)) return;
+            var tasks = view as TasksView;
+            if (tasks != null) tasks.RevealRecord(recordId);
+            var incidents = view as IncidentsView;
+            if (incidents != null) incidents.RevealRecord(recordId);
         }
 
         private Tuple<Panel, Label> BuildDashboardSummary(string title)

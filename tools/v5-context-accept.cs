@@ -239,6 +239,7 @@ public static class V5ContextAcceptance
         var workspace = form.Controls.OfType<ReferenceWorkspace>().Single();
         var picker = (DarkSelect)Find(workspace, "active-project");
         var scopes = (WorkspaceStore)Field(form, "_workspaces");
+        VerifyRecoveryDesktopUi(form, workspace, scopes, output, dpi);
         VerifyDashboardUi(form, workspace, scopes, output, dpi);
         form.SwitchView("tasks");
         var taskView = Find(workspace, "page-tasks").Controls.OfType<TasksView>().Single();
@@ -475,6 +476,57 @@ public static class V5ContextAcceptance
         }
     }
 
+    private static void VerifyRecoveryDesktopUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        var previousProject = scopes.Context.Id;
+        var library = (FileLibrary)Field(form, "_library");
+        library.Touch(aFile);
+        library.Touch(bFile);
+        try
+        {
+            scopes.SetCurrent(a.Id);
+            form.SwitchView("desktop");
+            Pump();
+            var recent = (DarkList)Find(workspace, "desktop-recent-files");
+            var taskNames = (Label[])Field(form, "_referenceTaskNames");
+            var filter = (TextBox)Find(workspace, "desktop-folder-filter");
+            filter.Text = "folder filter fixture";
+            recent.Focus();
+            SendKeys.SendWait("^f");
+            WaitFor(() => filter.Focused && filter.SelectionLength == filter.TextLength,
+                "Ctrl+F focuses and selects the visible desktop filter", true);
+            filter.Clear();
+            Check(recent.Visible && recent.Rows.Any(row => (string)row.Tag == aFile) &&
+                recent.Rows.All(row => (string)row.Tag != bFile),
+                "desktop engineer mode lists A's recent files and excludes a nested project");
+            Check(taskNames.Any(label => label.Visible && label.Text == "Legacy name task"),
+                "desktop engineer mode recognizes an unambiguous historical task");
+
+            var nativeMode = (DarkButton)Field(form, "_referenceDesktopMode");
+            var engineerMode = (DarkButton)Field(form, "_referenceEngineeringMode");
+            Press(nativeMode, Keys.Enter);
+            Check(recent.Rows.Any(row => (string)row.Tag == aFile) && recent.Rows.Any(row => (string)row.Tag == bFile),
+                "desktop mode still shows general Windows file history");
+            Press(engineerMode, Keys.Enter);
+            Check(recent.Rows.All(row => (string)row.Tag != bFile), "returning to engineering mode restores A's file boundary");
+
+            scopes.SetCurrent(b.Id);
+            Check(workspace.CurrentPage == "desktop" && recent.Rows.Any(row => (string)row.Tag == bFile) &&
+                recent.Rows.All(row => (string)row.Tag != aFile), "switching projects refreshes the visible desktop file list");
+            Check(taskNames.Any(label => label.Visible && label.Text == "Review DCS B") &&
+                taskNames.All(label => !label.Visible || label.Text != "Legacy name task"),
+                "switching projects updates visible tasks without leaking A's item");
+            int originalCount = library.Recent.Single(entry => entry.Path == aFile).OpenCount;
+            recent.SetRows(new List<ListRow> { new ListRow { Cells = new[] { Path.GetFileName(aFile), "" }, Tag = aFile } });
+            recent.SelectIndex(0);
+            Press(recent, Keys.Enter);
+            Check(library.Recent.Single(entry => entry.Path == aFile).OpenCount == originalCount &&
+                recent.Rows.All(row => (string)row.Tag != aFile), "stale desktop row cannot open a file from another project");
+            CaptureWindow(form, Path.Combine(output, "recovery-desktop-project-dpi" + dpi + ".png"));
+        }
+        finally { scopes.SetCurrent(previousProject); }
+    }
+
     private static void VerifyDashboardUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
     {
         var previousBounds = form.Bounds;
@@ -516,13 +568,38 @@ public static class V5ContextAcceptance
                 issueCard.RectangleToScreen(issueCard.ClientRectangle).Contains(detail.RectangleToScreen(detail.ClientRectangle)),
                 "long issue text is reachable inside the dashboard without a floating tooltip");
             CaptureWindow(form, Path.Combine(output, "dashboard-compact-long-issue-dpi" + dpi + ".png"));
+            sync.SaveIncident(new IncidentDto { Id = "dashboard-other-incident", ProjectId = fixture.Id,
+                Description = description, Equipment = "Different fixture equipment" }, 0);
+            form.SwitchView("home");
+            issues.SelectIndex(issues.Rows.FindIndex(row => (string)row.Tag == "dashboard-long-incident"));
             Press(issues, Keys.Enter);
-            Check(workspace.CurrentPage == "incidents", "dashboard issue keyboard activation opens field records");
+            var incidentList = (DarkList)Find(workspace, "project-incident-list");
+            Check(workspace.CurrentPage == "incidents" && incidentList.SelectedRow != null &&
+                ((SyncRecord)incidentList.SelectedRow.Tag).Id == "dashboard-long-incident",
+                "dashboard opens the exact field record even with identical descriptions");
+            workspace.RefreshCurrentPage();
+            Check(((SyncRecord)incidentList.SelectedRow.Tag).Id == "dashboard-long-incident",
+                "refreshing the field page retains the selected record");
+            CaptureWindow(form, Path.Combine(output, "dashboard-opened-issue-dpi" + dpi + ".png"));
+
+            foreach (var id in new[] { "dashboard-target-task", "dashboard-other-task" })
+                store.Tasks.Add(new TaskItem { Id = id, Project = fixture.Id, Title = "Synthetic duplicate task",
+                    Notes = id, Due = DateTime.Today.ToString("yyyy-MM-dd"), CreatedAt = DateTimeOffset.Now.ToUnixTimeMilliseconds() });
+            store.SaveTasksOnly();
+            form.SwitchView("home");
+            tasks.SelectIndex(tasks.Rows.FindIndex(row => (string)row.Tag == "dashboard-other-task"));
+            Press(tasks, Keys.Enter);
+            var taskList = (DarkList)Find(workspace, "project-task-list");
+            Check(workspace.CurrentPage == "tasks" && taskList.SelectedRow != null &&
+                (string)taskList.SelectedRow.Tag == "dashboard-other-task",
+                "dashboard opens the exact due task even with identical titles");
             scopes.SetCurrent(previousProject);
             form.SwitchView("home");
             WaitFor(() => tasks.Visible && tasks.Rows.Any(row => row.Cells[0] == "Review PLC A"),
                 "restored project shows real due tasks", true);
-            Check(issues.Rows.All(row => row.Cells[0] != description), "dashboard drops the earlier project's issue on switch");
+            Check(issues.Rows.All(row => row.Cells[0] != description) &&
+                tasks.Rows.All(row => row.Cells[0] != "Synthetic duplicate task"),
+                "dashboard drops the earlier project's incidents and tasks on switch");
             CaptureWindow(form, Path.Combine(output, "dashboard-populated-dpi" + dpi + ".png"));
         }
         finally
@@ -538,44 +615,54 @@ public static class V5ContextAcceptance
         try
         {
             form.Bounds = new Rectangle(0, 0, 1366, 768);
-            chat.NewSession();
+            var newChat = Find(workspace, "ai-new-conversation");
+            string beforeSession = chat.Current.Id;
+            Press(newChat, Keys.Enter);
             Pump();
+            Check(chat.Current.Id != beforeSession && chat.Current.Messages.Count == 0,
+                "starting a new conversation through the AI toolbar opens an empty session");
             var composer = Find(workspace, "ai-composer");
             var input = (TextBox)Find(workspace, "ai-compose-input");
             var send = Find(workspace, "ai-compose-send");
             var attach = Find(workspace, "ai-compose-attach");
             var model = Find(workspace, "ai-compose-model");
-            var welcome = Find(workspace, "ai-empty-state");
             var messageBoard = Find(workspace, "ai-message-board");
             var areas = new[] { input, send, attach, model }.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
             var boundary = composer.RectangleToScreen(composer.ClientRectangle);
             var page = Find(workspace, "page-ai");
-            Check(input.Multiline && input.ClientSize.Height >= 3 * input.Font.Height && input.Focus(),
-                "compact AI composer has a keyboard-focusable input for at least three lines");
+            Check(input.Multiline && input.ClientSize.Height >= 3 * input.Font.Height && input.Focused,
+                "starting a conversation puts keyboard focus in an input for at least three lines");
             Check(new Control[] { input, send, attach, model }.All(control => control.Visible) &&
                 page.RectangleToScreen(page.ClientRectangle).Contains(boundary) && areas.All(boundary.Contains) &&
                 areas.SelectMany((area, index) => areas.Skip(index + 1)
                     .Select(other => !area.IntersectsWith(other))).All(clear => clear),
                 "composer input, send, attachment and model controls fit without overlap");
-            var boardBounds = messageBoard.RectangleToScreen(messageBoard.ClientRectangle);
-            var guidance = Descendants(welcome).OfType<Label>().Where(label => !string.IsNullOrWhiteSpace(label.Text)).ToArray();
-            Check(messageBoard.Height >= input.Font.Height * 4 && !boardBounds.IntersectsWith(boundary) &&
-                page.RectangleToScreen(page.ClientRectangle).Contains(boardBounds),
-                "short window leaves at least four readable lines for conversation results above the composer");
-            Check(welcome.Visible && guidance.Length == 2 && guidance.All(label => label.Visible &&
-                boardBounds.Contains(label.RectangleToScreen(label.ClientRectangle))),
-                "empty conversation guidance is fully inside the visible message area");
+            var center = composer.Parent.RectangleToScreen(composer.Parent.ClientRectangle);
+            Check(!messageBoard.Visible && composer.Dock == DockStyle.Top && boundary.Top - center.Top <= center.Height / 3,
+                "new conversation has its editor near the top without an empty message panel");
             CaptureWindow(form, Path.Combine(output, "ai-compose-empty-dpi" + dpi + ".png"));
             input.Text = "synthetic draft";
             input.SelectionStart = input.TextLength;
             SendKeys.SendWait("+{ENTER}");
             WaitFor(() => input.Text.EndsWith(Environment.NewLine, StringComparison.Ordinal) && chat.Current.Messages.Count == 0,
                 "Shift+Enter adds a line without submitting the draft", true);
+            string firstDraft = input.Text;
+            string draftSession = chat.Current.Id;
+            Press(newChat, Keys.Enter);
+            Check(input.Focused && input.Text.Length == 0, "new session focuses a separate empty draft");
+            chat.SwitchSession(draftSession);
+            Pump();
+            Check(input.Text == firstDraft && input.Focus(), "returning to the same session restores the unsubmitted draft");
             input.Text = "工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":12,\"low\":0,\"high\":100}}";
             SendKeys.SendWait("{ENTER}");
             WaitFor(() => !chat.Busy && chat.Current.Messages.Any(message => message.Role == "assistant" &&
                 message.Content.Contains("工程值=50")), "local Agent command via composer Enter", true);
-            Check(input.Text.Length == 0 && !welcome.Visible, "successful send clears the editor and dismisses empty guidance");
+            var resultEditor = composer.RectangleToScreen(composer.ClientRectangle);
+            var boardBounds = messageBoard.RectangleToScreen(messageBoard.ClientRectangle);
+            Check(input.Text.Length == 0 && composer.Dock == DockStyle.Bottom && messageBoard.Visible &&
+                resultEditor.Top >= boardBounds.Bottom && messageBoard.Height >= input.Font.Height * 4 &&
+                page.RectangleToScreen(page.ClientRectangle).Contains(boardBounds),
+                "sending clears the input and shows the reply area above the same editor");
             CaptureWindow(form, Path.Combine(output, "ai-compose-result-dpi" + dpi + ".png"));
             var paintedBubbles = ((System.Collections.IEnumerable)Field(messageBoard, "_bubbles")).Cast<object>();
             var reply = paintedBubbles.SingleOrDefault(bubble =>

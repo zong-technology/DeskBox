@@ -18,7 +18,11 @@ namespace DeskBox.UI.Views
         {
             bool changed = (_project == null ? "" : _project.Id) != (project == null ? "" : project.Id);
             _project = project;
-            if (changed) _search.Text = "";
+            if (changed)
+            {
+                _list.SelectIndex(-1);
+                _search.Text = "";
+            }
             ReloadData();
         }
         private DarkList _list;
@@ -87,11 +91,25 @@ namespace DeskBox.UI.Views
             };
             toolbar.Controls.AddRange(new Control[]{add,edit,cases,instruments,linked,communications,screenshot,evidence,_search,_filter});
             _summary=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=Palette.TextDim};
-            _list=new DarkList{Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
+            _list=new DarkList{Name="project-incident-list",Dock=DockStyle.Fill,Palette=Palette,RowHeight=44};
             _list.SetColumns(new[]{"状态","级别","项目 / 设备","事件描述","负责人","更新时间"},new[]{90,60,210,340,100,150});
             _list.DoubleClick+=delegate{if(_list.SelectedRow!=null)Edit(_list.SelectedRow.Tag as SyncRecord);};
             Body.Controls.Add(_list);Body.Controls.Add(toolbar);Body.Controls.Add(_summary);
             _sync.Changed+=Changed;ReloadData();
+        }
+
+        internal void RevealRecord(string id)
+        {
+            int index = _list.Rows.FindIndex(row => ((SyncRecord)row.Tag).Id == id);
+            if (index < 0 && _project != null && _sync.Incidents.Any(item => item.Id == id && item.ProjectId == _project.Id))
+            {
+                _search.Text = "";
+                _filter.SelectedIndex = 0;
+                index = _list.Rows.FindIndex(row => ((SyncRecord)row.Tag).Id == id);
+            }
+            _list.SelectIndex(index);
+            if (index < 0) _summary.Text = "该事件已删除、移出项目或无法访问。";
+            else _list.Focus();
         }
 
         private IncidentDto SelectedProjectIncident()
@@ -110,10 +128,15 @@ namespace DeskBox.UI.Views
             var rows=_sync.Sync.Records.Where(r=>r.EntityType=="incident"&&!r.Deleted).Select(r=>new{Record=r,Item=Json.FromJson<IncidentDto>(r.Json)}).Where(x=>x.Item!=null&&(_project==null||x.Item.ProjectId==_project.Id)).OrderByDescending(x=>x.Item.UpdatedAt).ToList();
             var query=(_search.Text??"").Trim();int state=_filter.SelectedIndex;
             if(_metrics!=null)_metrics.Text="待处理  "+rows.Count(x=>x.Item.Status=="open")+"     调查中  "+rows.Count(x=>x.Item.Status=="investigating")+"     已解决  "+rows.Count(x=>x.Item.Status=="resolved")+"     已关闭  "+rows.Count(x=>x.Item.Status=="closed");
-            _list.SetRows(rows.Where(x=>(state<=0||x.Item.Status==States[state-1])&&(query.Length==0||(ProjectName(x.Item.ProjectId)+" "+x.Item.Equipment+" "+x.Item.Description+" "+x.Item.Owner+" "+x.Item.Cause+" "+x.Item.Solution).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))
-                .Select(x=>new ListRow{Icon=x.Item.Status=="closed"?"✓":"!",Cells=new[]{StateText(x.Item.Status),x.Item.Severity,ProjectName(x.Item.ProjectId)+" / "+x.Item.Equipment,x.Item.Description,x.Item.Owner,x.Item.UpdatedAt<=0?"—":DateTimeOffset.FromUnixTimeMilliseconds(x.Item.UpdatedAt).LocalDateTime.ToString("MM-dd HH:mm")},Tag=x.Record,Tip=x.Item.Description,Accent=x.Item.Severity=="S1"?Color.FromArgb(255,95,115):(Color?)null}).ToList());
+            var selected = _list.SelectedRow == null ? null : (SyncRecord)_list.SelectedRow.Tag;
+            var visibleRows = rows.Where(x=>(state<=0||x.Item.Status==States[state-1])&&(query.Length==0||(ProjectName(x.Item.ProjectId)+" "+x.Item.Equipment+" "+x.Item.Description+" "+x.Item.Owner+" "+x.Item.Cause+" "+x.Item.Solution).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))
+                .Select(x=>new ListRow{Icon=x.Item.Status=="closed"?"✓":"!",Cells=new[]{StateText(x.Item.Status),x.Item.Severity,ProjectName(x.Item.ProjectId)+" / "+x.Item.Equipment,x.Item.Description,x.Item.Owner,x.Item.UpdatedAt<=0?"—":DateTimeOffset.FromUnixTimeMilliseconds(x.Item.UpdatedAt).LocalDateTime.ToString("MM-dd HH:mm")},Tag=x.Record,Tip=x.Item.Description,Accent=x.Item.Severity=="S1"?Color.FromArgb(255,95,115):(Color?)null}).ToList();
+            int selectedIndex = selected == null ? -1 : visibleRows.FindIndex(row => ((SyncRecord)row.Tag).Id == selected.Id);
+            _list.SetRows(visibleRows);
             _summary.Text="共 "+rows.Count+" 项 · 待处理 "+rows.Count(x=>x.Item.Status=="open")+" · 调查中 "+rows.Count(x=>x.Item.Status=="investigating")+" · 已关闭 "+rows.Count(x=>x.Item.Status=="closed")+" · 修改后由现有同步服务回传手机";
-            if(_detailText!=null){if(_list.RowCount>0)_list.SelectIndex(0);else _detailText.Text="当前范围没有匹配的现场事件";}
+            if (selectedIndex >= 0) _list.SelectIndex(selectedIndex);
+            else if (_detailText != null && _list.RowCount > 0) _list.SelectIndex(0);
+            else if (_detailText != null) _detailText.Text = "当前范围没有匹配的现场事件";
         }
         private void Edit(SyncRecord record)
         {

@@ -705,6 +705,7 @@ namespace DeskBox.UI
         private readonly Panel[] _referenceTaskRows = new Panel[3];
         private DarkList _referenceRecent;
         private DarkButton _referenceDesktopMode, _referenceEngineeringMode, _referenceBack, _referenceUp;
+        private TextBox _referenceDesktopFilter;
         private bool _referenceEngineering = true, _referenceCategories;
         private string _referencePreviewPath;
         private ContextMenuStrip _desktopMenu;
@@ -749,6 +750,9 @@ namespace DeskBox.UI
                 });
                 var filter = new DarkInput { Palette = Palette, Placeholder = "筛选当前目录", Width = 142, Height = 30,
                     Margin = new Padding(0, 2, 4, 2) };
+                _referenceDesktopFilter = filter.Inner;
+                _referenceDesktopFilter.Name = "desktop-folder-filter";
+                _referenceDesktopFilter.AccessibleName = "筛选当前桌面目录";
                 filter.Text = _search.Text;
                 filter.Inner.TextChanged += delegate { _search.Text = filter.Text; };
                 _search.TextChanged += delegate { if (filter.Text != _search.Text) filter.Text = _search.Text; };
@@ -789,11 +793,21 @@ namespace DeskBox.UI
                 var lower = new ReferenceCard(Palette) { Dock = DockStyle.Fill, BackColor = Palette.CardBg, Padding = new Padding(12), Margin = Padding.Empty };
                 var recentTitle = DesktopText("最近文件与工具", 11, true);
                 _referenceRecent = new DarkList { Dock = DockStyle.Fill, Palette = Palette, AutoFitColumns = true, CardSurface = true, InsetRows = true, ShowHeader = false, RowHeight = 42 };
+                _referenceRecent.Name = "desktop-recent-files";
+                _referenceRecent.AccessibleName = "最近打开的文件";
                 _referenceRecent.SetColumns(new[] { "最近文件", "打开时间" }, new[] { 340, 116 });
                 _referenceRecent.RowActivated += delegate
                 {
                     var selected = _referenceRecent.SelectedRow;
-                    if (selected != null) OpenPathExternal((string)selected.Tag);
+                    if (selected == null) return;
+                    var path = (string)selected.Tag;
+                    var scope = _workspaces.Context;
+                    if (_referenceEngineering && scope != null && !scope.CanAccessPath(path))
+                    {
+                        RefreshReferenceDesktop();
+                        return;
+                    }
+                    OpenPathExternal(path);
                 };
                 var shortcuts = new TableLayoutPanel { Dock = DockStyle.Right, Width = 198, ColumnCount = 2, RowCount = 1,
                     Padding = new Padding(8, 2, 0, 10) };
@@ -887,10 +901,11 @@ namespace DeskBox.UI
             _referenceEngineeringMode.Invalidate();
             _referenceDesktopMode.Invalidate();
             var project = _workspaces == null ? null : _workspaces.Current;
+            var scope = _workspaces == null ? null : _workspaces.Context;
             _referenceProject.Text = project == null ? "未选择工程项目" : project.Name;
             _referenceProjectDetail.Text = project == null ? "可从项目管理选择项目" :
                 (string.IsNullOrWhiteSpace(project.Number) ? "" : project.Number + "  ·  ") + "验证进度 " + ValidationProgress.Display(project);
-            var tasks = _store.Tasks.Where(task => !task.Done && (project == null || task.Project == project.Id)).Take(3).ToArray();
+            var tasks = _store.Tasks.Where(task => !task.Done && (scope == null || scope.IncludesTask(task))).Take(3).ToArray();
             for (int i = 0; i < _referenceTaskRows.Length; i++)
             {
                 _referenceTaskRows[i].Visible = i < tasks.Length || i == 0;
@@ -900,9 +915,14 @@ namespace DeskBox.UI
                     (tasks[i].Priority == "high" ? "  ·  高优先级" : "");
             }
             if (_library != null)
-                _referenceRecent.SetRows(_library.Recent.Take(4).Select(file => new ListRow {
-                    Cells = new[] { Path.GetFileName(file.Path), DateTimeOffset.FromUnixTimeMilliseconds(file.LastOpenAt).ToLocalTime().ToString("MM-dd HH:mm") }, Tag = file.Path
+            {
+                var files = _library.Recent.Where(file => !_referenceEngineering || scope == null || scope.CanAccessPath(file.Path));
+                _referenceRecent.SetRows(files.Take(4).Select(file => new ListRow
+                {
+                    Cells = new[] { Path.GetFileName(file.Path), DateTimeOffset.FromUnixTimeMilliseconds(file.LastOpenAt).ToLocalTime().ToString("MM-dd HH:mm") },
+                    Tag = file.Path
                 }).ToList());
+            }
             ShowReferenceDesktopSelection(_board.SelectedItems.FirstOrDefault());
         }
 
@@ -1572,6 +1592,11 @@ namespace DeskBox.UI
             }
             _tiaView = null;
             if (_reference != null) _reference.SetProjectContext(next);
+            if (_referenceActive && _currentView == "desktop")
+            {
+                if (_referenceEngineering) _board.ClearSelection();
+                RefreshReferenceDesktop();
+            }
             if (reopen) SwitchView("tia");
             if (_reminderTimer != null) CheckCalibrationReminders();
         }
@@ -2408,7 +2433,12 @@ namespace DeskBox.UI
             else if (e.KeyCode == Keys.F5) { if (_currentView == "desktop") LoadItems(true);else if(_referenceActive)_reference.RefreshCurrentPage(); else { var v = _views.ContainsKey(_currentView) ? _views[_currentView] as DeskBox.UI.Views.ViewBase : null; if (v != null) v.Activate(); } e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.F)
             {
-                if (_currentView == "desktop") { _search.Focus(); _search.SelectAll(); }
+                if (_currentView == "desktop")
+                {
+                    var filter = _referenceActive && _referenceDesktopFilter != null ? _referenceDesktopFilter : _search;
+                    filter.Focus();
+                    filter.SelectAll();
+                }
                 else if (_currentView == "tia" && _tiaView != null) _tiaView.FocusWorkbenchSearch();
                 else SwitchView("search");
                 e.Handled = true;

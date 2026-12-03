@@ -256,6 +256,39 @@ jobs:
           } finally {
             if ([DeskBoxCIDisplay]::SetSize($display[0],$display[1]) -ne 0) { throw 'Failed to restore runner display size' }
           }
+      - name: Measure Recovery application and approved alpha.6.4 on the same Windows runner
+        if: ${{ !cancelled() && github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
+        timeout-minutes: 5
+        shell: powershell
+        run: |
+          $baselineSha = '612bf2b0c7707d0c00c11cc61911589f0d2f8bd2'
+          $baseline = Join-Path $env:RUNNER_TEMP ("deskbox-recovery-baseline-" + [guid]::NewGuid().ToString('N'))
+          $source = Join-Path $env:GITHUB_WORKSPACE tools\recovery-perf-accept.cs
+          $logs = Join-Path $env:GITHUB_WORKSPACE dist\v5-qa
+          New-Item -ItemType Directory -Force $logs | Out-Null
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          function Measure-Recovery([string]$bin, [string]$revision, [string]$label) {
+            $exe = Join-Path $bin 'DeskBox.exe'
+            $probe = Join-Path $bin 'recovery-perf-accept.exe'
+            $log = Join-Path $logs ('recovery-performance-' + $label + '.log')
+            & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll "/r:$exe" "/out:$probe" $source
+            if ($LASTEXITCODE -ne 0) { throw "Recovery performance compile failed for $label" }
+            @("Source commit: $revision", ("DeskBox.exe SHA-256: " + (Get-FileHash $exe -Algorithm SHA256).Hash)) | Tee-Object $log
+            & $probe | Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Recovery performance scenario failed for $label" }
+          }
+          git fetch --no-tags --depth=1 origin $baselineSha
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the accepted baseline' }
+          git worktree add --detach $baseline $baselineSha
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the isolated baseline worktree' }
+          try {
+            & (Join-Path $baseline build.ps1) -OutDir dist -NoPause
+            Measure-Recovery (Join-Path $baseline dist) $baselineSha baseline
+            Measure-Recovery (Join-Path $env:GITHUB_WORKSPACE dist) $env:GITHUB_SHA candidate
+          } finally {
+            Set-Location -LiteralPath $env:GITHUB_WORKSPACE
+            git worktree remove --force $baseline
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

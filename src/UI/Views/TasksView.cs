@@ -24,6 +24,7 @@ namespace DeskBox.UI.Views
             if (changed)
             {
                 _quick.Text = "";
+                _list.SelectIndex(-1);
                 ClearDetails();
             }
             ReloadData();
@@ -139,7 +140,7 @@ namespace DeskBox.UI.Views
             _overview = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Palette.Bg };
             _overview.Paint += PaintOverview;
 
-            _list = new DarkList { Dock = DockStyle.Fill, RowHeight = 34 };
+            _list = new DarkList { Name = "project-task-list", Dock = DockStyle.Fill, RowHeight = 34 };
             _list.Palette = Palette;
             _list.SetColumns(new[] { "状态", "标题", "优先级", "截止", "提醒", "项目" }, new[] { 70, 520, 90, 120, 140, 180 });
             _list.Resize += delegate {
@@ -165,6 +166,22 @@ namespace DeskBox.UI.Views
         }
 
         // ---------------- 数据 ----------------
+
+        internal void RevealRecord(string id)
+        {
+            int index = _list.Rows.FindIndex(row => (string)row.Tag == id);
+            if (index < 0 && ScopedTasks.Any(task => task.Id == id))
+            {
+                _filter.SelectedIndex = 0;
+                index = _list.Rows.FindIndex(row => (string)row.Tag == id);
+            }
+            if (_calendarHost != null) _calendarHost.Hide();
+            _list.Show();
+            _list.BringToFront();
+            _list.SelectIndex(index);
+            if (index < 0) _stat.Text = "该任务已删除、移出项目或无法访问。";
+            else _list.Focus();
+        }
 
         public void ReloadData()
         {
@@ -202,9 +219,12 @@ namespace DeskBox.UI.Views
                     Accent = t.Done ? (Color?)Palette.TextFaint : (IsOverdue(t) ? (Color?)Color.FromArgb(248, 113, 113) : (Color?)null)
                 });
             }
+            var selected = _list.SelectedRow;
+            int selectedIndex = selected == null ? -1 : rows.FindIndex(row => Equals(row.Tag, selected.Tag));
             _list.SetRows(rows);
             ReloadDayTasks();
-            if(_referenceStyle&&_detailId.Length==0&&rows.Count>0)_list.SelectIndex(0);
+            if (selectedIndex >= 0) _list.SelectIndex(selectedIndex);
+            else if (_referenceStyle && rows.Count > 0) _list.SelectIndex(0);
             int todo = all.Count(t => !t.Done);
             _stat.Text = "共 " + all.Count + " 项 · 未完成 " + todo + " · 已逾期 " + all.Count(t => !t.Done && IsOverdue(t)) + " · 已提醒 " + all.Count(t => !string.IsNullOrEmpty(t.RemindAt));
         }

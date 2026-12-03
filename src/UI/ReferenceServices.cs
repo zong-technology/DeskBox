@@ -38,8 +38,14 @@ namespace DeskBox.UI
                 toolbar.WrapContents = true;
                 toolbar.AutoSize = true;
                 toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-                toolbar.Controls.Add(Button("新对话", () => _chat.NewSession(), true, 100));
                 var chat = view as Views.ChatView;
+                var newChat = Button("新对话", delegate
+                {
+                    _chat.NewSession();
+                    if (chat != null) chat.FocusInput();
+                }, true, 100);
+                newChat.Name = "ai-new-conversation";
+                toolbar.Controls.Add(newChat);
                 if (chat != null)
                 {
                     DarkButton options = null;
@@ -143,6 +149,7 @@ namespace DeskBox.UI
         private Control BuildBusinessPage(string id,string title,string subtitle)
         {
             var page=Page(title,subtitle);var view=_legacyFactory(id) as Views.ViewBase;if(view==null)return page;view.ApplyPalette(_p);view.UseReferenceLayout();AddMain(page,view);
+            _serviceViews[id] = view;
             _reload[id] = delegate
             {
                 var tasks = view as Views.TasksView;

@@ -28,13 +28,14 @@ namespace DeskBox.UI.Views
         private ChatMessage _pendingDelta;
         private System.Windows.Forms.Timer _streamUi;
         private Label _execution, _referenceContext, _referenceStatus, _referenceContextTitle;
-        private Panel _referenceStatusBar, _referenceRight, _emptyConversation, _composer;
+        private Panel _referenceStatusBar, _referenceRight, _composer;
         private DarkList _referenceFiles;
         private string _displayedSessionId;
         private string _displayedProjectId;
+        private readonly Dictionary<string, string> _sessionDrafts = new Dictionary<string, string>();
         private DarkButton _coreStop;
         private Panel _referenceToolbar, _sessionHost, _composerFooter, _chatCenter;
-        private Label _sessionCaption, _conversationCaption, _composerTitle, _emptyConversationTitle;
+        private Label _sessionCaption, _conversationCaption, _composerTitle;
         private DarkButton _referenceAttach, _referenceModel;
         private DarkInput _sessionSearch;
 
@@ -299,7 +300,9 @@ namespace DeskBox.UI.Views
                 menu.Items.Add(MenuBuilder.Item("AI 服务商设置", delegate
                 { if (SettingsRequested != null) SettingsRequested(this, EventArgs.Empty); }));
                 menu.Closed += delegate { BeginInvoke(new Action(menu.Dispose)); };
-                menu.Show(model, new Point(0, -2), ToolStripDropDownDirection.AboveRight);
+                bool above = _composer.Dock == DockStyle.Bottom;
+                menu.Show(model, new Point(0, above ? -2 : model.Height),
+                    above ? ToolStripDropDownDirection.AboveRight : ToolStripDropDownDirection.BelowRight);
             };
             _btnSend.Dock = DockStyle.Right;
             _btnSend.TabIndex = 2;
@@ -315,17 +318,6 @@ namespace DeskBox.UI.Views
             _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
             _input.TabIndex = 0;
             _composerFooter.TabIndex = 1;
-
-            _emptyConversation = new Panel { Name = "ai-empty-state", Dock = DockStyle.Fill,
-                BackColor = Palette.CardBg, TabStop = false };
-            var emptyTitle = _emptyConversationTitle = new Label { Text = "开始新对话", Dock = DockStyle.Top, AutoSize = true,
-                Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Subtitle, FontStyle.Bold), ForeColor = Palette.Text };
-            var emptyGuide = new Label { Text = "在下方输入工程问题，或添加当前项目的附件。", Dock = DockStyle.Top,
-                AutoSize = true, Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.BodySm, FontStyle.Regular), ForeColor = Palette.TextDim };
-            _emptyConversation.Controls.Add(emptyGuide);
-            _emptyConversation.Controls.Add(emptyTitle);
-            _emptyConversation.SizeChanged += delegate { emptyGuide.MaximumSize = new Size(Math.Max(1, _emptyConversation.DisplayRectangle.Width), 0); };
-            _board.Controls.Add(_emptyConversation);
 
             _referenceRight = new ReferenceCard(Palette) { Dock = DockStyle.Right, Width = 265, Padding = new Padding(10) };
             _referenceContextTitle = new Label { Dock = DockStyle.Top, Text = "工程上下文", TextAlign = ContentAlignment.MiddleLeft,
@@ -379,7 +371,6 @@ namespace DeskBox.UI.Views
             _sessions.RowHeight = px(44);
             _referenceFiles.RowHeight = px(40);
             _referenceFiles.Height = px(Body.ClientSize.Height < px(550) ? 88 : 128);
-            _emptyConversation.Padding = new Padding(px(compactHeight ? 10 : 18));
 
             _referenceStatusBar.Height = Math.Max(px(compactHeight ? 26 : 36), _referenceStatus.Font.Height + px(6));
             _referenceStatus.Padding = new Padding(px(10), 0, px(8), 0);
@@ -426,8 +417,12 @@ namespace DeskBox.UI.Views
 
         private void RefreshEmptyConversation()
         {
+            if (_composerTitle == null) return;
             var session = _chat == null ? null : _chat.Current;
-            if (_emptyConversation != null) _emptyConversation.Visible = session == null || session.Messages.Count == 0;
+            bool empty = session == null || session.Messages.Count == 0;
+            _composerTitle.Text = empty ? "输入工程问题" : "工程问题";
+            _composer.Dock = empty ? DockStyle.Top : DockStyle.Bottom;
+            _board.Visible = !empty;
         }
 
         private void RefreshEngineeringContext()
@@ -568,8 +563,19 @@ namespace DeskBox.UI.Views
             if (_displayedProjectId != (_chat.Current.ProjectId ?? ""))
             {
                 _displayedProjectId = _chat.Current.ProjectId ?? "";
+                _sessionDrafts.Clear();
                 _input.Text = "";
                 if (_sessionSearch != null) _sessionSearch.Text = "";
+            }
+            else if (switched)
+            {
+                if (_displayedSessionId != null)
+                {
+                    if (_input.Inner.TextLength == 0) _sessionDrafts.Remove(_displayedSessionId);
+                    else _sessionDrafts[_displayedSessionId] = _input.Text;
+                }
+                string draft;
+                _input.Text = _sessionDrafts.TryGetValue(_chat.Current.Id, out draft) ? draft : "";
             }
             _displayedSessionId = _chat.Current.Id;
             _board.SetMessages(_chat.Current.Messages);
@@ -747,11 +753,9 @@ namespace DeskBox.UI.Views
             base.ApplyPalette(palette);
             _board.ApplyPalette(palette);
             if (_composerTitle == null) return;
-            _composer.BackColor = _composerFooter.BackColor = _sessionHost.BackColor = _emptyConversation.BackColor = palette.CardBg;
+            _composer.BackColor = _composerFooter.BackColor = _sessionHost.BackColor = palette.CardBg;
             _referenceStatusBar.BackColor = palette.HeaderBg;
             _composerTitle.ForeColor = _conversationCaption.ForeColor = _sessionCaption.ForeColor = _referenceContextTitle.ForeColor = palette.Text;
-            foreach (Control text in _emptyConversation.Controls) text.BackColor = palette.CardBg;
-            _emptyConversationTitle.ForeColor = palette.Text;
         }
 
         protected override void OnActivated()
