@@ -145,7 +145,7 @@ namespace DeskBox.UI.Views
 
             // 中间对话区
             var center = _chatCenter = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Bg };
-            _board = new MessageBoard(Palette) { Dock = DockStyle.Fill };
+            _board = new MessageBoard(Palette) { Name = "ai-message-board", Dock = DockStyle.Fill };
             _board.CopyRequested += delegate(string text) { CopyText(text); };
 
             var inputWrap = _composer = new Panel { Name = "ai-composer", Dock = DockStyle.Bottom, Height = 118,
@@ -365,33 +365,35 @@ namespace DeskBox.UI.Views
         {
             int width = Body.ClientSize.Width;
             Func<int, int> px = value => TiaWorkbenchStyle.Pixels(this, value);
+            bool compactHeight = Body.ClientSize.Height < px(440);
             _sessionHost.Width = Math.Max(px(132), Math.Min(px(235), width * 17 / 100));
             _referenceRight.Width = Math.Max(px(_paramsOpen ? 234 : 145), Math.Min(px(265), width * 19 / 100));
             _sessionHost.Padding = new Padding(px(8));
             _referenceRight.Padding = new Padding(px(10));
             _chatCenter.Padding = new Padding(px(8), 0, px(8), 0);
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
+            _conversationCaption.Visible = !compactHeight;
             _conversationCaption.Padding = new Padding(px(10), 0, 0, 0);
             _referenceContext.Height = px(90);
             _sessionSearch.Height = px(36);
             _sessions.RowHeight = px(44);
             _referenceFiles.RowHeight = px(40);
             _referenceFiles.Height = px(Body.ClientSize.Height < px(550) ? 88 : 128);
-            _emptyConversation.Padding = new Padding(px(18));
+            _emptyConversation.Padding = new Padding(px(compactHeight ? 10 : 18));
 
-            _referenceStatusBar.Height = px(36);
+            _referenceStatusBar.Height = Math.Max(px(compactHeight ? 26 : 36), _referenceStatus.Font.Height + px(6));
             _referenceStatus.Padding = new Padding(px(10), 0, px(8), 0);
             _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
 
-            _composer.Padding = new Padding(px(10), px(6), px(10), px(8));
-            _composerTitle.Height = px(28);
-            _composerFooter.Padding = new Padding(0, px(8), 0, 0);
-            _composerFooter.Height = px(48);
+            _composer.Padding = new Padding(px(10), px(compactHeight ? 3 : 6), px(10), px(compactHeight ? 4 : 8));
+            _composerTitle.Height = Math.Max(px(compactHeight ? 22 : 28), _composerTitle.Font.Height + px(3));
+            _composerFooter.Padding = new Padding(0, px(compactHeight ? 4 : 8), 0, 0);
+            _composerFooter.Height = px(compactHeight ? 32 : 48);
             _ctxInfo.Padding = new Padding(px(10), 0, px(4), 0);
             foreach (var action in new[] { _referenceAttach, _referenceModel, _btnSend })
                 action.Width = Math.Max(px(88), TextRenderer.MeasureText(action.Text, action.Font).Width + px(14));
             _composer.Height = _composer.Padding.Vertical + _composerTitle.Height + _composerFooter.Height +
-                Math.Max(px(90), _input.Inner.Font.Height * 3 + 12);
+                Math.Max(px(compactHeight ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
         }
 
         private void RefreshCore()
@@ -782,6 +784,7 @@ namespace DeskBox.UI.Views
             private class Measurement { public string Content, Error; public int Height; }
             private int _scroll;
             private int _contentH;
+            private int _lastHeight;
             private Palette _p;
             public bool UseCardSurface;
             private System.Windows.Forms.Timer _cursorTimer;
@@ -852,10 +855,12 @@ namespace DeskBox.UI.Views
 
             protected override void OnResize(EventArgs e)
             {
+                bool followLatest = _scroll >= Math.Max(0, _contentH - _lastHeight) - 3;
+                _lastHeight = Height;
                 base.OnResize(e);
                 _measurements.Clear();
                 Rebuild();
-                _scroll = Math.Min(_scroll, MaxScroll);
+                _scroll = followLatest ? MaxScroll : Math.Min(_scroll, MaxScroll);
             }
 
             protected override void OnMouseWheel(MouseEventArgs e)

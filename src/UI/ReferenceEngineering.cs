@@ -32,13 +32,13 @@ namespace DeskBox.UI
             scroll.Controls.Add(grid);
 
             var tasks = BuildDashboardSection("task", "tasks", "今日与近期待办", "查看任务", "tasks",
-                new[] { "任务", "截止", "优先级" }, new[] { 410, 125, 45 });
+                new[] { "任务", "截止", "优先级" }, new[] { 350, 180, 50 });
             var issues = BuildDashboardSection("issue", "issues", "未关闭问题", "查看现场事件", "incidents",
                 new[] { "事件", "设备", "状态" }, new[] { 415, 125, 60 });
             var files = BuildDashboardSection("files", "files", "最近变更文件", "查看工程资料", "search",
-                new[] { "工程文件", "修改时间" }, new[] { 410, 165 });
+                new[] { "工程文件", "修改时间" }, new[] { 350, 225 });
             var recent = BuildDashboardSection("activity", "activity", "最近工作", null, null,
-                new[] { "最近工作", "时间" }, new[] { 410, 165 });
+                new[] { "最近工作", "时间" }, new[] { 350, 225 });
             tasks.List.RowActivated += delegate { Navigate("tasks"); };
             issues.List.RowActivated += delegate { Navigate("incidents"); };
             files.List.RowActivated += delegate

@@ -546,6 +546,7 @@ public static class V5ContextAcceptance
             var attach = Find(workspace, "ai-compose-attach");
             var model = Find(workspace, "ai-compose-model");
             var welcome = Find(workspace, "ai-empty-state");
+            var messageBoard = Find(workspace, "ai-message-board");
             var areas = new[] { input, send, attach, model }.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
             var boundary = composer.RectangleToScreen(composer.ClientRectangle);
             var page = Find(workspace, "page-ai");
@@ -556,8 +557,14 @@ public static class V5ContextAcceptance
                 areas.SelectMany((area, index) => areas.Skip(index + 1)
                     .Select(other => !area.IntersectsWith(other))).All(clear => clear),
                 "composer input, send, attachment and model controls fit without overlap");
-            Check(welcome.Visible && Descendants(welcome).OfType<Label>().Any(label => label.Visible && !string.IsNullOrWhiteSpace(label.Text)),
-                "empty conversation offers visible guidance");
+            var boardBounds = messageBoard.RectangleToScreen(messageBoard.ClientRectangle);
+            var guidance = Descendants(welcome).OfType<Label>().Where(label => !string.IsNullOrWhiteSpace(label.Text)).ToArray();
+            Check(messageBoard.Height >= input.Font.Height * 4 && !boardBounds.IntersectsWith(boundary) &&
+                page.RectangleToScreen(page.ClientRectangle).Contains(boardBounds),
+                "short window leaves at least four readable lines for conversation results above the composer");
+            Check(welcome.Visible && guidance.Length == 2 && guidance.All(label => label.Visible &&
+                boardBounds.Contains(label.RectangleToScreen(label.ClientRectangle))),
+                "empty conversation guidance is fully inside the visible message area");
             CaptureWindow(form, Path.Combine(output, "ai-compose-empty-dpi" + dpi + ".png"));
             input.Text = "synthetic draft";
             input.SelectionStart = input.TextLength;
@@ -570,6 +577,11 @@ public static class V5ContextAcceptance
                 message.Content.Contains("工程值=50")), "local Agent command via composer Enter", true);
             Check(input.Text.Length == 0 && !welcome.Visible, "successful send clears the editor and dismisses empty guidance");
             CaptureWindow(form, Path.Combine(output, "ai-compose-result-dpi" + dpi + ".png"));
+            var paintedBubbles = ((System.Collections.IEnumerable)Field(messageBoard, "_bubbles")).Cast<object>();
+            var reply = paintedBubbles.SingleOrDefault(bubble =>
+                ((ChatMessage)bubble.GetType().GetField("Message").GetValue(bubble)).Role == "assistant");
+            Check(reply != null && messageBoard.ClientRectangle.Contains((Rectangle)reply.GetType().GetField("Rect").GetValue(reply)),
+                "the completed local reply fits in the visible message area");
         }
         finally { form.Bounds = previousBounds; }
     }
