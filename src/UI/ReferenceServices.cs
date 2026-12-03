@@ -24,6 +24,17 @@ namespace DeskBox.UI
             DarkButton allFiles = null, currentProject = null;
             if(id=="ai")
             {
+                var heading = page.Controls[0];
+                var title = heading.Controls["engineering-page-title"];
+                var hint = heading.Controls.OfType<Label>().Single(label => label != title);
+                Action sizeHeading = () =>
+                {
+                    bool compactHeight = page.ClientSize.Height < WorkbenchPixels(500);
+                    hint.Visible = !compactHeight;
+                    heading.Height = compactHeight ? title.Bottom + WorkbenchPixels(4) : WorkbenchPixels(62);
+                };
+                page.Resize += delegate { sizeHeading(); };
+                sizeHeading();
                 toolbar.WrapContents = true;
                 toolbar.AutoSize = true;
                 toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;

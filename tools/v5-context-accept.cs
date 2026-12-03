@@ -580,8 +580,9 @@ public static class V5ContextAcceptance
             var paintedBubbles = ((System.Collections.IEnumerable)Field(messageBoard, "_bubbles")).Cast<object>();
             var reply = paintedBubbles.SingleOrDefault(bubble =>
                 ((ChatMessage)bubble.GetType().GetField("Message").GetValue(bubble)).Role == "assistant");
-            Check(reply != null && messageBoard.ClientRectangle.Contains((Rectangle)reply.GetType().GetField("Rect").GetValue(reply)),
-                "the completed local reply fits in the visible message area");
+            var replyBounds = reply == null ? Rectangle.Empty : (Rectangle)reply.GetType().GetField("Rect").GetValue(reply);
+            Check(!replyBounds.IsEmpty && messageBoard.ClientRectangle.Contains(replyBounds),
+                "the completed local reply fits in the visible message area (reply " + replyBounds + ", board " + messageBoard.ClientRectangle + ")");
         }
         finally { form.Bounds = previousBounds; }
     }

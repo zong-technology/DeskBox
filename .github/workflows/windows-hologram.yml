@@ -219,14 +219,22 @@ jobs:
           & .\dist\v5-stream-accept.exe | Tee-Object dist\v5-qa\stream-accept.log
           if ($LASTEXITCODE -ne 0) { throw 'Project streaming acceptance failed' }
           $display = @([DeskBoxCIDisplay]::GetSystemMetrics(0),[DeskBoxCIDisplay]::GetSystemMetrics(1))
+          function Invoke-ContextAcceptance([int]$dpi) {
+            $receipt = "dist\v5-qa\context-accept-${dpi}.log"
+            & .\dist\v5-context-accept.exe .\dist\v5-qa $dpi | Tee-Object $receipt
+            $exitCode = $LASTEXITCODE
+            $summary = Get-Content -LiteralPath $receipt -Tail 1
+            if ($exitCode -ne 0 -or $summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
+              throw "Engineering OS project context or UI acceptance failed at ${dpi} DPI (exit $exitCode). $summary"
+            }
+          }
           foreach ($resolution in @(@(3840,2160),@(2560,1440))) {
             $result = [DeskBoxCIDisplay]::SetSize($resolution[0],$resolution[1])
             Write-Output ("Display request " + ($resolution -join 'x') + " returned " + $result)
             if ($result -eq 0) { break }
           }
           try {
-            & .\dist\v5-context-accept.exe .\dist\v5-qa 96 | Tee-Object dist\v5-qa\context-accept-96.log
-            if ($LASTEXITCODE -ne 0) { throw 'Engineering OS project context or UI acceptance failed at 96 DPI' }
+            Invoke-ContextAcceptance 96
             if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
               $scale = $null
               try { $scale = [DeskBoxCIDisplay]::ReadScale() } catch { Write-Output ("BLOCKED DPI matrix: " + $_.Exception.Message) }
@@ -238,8 +246,7 @@ jobs:
                   if ($result -ne 0) { Write-Output "BLOCKED DPI ${dpi}: display request returned $result"; continue }
                   try {
                     Start-Sleep -Milliseconds 750
-                    & .\dist\v5-context-accept.exe .\dist\v5-qa $dpi | Tee-Object ("dist\v5-qa\context-accept-" + $dpi + ".log")
-                    if ($LASTEXITCODE -ne 0) { throw ("Engineering OS project context or UI acceptance failed at " + $dpi + " DPI") }
+                    Invoke-ContextAcceptance $dpi
                   } finally {
                     if ([DeskBoxCIDisplay]::SetScale($scale, $scale.Current) -ne 0) { throw 'Failed to restore runner scale' }
                   }
@@ -256,6 +263,17 @@ jobs:
           path: dist/v5-qa/
           if-no-files-found: ignore
           retention-days: 7
+      - name: Require passing results from each attempted native DPI
+        shell: powershell
+        run: |
+          $reports = @(Get-ChildItem -LiteralPath dist\v5-qa -Filter 'context-accept-*.log')
+          if ($reports.Name -notcontains 'context-accept-96.log') { throw 'Missing native 96 DPI acceptance report.' }
+          foreach ($report in $reports) {
+            $summary = Get-Content -LiteralPath $report.FullName -Tail 1
+            if ($summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
+              throw "Native acceptance did not pass in $($report.Name). $summary"
+            }
+          }
       - name: Assemble the native animated preview
         shell: powershell
         run: .\tools\render-hologram-preview.ps1
