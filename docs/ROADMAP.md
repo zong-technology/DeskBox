@@ -1,5 +1,7 @@
 # DeskBox 开发路线
 
+当前进入产品恢复。常规新增功能计划暂停，开发顺序以 [Recovery R0–R4](RECOVERY-ROADMAP.md) 为准。下表保留历史阶段背景。
+
 当前开发与验收基线见[项目状态](PROJECT_STATE.md)，各版本范围、顺序与验收条件以 [V5 开发路线](V5-DEVELOPMENT-ROADMAP.md)为详细记录。更早的规划随历史文档保留。
 
 | 阶段 | 范围 |

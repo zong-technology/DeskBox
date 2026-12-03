@@ -211,3 +211,18 @@ Windows 受测源码 `dc9474857f3d498654b2ec459b2f3b0b61abdd89`。96、120、144
 | GitHub 外层 ZIP | `60853cb25ac7788060a87f25d708b414809dcfde0b46ffc8fec31f42c902cadf` |
 
 [下载候选包](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672455620) · [界面日志和原生截图](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265)
+
+## Recovery R0.2 候选 SHA-256
+
+Windows 受测源码 `cfb5ad33218d4f5925c19928a116020f6fa9e481`，版本 `5.0.0-recovery.r0.2`，由 Recovery 分支独立构建。安装报告记录 85 项检查，并将运行中的 EXE 和构建按 SHA-256 匹配。便携包中的程序也是同一 EXE。构建及完成后归档的报告分开追踪。 [R0.2 行为回归与性能](RECOVERY-ACCEPTANCE.md)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `681308d051ea5ea32cbaad171ef1128bf3b87a482c6adf67c8b801415d801a9c` |
+| `DeskBox-5.0.0-recovery.r0.2-Setup.exe` | `d034cb453f38daee2ee6b444fd48c36bf409eb13101a537adcd26b91397416f4` |
+| `DeskBox-5.0.0-recovery.r0.2-Portable.zip` | `cfe22730a2177a30a385cfa59be107a400e1449c96e149e4106a5379448ea1f9` |
+| GitHub 外层 ZIP | `fd9e997bf9c44652aca9424e43a5935fe8540e01086df0d009aa74c17f79fb5c` |
+
+[下载候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) · [原生运行](https://github.com/zong-technology/DeskBox/actions/runs/47127016557) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15733407327)
+
+较早的 R0.1 候选为 `af876da80f36bf9563efc9136cfc88778d701b14`，安装报告与外层 ZIP 已独立核验。后续修复隔离目录筛选编辑按键，并增补浅色路线检查。 [R0.1 Windows 证据](https://github.com/zong-technology/DeskBox/actions/runs/47074222405)

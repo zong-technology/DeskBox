@@ -4,7 +4,7 @@ DeskBox 面向制药设备自动化、PLC、DCS、现场调试与验证工程师
 
 alpha.2 版交接包含桌面文字 Agent、第三方 MCP、本机 TIA MCP 与现有工程导航。第三方 MCP 供操作者按项目注册、发现和人工执行只读工具。Agent 使用 DeskBox 已注册的工具和现有工程权限。项目的外部 AI 权限与 MCP 服务授权分别配置。
 
-现有 WinForms 保留。后续表现层重构可以复用业务入口、业务状态和标识。功能及服务接口在 beta.1 冻结后交给视觉设计阶段。
+现有 WinForms 保留。表现层整改复用业务入口、权限、状态和稳定标识。从 Recovery R0 开始同步复核界面和实际操作，按 R1–R4 的计划分模块实施，以用户确认的高保真方向为准。 [一级页面布局约束](../RECOVERY-ROADMAP.md#页面方案的任务与布局约束) · [Windows 证据](../RECOVERY-ACCEPTANCE.md)
 
 [功能清单](FEATURE-INVENTORY.md) · [导航](NAVIGATION-MAP.md) · [验收](ACCEPTANCE-CRITERIA.md)
 

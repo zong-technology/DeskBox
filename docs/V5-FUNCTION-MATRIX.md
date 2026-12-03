@@ -1,5 +1,7 @@
 # DeskBox V5 功能矩阵
 
+Recovery 期间的历史对照、优先级和修复状态见 [新旧功能矩阵](RECOVERY-FUNCTION-MATRIX.md)。本文件保留各 V5 功能的交付与验收记载。
+
 alpha.6 和 alpha.5 表记录最新工程增量，alpha.4、alpha.3 与 alpha.2 保留各阶段历史状态。历史基线与 alpha.1 条目保留供追溯。VERIFIED 表示在列出的环境经验证，IMPLEMENTED 表示已经接通，PARTIAL 表示覆盖不完整，BLOCKED 表示受测试环境限制。MISSING、UI_ONLY、MOCK、BROKEN 用于记录缺少实现、仅有界面、回归夹具或缺陷。
 
 ## V5.0-alpha.5 仪表资产首批增量

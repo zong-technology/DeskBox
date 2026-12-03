@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- Recovery R0.2 在独立分支暂停原定新增功能。AI 新对话可立即输入，驾驶舱定位所选任务或事件，工程桌面按项目显示最近文件。Ctrl+F 聚焦桌面筛选，输入中的文本编辑与文件快捷键按焦点处理。已核对 Windows 安装、回退和深浅色页面。 [R0 审查](docs/RECOVERY-AUDIT.md) · [验收和下载](docs/RECOVERY-ACCEPTANCE.md)
+
 - alpha.6.4 修复实机反馈中的 AI 输入区和工程驾驶舱。按窗口高度保留多行输入和回复空间，空任务区按内容收缩，长事件可在页面内阅读。每档原生 DPI 的检查日志须通过后才开始打包。 [三档 DPI 日志与截图](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265)
 
 - alpha.6.3 支持项目本机文件变化触发检索预演。显式启停、合并连续变化，并在回执显示触发来源。 [项目文件触发](docs/V5-ALPHA6-FILE-TRIGGERS.md)

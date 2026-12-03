@@ -1,20 +1,25 @@
-# 桌匣 DeskBox · Windows 桌面管理器（原生软件）
+# 桌匣 DeskBox · 智能桌面与 AI 工程工作台
 
-面向自动化与制药设备工程的 Windows 工作台：智能桌面、项目验证进度、文件与文档搜索、AI&SI 和场景上下文面板。
+面向自动化、系统及制药设备工程师的 Windows 智能桌面与 AI 工程工作台。使用项目上下文浏览真实文件、查找工程资料、执行获授权的工具和开展 TIA 离线分析。
 
 - **原生程序**：C# WinForms，`.NET Framework 4.8`，主程序无需 Node 或 .NET Core；AI 文档扩展需要 Python 运行时及解析库，详见文档技能说明。
-- **接管桌面**：隐藏系统桌面图标，由 DeskBox 绘制自己的图标层；退出或取消接管时自动恢复。
+- **桌面接管**：由 DeskBox 绘制桌面文件层。取消接管或正常退出时恢复系统图标。
 - **可靠数据目录**：优先 `DESKBOX_HOME`，其次 `D:\DeskBox\data\`；D 盘不可写时回退 `%LOCALAPPDATA%\DeskBox\data`。
 
-## V5 Engineering OS 候选版
+## Windows 下载与开发状态
 
-开发分支 `codex/deskbox-v5-p0` 的 alpha.5.1 增加当前项目的仪表校准到期提醒，可从通知直接查看到期仪表。V5 已提供仪表、统一 Tag、制药验证工作台、PLC 和 FHX 离线资料，以及受控 Agent／MCP。
+| 版本或分支 | 用途 |
+| --- | --- |
+| [Recovery R0.2 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) | 当前 Windows 验收通过的恢复候选。GitHub 登录后下载 ZIP，内有 R0.2 安装器、便携版及 SHA-256。 |
+| [V5 alpha.6.4 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) | 原 V5 开发分支的已验收基准。用于对照和必要时回退。 |
+| [Windows 历史安装包](https://github.com/zong-technology/DeskBox/releases/tag/v4.3.0-alpha.3) | V4.3 alpha.3 公开预发行，含安装报告与 TIA 截图。 |
+| [产品恢复分支](https://github.com/zong-technology/DeskBox/tree/codex/deskbox-v5-recovery) | Recovery 审查和分阶段整改。当前候选及实测证据查阅[项目状态](docs/PROJECT_STATE.md)。 |
 
-[仪表及校准提醒](docs/V5-ALPHA5-INSTRUMENTS.md#alpha51-校准到期提醒) · [制药验证操作指南](docs/V5-ALPHA4-GUIDE.md) · [版本路线图](docs/V5-DEVELOPMENT-ROADMAP.md)
+Windows 10/11 x64 和 .NET Framework 4.8+。安装器未签名。先从托盘退出旧程序，升级时选择原目录。依据随包说明校验哈希并使用安装回退入口。 [安装与升级](docs/WINDOWS-INSTALL.md)
 
-通过 Codex Cloud 持续开发时，从仓库指令和当前状态恢复开发上下文。历史阶段说明保留在各版本文档。 [仓库指令](AGENTS.md) · [通用开发规范 V2.0](docs/DEVELOPMENT_RULES.md) · [当前项目状态](docs/PROJECT_STATE.md)
+开发从[仓库规则](AGENTS.md)和[项目状态](docs/PROJECT_STATE.md)恢复。 [恢复审查](docs/RECOVERY-AUDIT.md) · [分阶段路线](docs/RECOVERY-ROADMAP.md) · [真实验收](docs/RECOVERY-ACCEPTANCE.md)
 
-## V2.1 Foundation Preview
+## 历史版说明与参考界面
 
 新增操作说明：[多项目验证进度](docs/多项目验证进度使用说明.md)、[手机配对与同步](docs/手机配对与同步说明.md)。
 
@@ -24,7 +29,7 @@ AI&SI 的「全息 AI 通话」现在直接在软件内进入沉浸投影，只�
 
 ![沉浸全息界面原生渲染预览](docs/quantum-native.png)
 
-最新验证版本与启动路径：[当前版本说明](docs/LATEST-REVIEW.md)。不同路径的旧进程必须从托盘退出后，才能加载新程序功能。
+历史发布与启动记录见[旧版说明](docs/LATEST-REVIEW.md)。不同路径的旧进程必须从托盘退出后，才能加载新程序功能。
 
 面向自动化、DCS、Siemens PLC、系统工程与制药设备验证工作：
 
@@ -37,7 +42,7 @@ AI&SI 的「全息 AI 通话」现在直接在软件内进入沉浸投影，只�
 - AI 确定性工具：量程计算、S7 地址、Modbus Float、验证模板，不依赖模型心算。
 - Cyber 工程矩阵主题：深色青蓝仪表风格，自适应 1080p/2K 主屏。
 
-![界面](shots/native/final-grid.png)
+[历史原生界面归档](https://github.com/zong-technology/DeskBox/actions/runs/43732494072/artifacts/14168239002) · [Recovery 原生截图索引](docs/RECOVERY-ACCEPTANCE.md#windows-原生界面)
 
 ## 功能
 
@@ -45,7 +50,7 @@ AI&SI 的「全息 AI 通话」现在直接在软件内进入沉浸投影，只�
 |---|---|
 | 分类整理 | 9 个内置分类（文档/图片/视频/音频/程序/压缩包/快捷方式/文件夹/其他）按扩展名自动归类；可新建、重命名、换色、拖拽排序、右键删除 |
 | 归入分类 | 拖动图标到左侧分类即归类；右键 →「移动到分类」；支持 Ctrl 点选 / Ctrl+A 多选后批量操作 |
-| 隐藏与显示 | 右键或 `Delete` 隐藏（默认只改 DeskBox，不动文件）；设置里可切「同时写 Windows 隐藏属性」；侧栏「已隐藏」一键查看/恢复 |
+| 隐藏、恢复与回收 | 智能桌面右键菜单分别提供隐藏与移动到回收站。已隐藏项可从桌面入口恢复。画板内 `Delete` 调用回收站，回收前显示确认。 |
 | 多视图 | 网格 / 列表 / 紧凑 三视图（顶栏按钮循环切换），名称·时间·大小·类型排序，图标 40–96px 可调，搜索框实时过滤 |
 | 时间日期 | 大号时钟（24/12 小时制、秒可关）、`2026年10月29日 周四`、时区 `UTC+08:00 · 北京` |
 | 天气定位 | Open-Meteo 实时天气 + 6 日预报，自动定位/手动城市，`实时 / 缓存 / 离线示意` 三种来源标记，断网自动降级 |
@@ -53,26 +58,20 @@ AI&SI 的「全息 AI 通话」现在直接在软件内进入沉浸投影，只�
 | 日志 | 扫描、隐藏、显示、归类、打开、任务、设置全部落盘 `logs.jsonl`，卡片实时刷新，可一键清空 |
 | 托盘 | 隐藏/显示 DeskBox、接管桌面图标开关、开机自启开关、刷新桌面、设置、退出（自动恢复系统图标） |
 
-![列表视图](shots/native/view-list.png)
-![紧凑视图](shots/native/view-compact.png)
-![设置](shots/native/settings.png)
-
-## 安装与运行
+## 历史安装证据与本地构建
 
 在左侧打开「博图 AI 工程师」，点击「输入工程需求」开始。V4.2.2 增加经人工批准的 SCL 离线写入路径、可保存布局和工程语音暂停与继续。真实 V20 工程闭环待持证 Windows 和授权工程验证。[Windows 预览安装包](https://github.com/zong-technology/DeskBox/releases/tag/v4.2.2-tia.3) · [逐项验收](docs/TIA-V422-ACCEPTANCE.md)
 
 本地一键更新打包：Windows 双击 `build-update.cmd`；iPhone 在 Mac 运行 `bash tools/release-ios.sh`。日常更新不依赖 Actions 云端额度，见[本地构建与低成本更新](docs/LOCAL-RELEASE.md)。
 
-最新测试版：[Windows 测试版 13 安装包](https://github.com/zong-technology/DeskBox/releases/tag/v2.1.0-hologram.13) 和 [iPhone 0.11.0 IPA（build 12）](https://github.com/zong-technology/DeskBox/releases/tag/v0.11.0-mobile-hologram) 均已发布。手机文字 AI 和全息 AI 可独立连接模型，不需要电脑版在线；支持手机任务、问题及附件操作，工具结果继续默认折叠。所有 AI 新增「本地隔离 / 网络开放」，分别保存配置和对话，电脑目录授权也分别保存；本地暂停 AI 联网及设备同步，业务任务、项目仍共用。电脑文件和工作流为可选能力，需要在线电脑及原有授权。手机离线生成另需 iOS 26+、支持且启用 Apple Intelligence 的设备；不满足时明确提示，不回退云端。见 [环境设置说明](docs/AI-ENVIRONMENTS.md) 与 [本轮验收记录](docs/AI-ENVIRONMENT-RELEASE-REVIEW.md)。
+历史 V2 语音版和 iPhone 预览可在其发布页查看。手机文字 AI 和全息 AI 可独立连接已配置模型，电脑文件和工作流需连接已授权电脑。离线生成要求 iOS 26+ 及支持并启用 Apple Intelligence 的设备。 [Windows V2.1.0-hologram.13](https://github.com/zong-technology/DeskBox/releases/tag/v2.1.0-hologram.13) · [iPhone 0.11.0 IPA（build 12）](https://github.com/zong-technology/DeskBox/releases/tag/v0.11.0-mobile-hologram) · [AI 环境设置](docs/AI-ENVIRONMENTS.md) · [历史验收](docs/AI-ENVIRONMENT-RELEASE-REVIEW.md)
 
-Windows 10/11 x64 需 .NET Framework 4.8+；先从托盘退出旧版，升级时选择原目录。安装包保留数据、备份旧 EXE 并提供回退入口。详见 [Windows 安装升级说明](docs/WINDOWS-INSTALL.md)。当前安装包未签名。
-
-仓库已公开，标准 GitHub Windows/macOS 云端构建已恢复，后续仍手动触发，见[构建流程](docs/LOCAL-RELEASE.md)。最新功能源码在 [feat/holographic-ai-call](https://github.com/zong-technology/DeskBox/tree/feat/holographic-ai-call)，尚未合入 main；下载源码时请选该分支。
+历史全息语音分支为 `feat/holographic-ai-call`。当前 Recovery 及已有开发分支参见[项目状态](docs/PROJECT_STATE.md)。 [Windows 与 macOS 构建流程](docs/LOCAL-RELEASE.md)
 
 重新构建 / 换机器安装：
 
 ```powershell
-cd D:\桌面\SureHand_Project\Deepseek\deskbox
+# 从 DeskBox 源码根目录运行
 powershell -ExecutionPolicy Bypass -File build.ps1 -OutDir dist     # 编译 -> dist\DeskBox.exe
 powershell -ExecutionPolicy Bypass -File install.ps1 -InstallDir D:\DeskBox   # 复制到 D 盘 + 快捷方式（可选 -AutoStart）
 powershell -ExecutionPolicy Bypass -File uninstall.ps1 -InstallDir D:\DeskBox # 卸载（-Purge 连数据一起删）

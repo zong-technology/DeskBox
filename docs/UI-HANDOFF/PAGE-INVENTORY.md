@@ -3,8 +3,9 @@
 | 宿主 / 入口 | 实际表现层 | 现有内容与设计交接 |
 | --- | --- | --- |
 | 全局工作区 | `ReferenceWorkspace` / `MainForm` | 项目选择器、工作模式、一级模块、各模块的二级入口。 |
-| 工程驾驶舱 | `ReferenceWorkspace.BuildEngineeringDashboard` | 空任务等以紧凑区域显示。选中记录可查看完整详情，Enter 打开来源。 |
-| AI 工程中心的工程会话 | `ChatView` | 会话列表、消息输出和常驻多行输入区。输入区含附件、模型和发送。会话状态、停止和执行记录各自提供入口。兼容经典工作台。 |
+| 智能桌面 | `MainForm.BuildReferenceDesktop` | 文件画板处理真实 Windows 文件。Ctrl+F 聚焦可见筛选框。工程模式按项目展示最近文件和待办，普通桌面保留通用本机历史。 |
+| 工程驾驶舱 | `ReferenceWorkspace.BuildEngineeringDashboard` | 空任务紧凑显示。选中任务或事件后，Enter 跳到同一 ProjectId 下的原记录并在目标页选中。最近文件须校验当前项目的访问范围。 |
+| AI 工程中心的工程会话 | `ChatView` | 空会话上方是可直接输入的多行编辑器，已有消息时移到下方。附件、模型、发送、停止和执行记录分属已有入口。同项目各会话草稿在当前运行中独立。 |
 | 工程会话中的执行记录 | `AgentTasksForm` | 按项目、AI 环境读取最近任务，选择查看步骤，刷新，停止所选活动任务。 |
 | AI 工程中心的 MCP 管理 | `McpCenterView` | 本机 TIA 策略、一个私有进程探测、回执及第三方管理入口。 |
 | 第三方 MCP | `McpGatewayForm` | 选服务、注册、编辑、启停、探测、工具目录、Schema、逐工具授权、参数、调用、取消及历史。 |

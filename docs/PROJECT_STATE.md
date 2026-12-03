@@ -2,11 +2,11 @@
 
 ## 开始开发前
 
-先按[仓库指令](../AGENTS.md)核对当前分支、工作区与远端。当前活跃开发分支为 `codex/deskbox-v5-p0`。以下为最近一次核实的状态，后续以最新有效提交和对应验收记录更新。验收通过的构建与随后补录的文档分别追踪。
+先按[仓库指令](../AGENTS.md)核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。恢复候选先与已有项目和文件操作对照，再更新 Windows 构建及验收证据。以下保留恢复前的 Windows 可回退基准。
 
 | 项目 | 已核实状态 |
 | --- | --- |
-| 最新验收版本 | `5.0.0-alpha.6.4` AI 输入区与工程驾驶舱，WinForms / .NET Framework 4.8 |
+| 恢复前验收基准 | `5.0.0-alpha.6.4` AI 输入区与工程驾驶舱，WinForms / .NET Framework 4.8 |
 | 功能实现提交 | `2c3c27b`、`8ae5779`、`612bf2b` |
 | Windows 受测源码 | `612bf2b0c7707d0c00c11cc61911589f0d2f8bd2` |
 | Windows 构建与验收 | 原生应用 138 项、安装升级及回退 85 项、文件触发 18 项、项目工作流 25 项、全局工作流 23 项通过 |
@@ -19,6 +19,12 @@
 Windows 云测试使用单屏和合成工程资料。1366×768、1600×900、1920×1080 窗口已采集。2K、4K、200% 缩放、多屏及便携包独立启动仍待实测。 [验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
+
+## Recovery R0
+
+- 审查 V2.1、可取得的 V3 与 V4.0–V4.3 源码和证据、V5 alpha.1–6.4。共登记 28 项，高 15 项、中 13 项。 [审查](RECOVERY-AUDIT.md) · [新旧功能](RECOVERY-FUNCTION-MATRIX.md)
+- 当前 Recovery 候选为 `5.0.0-recovery.r0.2`，Windows 受测源码 `cfb5ad33218d4f5925c19928a116020f6fa9e481`。`af876da` 与 `cfb5ad3` 修复工程桌面项目隔离、桌面筛选编辑、AI 新对话输入和驾驶舱记录定位。 [安装器和便携包](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) · [Windows 验收与适用范围](RECOVERY-ACCEPTANCE.md)
+- 后续优先恢复智能桌面、搜索、软件快速入口、AI 执行回执以及 TIA 离线工作流。正式布局重排前提交高保真预览供选择。 [恢复路线](RECOVERY-ROADMAP.md)
 
 ## alpha.5 仪表资产首批增量
 
