@@ -718,7 +718,10 @@ namespace DeskBox.UI
 
         private UserControl _referenceDesktop;
         private Panel _referenceFilePanel, _referenceRight, _referenceContext, _desktopShelf;
-        private Label _referencePath, _referenceProject, _referenceProjectDetail;
+        private Label _referencePath, _referenceProject, _referenceProjectDetail, _referenceFileTitle;
+        private TableLayoutPanel _referenceDesktopGrid;
+        private DarkButton _referenceDetailsToggle;
+        private bool _referenceDetailsOpen;
         private readonly Label[] _referenceTaskNames = new Label[3], _referenceTaskDetails = new Label[3];
         private readonly Panel[] _referenceTaskRows = new Panel[3];
         private DarkList _referenceRecent;
@@ -736,16 +739,23 @@ namespace DeskBox.UI
             {
                 _referenceDesktop = new UserControl { Dock = DockStyle.Fill, BackColor = Palette.Bg };
                 var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+                _referenceDesktopGrid = grid;
                 grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68));
                 grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
                 grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
                 grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 142));
-                grid.Resize += delegate { grid.RowStyles[1].Height = grid.Width >= 1400 ? 220 : 132; };
+
 
                 _referenceFilePanel = new ReferenceCard(Palette) { Dock = DockStyle.Fill, BackColor = Palette.CardBg,
                     Padding = new Padding(10), Margin = new Padding(0, 0, 12, 12) };
-                var fileTitle = DesktopText("工程桌面", 12, true);
-                fileTitle.Height = 27;
+                _referenceFileTitle = DesktopText("", 12, true);
+                _referenceFileTitle.Dock = DockStyle.Fill;
+                _referenceDetailsToggle = DesktopAction("desktop-toggle-details", "展开详情", () => SetDesktopDetails(!_referenceDetailsOpen));
+                _referenceDetailsToggle.Dock = DockStyle.Right;
+                var fileHeading = new Panel { Dock = DockStyle.Top };
+                fileHeading.Height = Math.Max(_referenceFileTitle.PreferredHeight, _referenceDetailsToggle.Height) + 4;
+                fileHeading.Controls.Add(_referenceFileTitle);
+                fileHeading.Controls.Add(_referenceDetailsToggle);
                 _referencePath = DesktopText("", 9, false);
                 _referencePath.Height = 26;
                 _referencePath.Cursor = Cursors.Hand;
@@ -788,7 +798,7 @@ namespace DeskBox.UI
                 pathAndFilter.Controls.Add(filter);
                 _referenceFilePanel.Controls.Add(toolbar);
                 _referenceFilePanel.Controls.Add(pathAndFilter);
-                _referenceFilePanel.Controls.Add(fileTitle);
+                _referenceFilePanel.Controls.Add(fileHeading);
 
                 _referenceRight = new ReferenceCard(Palette) { Dock = DockStyle.Fill, BackColor = Palette.CardBg,
                     Margin = new Padding(0, 0, 0, 12) };
@@ -798,7 +808,7 @@ namespace DeskBox.UI
                 var taskHeading = DesktopText("待办", 10, true);
                 taskHeading.Padding = new Padding(0, 8, 0, 0);
                 var aiBar = new Panel { Dock = DockStyle.Top, Height = 49, Padding = new Padding(0, 8, 0, 0) };
-                var ai = new DesktopActionCard("打开 AI 助手", "\uE99A", "") { Dock = DockStyle.Left, Width = 148, Palette = Palette };
+                var ai = new DesktopActionCard("打开 AI 助手", "\uE99A", "") { Name = "desktop-open-ai", AccessibleName = "打开 AI 助手", Dock = DockStyle.Fill, Palette = Palette };
                 ai.Click += delegate { SwitchView("ai"); };
                 aiBar.Controls.Add(ai);
                 _referenceContext.Controls.Add(aiBar);
@@ -863,7 +873,13 @@ namespace DeskBox.UI
                 grid.Controls.Add(_referenceRight, 1, 0);
                 grid.Controls.Add(lower, 0, 1);
                 grid.SetColumnSpan(lower, 2);
+                grid.Resize += delegate
+                {
+                    grid.RowStyles[1].Height = grid.Width >= 1400 ? 220 : 132;
+                    LayoutDesktopDetails();
+                };
                 _referenceDesktop.Controls.Add(grid);
+                LayoutDesktopDetails();
             }
             if (_desktopHost.Parent != _referenceFilePanel)
             {
@@ -879,6 +895,26 @@ namespace DeskBox.UI
             _board.UseReferenceDesktop(ReferenceEngineering);
             RefreshReferenceDesktop();
             return _referenceDesktop;
+        }
+
+        private void SetDesktopDetails(bool open)
+        {
+            _store.Settings.ReferenceDesktopDetails = open;
+            LayoutDesktopDetails();
+            _store.SaveSettingsOnly();
+            if (open) ShowReferenceDesktopSelection(_board.SelectedItems.FirstOrDefault());
+        }
+
+        private void LayoutDesktopDetails()
+        {
+            var grid = _referenceDesktopGrid;
+            bool open = _store.Settings.ReferenceDesktopDetails ?? grid.ClientSize.Width >= Dpi.D(grid, 1040);
+            _referenceDetailsOpen = open;
+            _referenceRight.Visible = open;
+            grid.ColumnStyles[0].Width = open ? 68 : 100;
+            grid.ColumnStyles[1].Width = open ? 32 : 0;
+            _referenceFilePanel.Margin = new Padding(0, 0, open ? 12 : 0, 12);
+            _referenceDetailsToggle.Text = open ? "收起详情" : "展开详情";
         }
 
         private Panel DesktopContextRow(out Label title, out Label detail)
@@ -927,6 +963,7 @@ namespace DeskBox.UI
             _referencePath.Text = folder.Parent == null ? folder.FullName :
                 folder.Root.Name + " … / " + (folder.Parent.Parent == null ? "" : folder.Parent.Name + " / ") + folder.Name;
             if (_toolTip != null) _toolTip.SetToolTip(_referencePath, _desktopPath);
+            _referenceFileTitle.Text = ReferenceEngineering ? "工程桌面" : "桌面文件";
             _referenceBack.Enabled = _btnBack.Enabled;
             _referenceUp.Enabled = _btnUp.Enabled;
             _referenceEngineeringMode.Primary = ReferenceEngineering;
@@ -962,7 +999,8 @@ namespace DeskBox.UI
 
         private void ShowReferenceDesktopSelection(DesktopItem item, bool forcePreview = false)
         {
-            var path = item == null || (!forcePreview && !_store.Settings.DesktopPreviewEnabled) ? null : item.Path;
+            if (forcePreview && !_referenceDetailsOpen) SetDesktopDetails(true);
+            var path = !_referenceDetailsOpen || item == null || (!forcePreview && !_store.Settings.DesktopPreviewEnabled) ? null : item.Path;
             if (path == null)
             {
                 _referencePreviewPath = null;

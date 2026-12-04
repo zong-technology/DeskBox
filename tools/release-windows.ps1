@@ -39,15 +39,20 @@ if (Get-Command git -ErrorAction SilentlyContinue) {
 }
 $stage = Join-Path $output 'DeskBox'
 New-Item -ItemType Directory -Path $stage | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $stage 'tools') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-document-skills.ps1') -Destination (Join-Path $stage 'tools')
 Copy-Item -LiteralPath $exe -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'docs\WINDOWS-INSTALL.md') -Destination $stage
-$manifest = [ordered]@{ Product='DeskBox'; Version=$version; SourceSHA=$source; Dirty=$dirty; BuiltAtUTC=[DateTime]::UtcNow.ToString('o'); Builder='local-windows'; Platform='Windows .NET Framework 4.8'; NativeAndInstallerVerified=[bool]$Verify; SetupIncluded=[bool]$installerAvailable; PayloadSHA256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() }
+$manifest = [ordered]@{ Product='DeskBox'; Version=$version; SourceSHA=$source; SourceCommit=$source; Dirty=$dirty; BuiltAtUTC=[DateTime]::UtcNow.ToString('o'); Builder='local-windows'; Platform='Windows .NET Framework 4.8'; NativeAndInstallerVerified=[bool]$Verify; SetupIncluded=[bool]$installerAvailable; PayloadSHA256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() }
 $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'BUILD-MANIFEST.json') -Encoding UTF8
 Copy-Item -LiteralPath (Join-Path $output 'BUILD-MANIFEST.json') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $root 'packaging\RELEASE-NOTES.md') -Destination (Join-Path $output 'RELEASE-NOTES.md')
 if (-not $Verify) { 'CANDIDATE: compiled locally; native UI, installation/upgrade and real voice calls have not been verified for these bytes.' | Add-Content -LiteralPath (Join-Path $output 'RELEASE-NOTES.md') -Encoding UTF8 }
 Compress-Archive -LiteralPath $stage -DestinationPath (Join-Path $output ('DeskBox-'+$version+'-Portable.zip'))
 Remove-Item -LiteralPath $stage -Recurse -Force
+if ($Verify) {
+    & (Join-Path $PSScriptRoot 'test-portable-launch.ps1') -Archive (Join-Path $output ('DeskBox-'+$version+'-Portable.zip')) -ExpectedPayloadHash $manifest.PayloadSHA256 -Receipt (Join-Path $output 'PORTABLE-LAUNCH.json')
+}
 $hashes = foreach ($file in Get-ChildItem -LiteralPath $output -File) { (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $file.Name }
 $hashes | Set-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') -Encoding ascii
 Write-Host ('Local release: ' + $output) -ForegroundColor Green

@@ -11,6 +11,10 @@ on:
         description: '全部检查通过后发布测试安装包（需要仓库写权限）'
         type: boolean
         default: false
+      previous_portable_run:
+        description: '可选，在同一 Windows 环境对指定既有候选归档补验便携启动'
+        type: string
+        default: ''
       comparison_release:
         description: '为已发布的 TIA 安装版发布截图对照附件，填写版本标签'
         type: string
@@ -19,6 +23,7 @@ concurrency:
   group: local-release-Windows-${{ github.ref }}
   cancel-in-progress: false
 permissions:
+  actions: read
   contents: read
 jobs:
   native:
@@ -387,6 +392,21 @@ jobs:
           Copy-Item -LiteralPath .\dist\installer-qa\installed-tia-environment.json -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-tia-dpi-*.png | Copy-Item -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-v43-*.png | Copy-Item -Destination .\dist\installer
+      - uses: actions/download-artifact@v4
+        if: inputs.previous_portable_run != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.previous_portable_run }}
+          name: DeskBox-Windows-Setup
+          path: dist/baseline-setup
+      - name: Verify the archived portable candidate
+        if: inputs.previous_portable_run != ''
+        shell: powershell
+        run: |
+          $baseline = Get-Content -Raw -LiteralPath dist/baseline-setup/BUILD-MANIFEST.json | ConvertFrom-Json
+          $archives = @(Get-ChildItem -LiteralPath dist/baseline-setup -Filter '*-Portable.zip' -File)
+          if ($archives.Count -ne 1) { throw 'Expected one portable baseline archive.' }
+          .\tools\test-portable-launch.ps1 -Archive $archives[0].FullName -ExpectedPayloadHash $baseline.PayloadSHA256 -Receipt dist/installer-qa/previous-portable-launch.json
       - name: Package verified portable distribution and checksums
         id: portable_package
         shell: powershell

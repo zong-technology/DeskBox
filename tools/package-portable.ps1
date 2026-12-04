@@ -39,7 +39,7 @@ $manifest = [ordered]@{
     Platform = 'Windows x64 / .NET Framework 4.8+'
     NativeAndInstallerVerified = $true
     PortablePayloadMatchesInstalledExecutable = $true
-    PortableStandaloneLaunchTested = $false
+    PortableLaunchReceipt = 'PORTABLE-LAUNCH.json'
     VerificationResult = $report.Result
     InstallChecks = [int]$report.Count
     NativeChecks = [int]$report.NativeChecks
@@ -56,6 +56,8 @@ $stage = Join-Path $stageRoot 'DeskBox'
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
     Copy-Item -LiteralPath $exe -Destination (Join-Path $stage 'DeskBox.exe')
+    New-Item -ItemType Directory -Path (Join-Path $stage 'tools') | Out-Null
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-document-skills.ps1') -Destination (Join-Path $stage 'tools')
     Copy-Item -LiteralPath (Join-Path $root 'docs\WINDOWS-INSTALL.md') -Destination $stage
     Copy-Item -LiteralPath (Join-Path $root 'packaging\RELEASE-NOTES.md') -Destination $stage
     $manifestJson | Set-Content -LiteralPath (Join-Path $stage 'BUILD-MANIFEST.json') -Encoding UTF8
@@ -78,6 +80,7 @@ try {
     } finally { $sha.Dispose() }
     if ($zipPayloadHash -ne $payloadHash) { throw 'Portable ZIP payload differs from the installed and verified executable.' }
     $metadataEntry = $archive.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'DeskBox/BUILD-MANIFEST.json' } | Select-Object -First 1
+    if (-not ($archive.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq 'DeskBox/tools/install-document-skills.ps1' })) { throw 'Portable ZIP is missing its documented optional document helper.' }
     if (-not $metadataEntry) { throw 'Portable ZIP is missing its build manifest.' }
     $metadataStream = $metadataEntry.Open()
     $reader = [IO.StreamReader]::new($metadataStream)
@@ -87,6 +90,9 @@ try {
     }
 } finally { $archive.Dispose() }
 
+& (Join-Path $PSScriptRoot 'test-portable-launch.ps1') -Archive $portable -ExpectedPayloadHash $payloadHash -Receipt (Join-Path $output $manifest.PortableLaunchReceipt)
+$manifest.PortableStandaloneLaunchTested = $true
+$manifestJson = $manifest | ConvertTo-Json -Depth 5
 Copy-Item -LiteralPath $exe -Destination (Join-Path $output 'DeskBox.exe') -Force
 $manifestJson | Set-Content -LiteralPath (Join-Path $output 'BUILD-MANIFEST.json') -Encoding UTF8
 $hashes = foreach ($name in @('DeskBox.exe', (Split-Path $setup -Leaf), $portableName)) {

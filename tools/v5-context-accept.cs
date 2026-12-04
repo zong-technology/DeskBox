@@ -616,6 +616,25 @@ public static class V5ContextAcceptance
             form.SwitchView("desktop");
             Pump();
             var recent = (DarkList)Find(workspace, "desktop-recent-files");
+            var detailsToggle = Find(workspace, "desktop-toggle-details");
+            var grid = (TableLayoutPanel)Field(form, "_referenceDesktopGrid");
+            var side = (Panel)Field(form, "_referenceRight");
+            var files = (Panel)Field(form, "_referenceFilePanel");
+            bool defaultOpen = grid.ClientSize.Width >= Dpi.D(grid, 1040);
+            Check(side.Visible == defaultOpen, "desktop context adapts to the available width before any explicit choice");
+            if (!side.Visible) Press(detailsToggle, Keys.Enter);
+            Pump();
+            int splitWidth = files.Width;
+            var aiShortcut = Find(side, "desktop-open-ai");
+            Check(aiShortcut.Visible && aiShortcut.Width >= TextRenderer.MeasureText(aiShortcut.Text,
+                UiKit.CachedFont("Microsoft YaHei UI", 10, FontStyle.Bold)).Width + 50, "desktop AI shortcut has room for the complete label");
+            Press(detailsToggle, Keys.Enter);
+            Pump();
+            Check(!side.Visible && files.Width > splitWidth, "collapsing desktop details gives the space to actual files");
+            CaptureWindow(form, Path.Combine(output, "recovery-r15-files-dpi" + dpi + ".png"));
+            Press(detailsToggle, Keys.Enter);
+            Pump();
+            Check(side.Visible && files.Width == splitWidth, "keyboard restores desktop project details and the original board width");
             var taskNames = (Label[])Field(form, "_referenceTaskNames");
             var filter = (TextBox)Find(workspace, "desktop-folder-filter");
             var folder = (FolderSession)Field(form, "_folderSession");
