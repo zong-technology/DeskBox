@@ -1062,6 +1062,8 @@ namespace DeskBox.UI.Views
                 _cursorTimer.Tick += delegate { if (Visible && _messages.Any(x => x.Streaming)) { _cursorOn = !_cursorOn; Invalidate(); } };
                 _cursorTimer.Start();
                 SetStyle(ControlStyles.Selectable, true);
+                AccessibleName = "对话消息";
+                TabStop = true;
             }
 
             public void ApplyPalette(Palette p) { _p = p; BackColor = p.Bg; Invalidate(); }
@@ -1097,12 +1099,21 @@ namespace DeskBox.UI.Views
             {
                 _bubbles.Clear();
                 _contentH = Pixels(12);
+                int gap = Pixels(10), lastHeight = 0;
                 using (var g = CreateGraphics())
                 {
                     foreach (var m in _messages)
-                        _contentH += Measure(g, m) + Pixels(10);
+                    {
+                        lastHeight = Measure(g, m);
+                        _contentH += lastHeight + gap;
+                    }
                 }
-                _contentH += Pixels(20);
+                if (UseCardSurface && _messages.Count != 0)
+                {
+                    // Keep the last bubble readable when the composer and status use most of a short window.
+                    _contentH += Math.Min(Pixels(20), Math.Max(0, Height - lastHeight) / 2) - gap;
+                }
+                else _contentH += Pixels(20);
             }
 
             private int MaxScroll { get { return Math.Max(0, _contentH - Height); } }
@@ -1127,6 +1138,26 @@ namespace DeskBox.UI.Views
             {
                 base.OnMouseWheel(e);
                 _scroll = Math.Max(0, Math.Min(MaxScroll, _scroll - e.Delta));
+                Invalidate();
+            }
+
+            protected override bool IsInputKey(Keys keyData)
+            {
+                var key = keyData & Keys.KeyCode;
+                return key == Keys.PageUp || key == Keys.PageDown || key == Keys.Home || key == Keys.End || base.IsInputKey(keyData);
+            }
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                switch (e.KeyCode)
+                {
+                    case Keys.Home: _scroll = 0; break;
+                    case Keys.End: _scroll = MaxScroll; break;
+                    case Keys.PageUp: _scroll = Math.Max(0, _scroll - Height); break;
+                    case Keys.PageDown: _scroll = Math.Min(MaxScroll, _scroll + Height); break;
+                    default: base.OnKeyDown(e); return;
+                }
+                e.Handled = e.SuppressKeyPress = true;
                 Invalidate();
             }
 

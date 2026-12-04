@@ -1,4 +1,4 @@
-# DeskBox 5.0.0-recovery.r1.1 · 核心体验候选
+# DeskBox 5.0.0-recovery.r1.2 · 核心体验候选
 
 ## 使用变化
 
