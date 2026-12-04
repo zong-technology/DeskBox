@@ -426,6 +426,11 @@ namespace DeskBox.UI
                 + (_cloud.Connected ? "云同步在线" : _sync.Running ? "局域网同步在线" : "同步未连接") + "   ·   Ctrl+K";
         }
 
+        internal void ShowActionStatus(string message)
+        {
+            if (_status != null) _status.Text = message;
+        }
+
         public void RefreshData(){DataChanged();}
         public void RefreshCurrentPage(){Action reload;if(_reload.TryGetValue(_current,out reload))reload();RefreshStatus();}
         public void ApplyWorkspacePalette(Palette palette)
@@ -464,7 +469,14 @@ namespace DeskBox.UI
             using(var dialog=new Form{Name=name+"-dialog",Text="DeskBox · "+title,StartPosition=FormStartPosition.CenterParent,Size=new Size(1120,760),BackColor=_p.Bg})
             {var view=_legacyFactory(name);if(view==null)return;view.Dock=DockStyle.Fill;dialog.Controls.Add(view);var baseView=view as Views.ViewBase;if(baseView!=null){baseView.ApplyPalette(_p);baseView.Activate();}if(configure!=null)configure(view);dialog.ShowDialog(this);}DataChanged();
         }
-        private void OpenPath(string path){if(!File.Exists(path)&&!Directory.Exists(path)){_status.Text="路径已不存在："+path;return;}Win32.OpenPath(path);if(File.Exists(path))_library.Touch(path);}
+        private void OpenPath(string path)
+        {
+            if (!File.Exists(path) && !Directory.Exists(path)) { ShowActionStatus("路径已不存在：" + path); return; }
+            string error;
+            if (!Win32.TryOpenPath(path, out error)) { ShowActionStatus("打开失败 · " + error); return; }
+            if (File.Exists(path)) _library.Touch(path);
+            ShowActionStatus("已请求打开 " + Path.GetFileName(path));
+        }
         private EngineerWorkspace CurrentProject(){return _projects.Current;}
         private void ShowProject(EngineerWorkspace project){_projects.SetCurrent(project.Id);Navigate("project-detail");}
         protected override void Dispose(bool disposing){if(disposing){_projects.Changed-=DataChanged;_sync.Changed-=DataChanged;_cloud.Changed-=CloudChanged;_railTips.Dispose();}base.Dispose(disposing);if(disposing){if(_factory!=null)_factory.Dispose();foreach(var font in _fonts)font.Dispose();}}

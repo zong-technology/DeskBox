@@ -48,10 +48,8 @@ public static class RecoveryDesktopAccept
             {
                 string preferences = Path.Combine(temp, "preferences");
                 Seed(preferences, false);
-                string launchMarkers = Directory.CreateDirectory(Path.Combine(temp, "opened-files")).FullName;
                 string folder = Directory.CreateDirectory(Path.Combine(preferences, "fixture-desktop", "Nested folder")).FullName;
                 File.Copy(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recovery-launch-fixture.exe"), Path.Combine(folder, "Native desktop fixture.exe"));
-                Environment.SetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS", launchMarkers);
                 RunPreferences("--preferences-write", preferences);
                 RunPreferences("--preferences-reopen", preferences);
                 string takeover = Path.Combine(temp, "takeover");
@@ -124,10 +122,16 @@ public static class RecoveryDesktopAccept
                 Check(Path.GetFileName(folder.Current) == "Nested folder", "board Enter opens the real isolated folder");
                 filter.Text = "Native desktop fixture";
                 board.SelectAllVisible();
+                string fixture = Path.Combine(folder.Current, "Native desktop fixture.exe");
+                Check(board.SelectedItems.Count == 1 && board.SelectedItems[0].Path == fixture,
+                    "desktop filter selects the executable inside the opened folder");
                 Press(board);
-                string started = Path.Combine(Environment.GetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS"), "Native desktop fixture.started");
-                Wait(() => File.Exists(started) && File.ReadAllText(started) == "Native desktop fixture",
-                    "desktop Enter opened the actual local fixture file through Windows");
+                var openLog = store.ReadLogs(10).FirstOrDefault(entry => entry.Action == "open");
+                Check(openLog != null && openLog.Message == "已请求打开 Native desktop fixture.exe",
+                    "Windows accepted the desktop file request: " + (openLog == null ? "no open record" : openLog.Message));
+                string started = Path.ChangeExtension(fixture, ".started");
+                Wait(() => File.Exists(started), "desktop Enter launched the actual local fixture file through Windows");
+                Check(File.ReadAllText(started) == "Native desktop fixture", "file-open receipt identifies the launched executable");
                 Check(folder.Back(), "desktop history returns from the opened folder");
             }
             Check(!board.EngineeringMode && sidebar.Visible && board.View == BoardView.Details &&

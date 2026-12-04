@@ -316,6 +316,21 @@ jobs:
               throw "Native acceptance did not pass in $($report.Name). $summary"
             }
           }
+      - name: Verify desktop preferences and Explorer recovery on the disposable Windows runner
+        if: ${{ github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
+        timeout-minutes: 4
+        shell: powershell
+        run: |
+          $log = '.\dist\v5-qa\recovery-desktop-accept.log'
+          .\tools\recovery-desktop-accept.ps1 -Executable .\dist\DeskBox.exe 2>&1 | Tee-Object -FilePath $log
+          $summary = Get-Content -LiteralPath $log -Tail 1
+          if ($summary -ne 'PASS desktop recovery scenarios completed') { throw 'Recovery desktop acceptance did not complete.' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
+        with:
+          name: DeskBox-Recovery-Desktop
+          path: dist/v5-qa/recovery-desktop-accept.log
+          retention-days: 7
       - name: Assemble the native animated preview
         shell: powershell
         run: .\tools\render-hologram-preview.ps1
@@ -353,15 +368,6 @@ jobs:
           & .\dist\tia-engineer-accept.exe .\dist\hologram-qa\tia | Tee-Object dist\hologram-qa\tia-engineer.log
           if ($LASTEXITCODE -ne 0) { throw 'TIA workbench acceptance failed' }
           Compress-Archive -Path .\dist\hologram-qa\tia\v43-programming-output\* -DestinationPath .\dist\hologram-qa\tia\v43-programming-output.zip
-      - name: Verify desktop preferences and Explorer recovery on the disposable Windows runner
-        if: ${{ github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
-        timeout-minutes: 4
-        shell: powershell
-        run: |
-          $log = '.\dist\hologram-qa\recovery-desktop-accept.log'
-          .\tools\recovery-desktop-accept.ps1 -Executable .\dist\DeskBox.exe 2>&1 | Tee-Object -FilePath $log
-          $summary = Get-Content -LiteralPath $log -Tail 1
-          if ($summary -ne 'PASS desktop recovery scenarios completed') { throw 'Recovery desktop acceptance did not complete.' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

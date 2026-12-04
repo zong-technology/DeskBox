@@ -222,8 +222,23 @@ namespace DeskBox.Native
         // ---------- 打开 / 定位 ----------
         public static void OpenPath(string path)
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
-            catch (Exception ex) { AppLog.Write("error", "open", "打开失败 " + path + " : " + ex.Message); }
+            string error;
+            if (!TryOpenPath(path, out error)) AppLog.Write("error", "open", "打开失败 " + path + " : " + error);
+        }
+
+        internal static bool TryOpenPath(string path, out string error)
+        {
+            try
+            {
+                using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })) { }
+                error = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
         }
 
         public static void RevealPath(string path)

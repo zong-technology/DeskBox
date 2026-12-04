@@ -1553,15 +1553,22 @@ namespace DeskBox.UI
             if (string.IsNullOrEmpty(path)) return;
             try
             {
-                if (System.IO.File.Exists(path) || System.IO.Directory.Exists(path))
+                string error;
+                bool exists = System.IO.File.Exists(path) || System.IO.Directory.Exists(path);
+                if (!exists) error = "路径不存在或当前无法访问";
+                else Win32.TryOpenPath(path, out error);
+                string message = error == null ? "已请求打开 " + Path.GetFileName(path) : "打开失败 · " + error;
+                if (_referenceActive && _reference != null) _reference.ShowActionStatus(message);
+                else _lblConn.Text = message;
+                _store.Log(error == null ? "info" : "error", "open", message);
+                if (error == null)
                 {
-                    Win32.OpenPath(path);
                     if (_library != null) _library.Touch(path);
                     if (_history != null)
                         _history.Record(new DeskBox.Core.FileOpRecord
                         {
                             Id = "o" + DateTime.Now.Ticks, Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
-                            Op = "open", Source = path, Ok = true, Detail = "由 DeskBox 打开"
+                            Op = "open", Source = path, Ok = true, Detail = "Windows 已接受打开请求"
                         });
                 }
             }
@@ -1703,7 +1710,6 @@ namespace DeskBox.UI
                 _store.Log("info", "open", "进入文件夹 " + it.Path);
                 return;
             }
-            _store.Log("info", "open", "打开 " + it.Name);
             OpenPathExternal(it.Path);
             _widgets.RefreshLogs();
         }

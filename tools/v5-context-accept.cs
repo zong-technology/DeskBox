@@ -510,8 +510,6 @@ public static class V5ContextAcceptance
             entries[programs[i]] = target;
         }
         Json.Save(AppPaths.File("engineering-launchers.json"), entries);
-        string previous = Environment.GetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS");
-        Environment.SetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS", markerDirectory);
         try
         {
             form.Bounds = new Rectangle(0, 0, 1366, 768);
@@ -557,7 +555,6 @@ public static class V5ContextAcceptance
         }
         finally
         {
-            Environment.SetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS", previous);
             form.Bounds = initial;
         }
     }
