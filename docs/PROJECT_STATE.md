@@ -30,8 +30,12 @@ UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设
 
 - R1 修复四个工程软件按钮、桌面偏好、全局搜索、AI 三种工作模式和任务回执。聊天输入可直接使用，附件正文读取在当前项目内核验原文和哈希，右栏显示实际执行状态。 [问题与源码](RECOVERY-AUDIT.md#实施状态) · [符合度](RECOVERY-R1-CONFORMANCE.md)
 - `c23ef26` 的 R1.2 确认 150% 回复裁切修复，三档原生功能及独立深浅色路由通过，桌面文件启动验收未通过。[截面和复测](RECOVERY-R1-UI-REVIEW.md) · [R1.2 原生运行](https://github.com/zong-technology/DeskBox/actions/runs/47248093470)
-- 当前供用户验收的版本为 `5.0.0-recovery.r1.4`，Windows 受测源码 `6d3682f7eb66f845d3beb08904236808fbbbd04e`。已验证实际文件启动、重启后偏好、Explorer 正常及异常恢复，安装、升级、回退及卸载通过。安装器和便携包重下载校验通过。 [下载](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) · [受测运行](https://github.com/zong-technology/DeskBox/actions/runs/47250980540) · [哈希](V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256)
+- 上一轮供用户验收的版本为 `5.0.0-recovery.r1.4`，Windows 受测源码 `6d3682f7eb66f845d3beb08904236808fbbbd04e`。已验证实际文件启动、重启后偏好、Explorer 正常及异常恢复，安装、升级、回退及卸载通过。安装器和便携包重下载校验通过。 [下载](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) · [受测运行](https://github.com/zong-technology/DeskBox/actions/runs/47250980540) · [哈希](V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256)
 - A/B 高保真稿已覆盖全部十二页。下一步在选定设计后从智能桌面、AI、PLC 开始，使用同一操作场景比对原生效果。 [两套 PDF 及设计源文件](../design/recovery-r1/README.md)
+
+### Recovery R1.5
+
+Windows 受测源码 `b1d7b3916e26bb9b801c0a86cbfae88f5d90ac05`。智能桌面首先使用可收起的详情栏，小窗口按真实 DPI 优先展示文件。修复目录检测会删除同名文件的问题。原版和候选版分别从交付 ZIP 解压并启动两次，均正常退出，已有同名文件在 R1.5 保留。安装、升级、回退、卸载及重启偏好已实测。下一项为已绑定工程的 PLC 工作区小窗操作和离线资料定位。 [候选下载](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) · [验收](RECOVERY-ACCEPTANCE.md#recovery-r15) · [桌面对照](recovery-evidence/r15-smart-desktop.jpg)
 
 ## alpha.5 仪表资产首批增量
 

@@ -23,6 +23,8 @@
 
 | 需求 | 路径和真实完成条件 | 状态 | 证据与边界 |
 | --- | --- | --- | --- |
+| DBX-D06 与 DBX-R03，数据目录保护及独立便携版 | 新解压目录连续两次启动并关闭，核验已有同名文件及 SHA-256。 | 已实现且真实验收 | 单屏 Windows 使用隔离目录核对 R1.4 与 R1.5，候选包随附可选文档依赖脚本。 [操作及回执](RECOVERY-ACCEPTANCE.md#recovery-r15) |
+| DBX-U06，显示工作详情 | 紧凑窗口先浏览文件，以键盘展开或收起项目和预览。关闭后重新启动保留手选状态。 | 已实现且真实验收 | 单屏 Windows，三档 DPI、深浅两主题，独立进程恢复。 [窗口实测对照](RECOVERY-R1-UI-REVIEW.md#r15-智能桌面实测) |
 | DBX-D02，TIA Portal / WinCC / DeltaV / Kepware | 智能桌面或驾驶舱点击对应按钮。沿用配置文件，目标程序实际启动。 | 已实现但尚未完整验收 | 隔离测试程序证明真实启动和配置映射。厂商程序及商业许可证待用户实机。 |
 | DBX-D03，重启恢复偏好 | 自定义桌面／工程模式、分类、列表视图后关闭并重新打开。 | 已实现且真实验收 | 原设置格式可读。独立 Windows 进程重启恢复，并验证经典桌面同一份偏好。 [桌面回归](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801696210) |
 | DBX-D04，恢复原 Explorer 桌面图标 | 在隔离 Explorer 上接管，正常退出、强退、重启 Explorer，再次启动。 | 已实现且真实验收 | 验证保持预先隐藏状态，人工显示后不再抢回，Explorer 重启后归还新窗口，`HideIcons` 保持原值。 [Explorer 运行日志](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801696210) |

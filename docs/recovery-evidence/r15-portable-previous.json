@@ -1,0 +1,20 @@
+{
+  "Result": "PASS",
+  "Version": "5.0.0-recovery.r1.4",
+  "SourceCommit": "6d3682f7eb66f845d3beb08904236808fbbbd04e",
+  "PayloadSHA256": "0ae8d190bd8ea82407497f587e057eef207d6e733bb3ccda0ed4724c9d6f5dad",
+  "ArchiveSHA256": "775b8ace9f17be2a47d2cfd0a62603633d26ccf8261edc9d5e5b6f3164036425",
+  "ArchiveName": "DeskBox-5.0.0-recovery.r1.4-Portable.zip",
+  "LaunchProcessIds": [
+    3424,
+    9156
+  ],
+  "ObservedControl": "nav-desktop",
+  "StartedFromExtractedExecutable": true,
+  "WorkingDirectoryOutsideApplication": true,
+  "NormalExits": 2,
+  "ProfileSettingsPreserved": true,
+  "StartupRecords": 2,
+  "ExistingProbePreserved": false,
+  "VerifiedAtUTC": "2026-12-04T08:16:01.0944776Z"
+}

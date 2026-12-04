@@ -69,3 +69,7 @@
 ## alpha.6.3 项目文件触发
 
 自动化中心节点参数区增加启停、实际监听状态和确认窗口。回执显示文件触发预演及相对路径。 [操作与接口](../V5-ALPHA6-FILE-TRIGGERS.md)
+
+### Recovery R1.5 智能桌面详情
+
+主窗 `page-desktop` 仍通过同一文件板浏览真实目录。标题旁的 `desktop-toggle-details` 可通过键盘或指针展开项目、待办及文件预览。旧配置的 `ReferenceDesktopDetails` 为空时，根据文件工作区的可用逻辑宽度（1040 为分界）响应窗口变化。用户手动选择后，下一次启动恢复该选择。右键文件的“预览”可从收起状态直接打开详情。工程模式与桌面模式仍调用原有文件服务。[操作与截图](../RECOVERY-ACCEPTANCE.md#recovery-r15)

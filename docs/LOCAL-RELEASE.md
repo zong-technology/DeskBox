@@ -99,3 +99,7 @@ pwsh -NoProfile -File tools/local-release-check.ps1
 ```
 
 或在 Windows PowerShell 中运行同一脚本。该检查使用临时合成文件及假 `gh`/ISCC，验证脚本语法、草稿上传参数、校验失败和脏工作区拒绝、上传失败保留文件及从 PE 自动读取版本；不会实际上传或安装程序。它不能代替 Windows 原生验收或 Mac 的 Xcode 检查。
+
+### 便携包独立启动
+
+完整 Windows 验收会在临时目录解压便携 ZIP，以独立工作目录启动 DeskBox，观察真实主窗口中的智能桌面入口，并正常关闭、重启。回执 `PORTABLE-LAUNCH.json` 带有 ZIP、EXE 哈希及源提交。普通本地构建只有执行 `-Verify -IsolatedTestAccount` 后才生成此回执。

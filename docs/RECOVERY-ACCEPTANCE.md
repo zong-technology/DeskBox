@@ -135,3 +135,19 @@ R1.2 在文件夹内选中文件后未收到测试进程标记，阻挡候选交
 - 真实商业模型、多家供应商、第三方 MCP 服务及 OAuth。外部资料发送依照项目授权。
 - 持证 TIA Portal V20、授权 DeltaV 导出样本和 iPhone 真机。
 - 选择整体视觉方向后，再在一级页面逐模块落地并对比真实操作。 [设计评审](../design/recovery-r1/README.md)
+
+## Recovery R1.5
+
+在隔离 Windows 单屏上，以合成资料对受测提交 `b1d7b3916e26bb9b801c0a86cbfae88f5d90ac05` 验收。工作流使用 GitHub 托管运行器。归档中可直接查看安装及便携启动回执。 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/47295972360) · [安装与便携包](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) · [哈希](V5-BUILD-PROVENANCE.md#recovery-r15-候选-sha-256)
+
+| 场景 | 操作及结果 |
+| --- | --- |
+| 保留已有数据文件 | 在已指定的数据目录预置带内容的 `.write-probe`。运行此前交付的 R1.4 归档后该文件消失，R1.5 两次启动后原文件与 SHA-256 均保留；另有服务测试核对目录只剩原文件。 [旧版实测回执](recovery-evidence/r15-portable-previous.json) · [新版实测回执](recovery-evidence/r15-portable-candidate.json) |
+| 便携版独立使用 | 在含空格的新目录解压，从不同工作目录启动。按进程 ID 找到窗口并核验可用的智能桌面按钮，正常关闭，再次启动并正常退出。核对指定目录中的两条启动记录、保留的文件夹和主题、源提交及实际 EXE 路径。两个版本各两次启动。同批重新下载的新版 ZIP 包含可选文档依赖脚本，已与源码核对。 |
+| 文件与项目详情 | 首次使用按实际窗口 DPI 布局。键盘收起与展开、文件区域宽度、AI 标签、独立进程恢复手选状态、文件实际启动及 Explorer 接管恢复通过。 [桌面日志](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15822676136) · [截图复看](RECOVERY-R1-UI-REVIEW.md#r15-智能桌面实测) |
+| 安装和既有业务 | 安装、升级、回退及卸载通过 85 项，原生检查 138 项。三档 DPI 各完成 205 项工程上下文检查，深浅色十二个一级页面各 DPI 独立通过路由及布局检查。 [安装记录](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15822476237) · [原生截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15821379416) |
+| 交叉构建与本地回归 | Linux .NET Framework 4.8 交叉构建完成，保留 5 项已有警告。工程上下文 33 项通过，HTTP/SSE 与 stdio 测试 86 项通过，ECO 草案契约 10 项通过。 |
+
+首次 Windows 候选截图暴露了 150% 下默认侧栏仍展开的问题。便携测试最初也无法稳定识别窗口，后续复用安装验收的原生窗口定位，并同时按可访问名称或 ID 检查真实按钮。两次未通过的工作流留档。 [初版运行](https://github.com/zong-technology/DeskBox/actions/runs/47293142264) · [第二次运行](https://github.com/zong-technology/DeskBox/actions/runs/47294452963)
+
+现场 Windows 工程电脑、2K／4K、200%、多屏、持证 TIA 和真实 DeltaV 仍待验。安装包为未签名候选。

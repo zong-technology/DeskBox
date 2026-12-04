@@ -42,3 +42,9 @@
 方案 A 为主工作区，辅助侧栏用目录、来源或历史按钮打开。方案 B 为专业多栏，可同时阅读工程树、工作内容和回执，可收起或调整。两案采用同一份合成工程项目、内容与任务。1920×1080 双主题覆盖十二页；1366×768 双主题覆盖驾驶舱、智能桌面、PLC、AI、知识库和自动化。可编辑原型独立验证页面路由、焦点恢复、主题、调整栏宽和程序/变量标签切换。
 
 [方案 A PDF](../design/recovery-r1/DeskBox-R1-A.pdf) · [方案 B PDF](../design/recovery-r1/DeskBox-R1-B.pdf) · [三页并排比较](../design/recovery-r1/a-b-comparison.jpg) · [设计源文件与评审入口](../design/recovery-r1/README.md)
+
+## R1.5 智能桌面实测
+
+R1.4 在 1366×768、150% 缩放下把“打开 AI 助手”截短。首次整改可以手动开合，但同一窗口仍默认展开。原生截图促使我们改用工作台的实际缩放因子，并由测试独立读取窗口 DPI。对同一深色截图 y=530 的面板内侧量宽，R1.4 为 819 像素（x=118–936），R1.5 为 1223 像素（x=118–1340）。紧凑窗口的工具从两行变为一行，合成文件夹 `Separate project B` 能完整显示。1920×1080、100% 时默认展开，AI 入口可完整阅读。名称更长时仍可能显示省略号。
+
+分别查看了十二个一级页面在深浅主题下的 1366×768、150% 截图。PLC 工具区纵向紧张、验证首页的空状态与现场工程的横向滚动仍在。人工判断限于可见画面。键盘开合、文件目录返回、项目隔离和重启保存另有原生操作证据。 [桌面对照](recovery-evidence/r15-smart-desktop.jpg) · [原生截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15821379416) · [桌面重启与 Explorer 检查](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15822676136)

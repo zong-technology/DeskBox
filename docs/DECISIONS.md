@@ -29,3 +29,7 @@
 | 文件事件触发采用检索预演 | 按项目、目录和文件规则显式授权，合并连续事件并保存真实来源回执。已有人工写入确认继续有效。 |
 
 [仓库规则](../AGENTS.md) · [DeskBox 专属规范](DESKBOX_SPEC.md) · [当前架构](ARCHITECTURE.md) · [接口](INTERFACE_SPEC.md) · [历史待决定事项](DEFERRED-DECISIONS.md) · [版本证据](V5-BUILD-PROVENANCE.md)
+
+## Recovery R1.5 桌面布局和便携验收
+
+智能桌面复用原生文件板及项目详情。首次运行按宽度决定是否展开详情，手动切换写入可空偏好 `ReferenceDesktopDetails`。旧配置缺省时沿用自适应规则。文件预览命令可直接展开详情。便携验收从最终 ZIP 解压启动，回执单独保存 ZIP 和 EXE 的 SHA-256，使验收能核对到用户下载的字节。
