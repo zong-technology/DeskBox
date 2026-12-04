@@ -8,15 +8,8 @@ $ErrorActionPreference = 'Stop'
 $zip = (Resolve-Path -LiteralPath $Archive).Path
 $receiptPath = [IO.Path]::GetFullPath($Receipt)
 if (Test-Path -LiteralPath $receiptPath) { Remove-Item -LiteralPath $receiptPath }
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
-if (-not ('DeskBoxPortableWindow' -as [type])) {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class DeskBoxPortableWindow {
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
-}
-'@
+if (-not ('DeskBoxInstallCapture' -as [type])) {
+    Add-Type -ReferencedAssemblies System.Drawing,System.Windows.Forms,UIAutomationClient,UIAutomationTypes,WindowsBase -Path (Join-Path $PSScriptRoot 'DeskBoxInstallCapture.cs')
 }
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('DeskBox portable QA ' + [guid]::NewGuid().ToString('N'))
 $data = Join-Path $temp 'user data'
@@ -45,28 +38,28 @@ try {
     $launch.UseShellExecute = $false
     $launch.EnvironmentVariables['DESKBOX_HOME'] = $data
     $pids = @()
-    $navCondition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, 'nav-desktop')
     foreach ($attempt in 1..2) {
         $process = [Diagnostics.Process]::Start($launch)
         $pids += $process.Id
-        $windowCondition = [Windows.Automation.AndCondition]::new(
-            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id),
-            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'DeskBox'))
-        $deadline = [DateTime]::UtcNow.AddSeconds(45)
-        $ready = $false
+        $deadline = [DateTime]::UtcNow.AddSeconds(35)
         do {
             if ($process.HasExited) { throw "Portable process exited before showing the workbench (launch $attempt)." }
-            $process.Refresh()
-            $window = [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $windowCondition)
-            if ($null -ne $window) {
-                $nav = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $navCondition)
-                $ready = $null -ne $nav -and $nav.Current.IsEnabled -and !$nav.Current.IsOffscreen
-            }
-            if (!$ready) { Start-Sleep -Milliseconds 150 }
-        } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
-        if (!$ready -or !$process.Responding -or $process.MainModule.FileName -ne $exe) { throw 'Extracted process did not present its usable desktop navigation.' }
-        $handle = [IntPtr]$window.Current.NativeWindowHandle
-        if (![DeskBoxPortableWindow]::PostMessage($handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) -or !$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Portable DeskBox did not exit normally.' }
+            $handle = [DeskBoxInstallCapture]::FindMainWindow($process.Id)
+            if ($handle -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 200 }
+        } while ($handle -eq [IntPtr]::Zero -and [DateTime]::UtcNow -lt $deadline)
+        if ($handle -eq [IntPtr]::Zero) { throw "No DeskBox workbench window for portable process $($process.Id)." }
+        if ($process.MainModule.FileName -ne $exe) { throw 'The displayed process uses a different executable.' }
+        $lastIssue = ''
+        for ($retry = 0; $retry -lt 10; $retry++) {
+            try { [DeskBoxInstallCapture]::VerifyDesktopNavigation($handle); $lastIssue = ''; break }
+            catch { $lastIssue = $_.Exception.GetBaseException().Message; Start-Sleep -Milliseconds 250 }
+        }
+        if ($lastIssue) {
+            [DeskBoxInstallCapture]::Save($handle, [IO.Path]::ChangeExtension($receiptPath, '.png')) | Out-Null
+            throw "Portable process $($process.Id) showed a window but its navigation was unavailable: $lastIssue"
+        }
+        Write-Output "Portable launch $attempt exposed enabled desktop navigation in process $($process.Id)."
+        if (![DeskBoxInstallCapture]::PostMessage($handle, 0x10, [IntPtr]::Zero, [IntPtr]::Zero) -or !$process.WaitForExit(15000) -or $process.ExitCode -ne 0) { throw 'Portable DeskBox did not exit normally.' }
         $process.Dispose()
         $process = $null
         $saved = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json

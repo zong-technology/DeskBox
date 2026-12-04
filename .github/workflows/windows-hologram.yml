@@ -33,6 +33,23 @@ jobs:
     runs-on: ${{ inputs.runner == 'github-hosted' && 'windows-latest' || fromJSON('["self-hosted","Windows","deskbox-qa"]') }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        if: inputs.recheck_r14_portable
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47250980540
+          name: DeskBox-Windows-Setup
+          path: dist/baseline-setup
+      - name: Verify the archived portable candidate
+        if: inputs.recheck_r14_portable
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force dist/installer-qa | Out-Null
+          $baseline = Get-Content -Raw -LiteralPath dist/baseline-setup/BUILD-MANIFEST.json | ConvertFrom-Json
+          $archives = @(Get-ChildItem -LiteralPath dist/baseline-setup -Filter '*-Portable.zip' -File)
+          if ($archives.Count -ne 1) { throw 'Expected one portable baseline archive.' }
+          if ((Get-FileHash -LiteralPath $archives[0].FullName).Hash -ne '775b8ace9f17be2a47d2cfd0a62603633d26ccf8261edc9d5e5b6f3164036425') { throw 'Unexpected R1.4 baseline archive.' }
+          .\tools\test-portable-launch.ps1 -Archive $archives[0].FullName -ExpectedPayloadHash $baseline.PayloadSHA256 -Receipt dist/installer-qa/previous-portable-launch.json -ObserveLegacyProbe
       - name: Build native DeskBox
         shell: powershell
         run: .\build.ps1 -OutDir dist -NoPause
@@ -392,22 +409,6 @@ jobs:
           Copy-Item -LiteralPath .\dist\installer-qa\installed-tia-environment.json -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-tia-dpi-*.png | Copy-Item -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-v43-*.png | Copy-Item -Destination .\dist\installer
-      - uses: actions/download-artifact@v4
-        if: inputs.recheck_r14_portable
-        with:
-          github-token: ${{ github.token }}
-          run-id: 47250980540
-          name: DeskBox-Windows-Setup
-          path: dist/baseline-setup
-      - name: Verify the archived portable candidate
-        if: inputs.recheck_r14_portable
-        shell: powershell
-        run: |
-          $baseline = Get-Content -Raw -LiteralPath dist/baseline-setup/BUILD-MANIFEST.json | ConvertFrom-Json
-          $archives = @(Get-ChildItem -LiteralPath dist/baseline-setup -Filter '*-Portable.zip' -File)
-          if ($archives.Count -ne 1) { throw 'Expected one portable baseline archive.' }
-          if ((Get-FileHash -LiteralPath $archives[0].FullName).Hash -ne '775b8ace9f17be2a47d2cfd0a62603633d26ccf8261edc9d5e5b6f3164036425') { throw 'Unexpected R1.4 baseline archive.' }
-          .\tools\test-portable-launch.ps1 -Archive $archives[0].FullName -ExpectedPayloadHash $baseline.PayloadSHA256 -Receipt dist/installer-qa/previous-portable-launch.json -ObserveLegacyProbe
       - name: Package verified portable distribution and checksums
         id: portable_package
         shell: powershell
