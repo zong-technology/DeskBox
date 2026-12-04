@@ -1560,7 +1560,6 @@ namespace DeskBox.UI
                 string message = error == null ? "已请求打开 " + Path.GetFileName(path) : "打开失败 · " + error;
                 if (_referenceActive && _reference != null) _reference.ShowActionStatus(message);
                 else _lblConn.Text = message;
-                _store.Log(error == null ? "info" : "error", "open", message);
                 if (error == null)
                 {
                     if (_library != null) _library.Touch(path);
@@ -1571,6 +1570,7 @@ namespace DeskBox.UI
                             Op = "open", Source = path, Ok = true, Detail = "Windows 已接受打开请求"
                         });
                 }
+                else _store.Log("error", "open", message);
             }
             catch (Exception ex) { AppLog.Write("error", "open", "打开失败 " + path + ": " + ex.Message); }
         }

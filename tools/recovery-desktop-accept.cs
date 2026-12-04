@@ -126,12 +126,12 @@ public static class RecoveryDesktopAccept
                 Check(board.SelectedItems.Count == 1 && board.SelectedItems[0].Path == fixture,
                     "desktop filter selects the executable inside the opened folder");
                 Press(board);
-                var openLog = store.ReadLogs(10).FirstOrDefault(entry => entry.Action == "open");
-                Check(openLog != null && openLog.Message == "已请求打开 Native desktop fixture.exe",
-                    "Windows accepted the desktop file request: " + (openLog == null ? "no open record" : openLog.Message));
+                var history = new DeskBox.Fs.FileHistory(store).Query(10, "open", fixture);
+                Check(history.Any(record => record.Ok && record.Source == fixture && record.Detail == "Windows 已接受打开请求"),
+                    "file history records the exact accepted Windows request");
                 string started = Path.ChangeExtension(fixture, ".started");
-                Wait(() => File.Exists(started), "desktop Enter launched the actual local fixture file through Windows");
-                Check(File.ReadAllText(started) == "Native desktop fixture", "file-open receipt identifies the launched executable");
+                Wait(() => MatchesLaunchReceipt(started, "Native desktop fixture"),
+                    "desktop Enter launched the actual local fixture executable through Windows");
                 Check(folder.Back(), "desktop history returns from the opened folder");
             }
             Check(!board.EngineeringMode && sidebar.Visible && board.View == BoardView.Details &&
@@ -354,6 +354,12 @@ public static class RecoveryDesktopAccept
         var limit = Stopwatch.StartNew();
         while (limit.ElapsedMilliseconds < 25000 && !condition()) Thread.Sleep(75);
         Check(condition(), label);
+    }
+
+    private static bool MatchesLaunchReceipt(string path, string name)
+    {
+        try { return File.Exists(path) && File.ReadAllText(path) == name; }
+        catch (IOException) { return false; }
     }
 
     private static void Check(bool condition, string label)
