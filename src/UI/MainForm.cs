@@ -902,19 +902,20 @@ namespace DeskBox.UI
             _store.Settings.ReferenceDesktopDetails = open;
             LayoutDesktopDetails();
             _store.SaveSettingsOnly();
-            if (open) ShowReferenceDesktopSelection(_board.SelectedItems.FirstOrDefault());
         }
 
         private void LayoutDesktopDetails()
         {
             var grid = _referenceDesktopGrid;
-            bool open = _store.Settings.ReferenceDesktopDetails ?? grid.ClientSize.Width >= Dpi.D(grid, 1040);
+            bool open = _store.Settings.ReferenceDesktopDetails ?? grid.ClientSize.Width >= TiaWorkbenchStyle.Pixels(grid, 1040);
+            bool selectionNeedsRefresh = open != _referenceDetailsOpen && _desktopHost.Parent == _referenceFilePanel;
             _referenceDetailsOpen = open;
             _referenceRight.Visible = open;
             grid.ColumnStyles[0].Width = open ? 68 : 100;
             grid.ColumnStyles[1].Width = open ? 32 : 0;
             _referenceFilePanel.Margin = new Padding(0, 0, open ? 12 : 0, 12);
             _referenceDetailsToggle.Text = open ? "收起详情" : "展开详情";
+            if (selectionNeedsRefresh) ShowReferenceDesktopSelection(_board.SelectedItems.FirstOrDefault());
         }
 
         private Panel DesktopContextRow(out Label title, out Label detail)

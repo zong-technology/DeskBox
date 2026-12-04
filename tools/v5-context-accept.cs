@@ -603,6 +603,13 @@ public static class V5ContextAcceptance
                     var title = Find(page, "engineering-page-title");
                     Check(title.Height >= title.Font.Height, "page title room at " + route + " " + size);
                 }
+                if (route == "desktop" && !store.Settings.ReferenceDesktopDetails.HasValue)
+                {
+                    var grid = (TableLayoutPanel)Field(form, "_referenceDesktopGrid");
+                    var side = (Panel)Field(form, "_referenceRight");
+                    Check(side.Visible == (grid.ClientSize.Width * 96L >= 1040L * dpi),
+                        "default desktop details respect actual window DPI " + dpi + " at " + size);
+                }
                 if (route == "projects")
                 {
                     var stages = Find(page, "portfolio-stages");
@@ -632,7 +639,7 @@ public static class V5ContextAcceptance
             var grid = (TableLayoutPanel)Field(form, "_referenceDesktopGrid");
             var side = (Panel)Field(form, "_referenceRight");
             var files = (Panel)Field(form, "_referenceFilePanel");
-            bool defaultOpen = grid.ClientSize.Width >= Dpi.D(grid, 1040);
+            bool defaultOpen = grid.ClientSize.Width * 96L >= 1040L * dpi;
             Check(side.Visible == defaultOpen, "desktop context adapts to the available width before any explicit choice");
             if (!side.Visible) Press(detailsToggle, Keys.Enter);
             Pump();
