@@ -137,11 +137,14 @@ public static class RecoveryDesktopAccept
             Check(!board.EngineeringMode && sidebar.Visible && board.View == BoardView.Details &&
                 store.Settings.ReferenceDesktopEngineering == false && store.Settings.ReferenceDesktopCategories == true && store.Settings.View == "details",
                 write ? "reference desktop controls apply and save mode, categories and view" : "new process restores mode, categories and detail view");
-            form.SetReferenceWorkspace(false);
-            form.SwitchView("desktop");
-            Application.DoEvents();
-            Check(!board.EngineeringMode && sidebar.Visible && board.View == BoardView.Details,
-                "classic desktop uses the same explicitly saved preferences");
+            if (!write)
+            {
+                form.SetReferenceWorkspace(false);
+                form.SwitchView("desktop");
+                Application.DoEvents();
+                Check(!board.EngineeringMode && sidebar.Visible && board.View == BoardView.Details,
+                    "classic desktop uses the same explicitly saved preferences");
+            }
             form.Close();
         }
     }
