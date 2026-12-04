@@ -1,5 +1,7 @@
 # DeskBox Recovery R0 审查
 
+R1 沿用下面的 28 项 R0 编号与历史取证。当前功能、原生界面、入口及剩余缺口分别在 [产品功能符合度](RECOVERY-R1-CONFORMANCE.md) 与 [十二页 UI 审查](RECOVERY-R1-UI-REVIEW.md) 维护。历史描述对应各行的来源版本。
+
 ## 结论
 
 已登记 28 项整改问题，高 15 项、中 13 项。R0 处理 4 项高严重度缺陷和 1 项下载说明问题，23 项进入后续阶段。包含证实的路径退化、当前产品缺陷及可定位的继承技术债。现有证据能确认部分工作步骤加长、操作对象丢失和工程上下文不一致。历史版本同机耗时仍待采样。
@@ -26,6 +28,18 @@
 | DBX-R02 | 版本与下载 · 中 | alpha.6.4 已通过 Windows 候选验收。README 一处指向 alpha.5.1，另两处称 V4.2 或 V2.13 为当前安装入口，并指向历史语音分支。 | 文档在多次交付后累积历史入口。 [原 README](https://github.com/zong-technology/DeskBox/blob/7758d5d/README.md) | R0 分清已验收 V5、公开 V4 预发行、Recovery 候选及审查分支，包与 Windows 受测 SHA 按验收记录核对。 |
 
 ## 实施状态
+
+R1 优先处理启动、显示设置、安全回执和紧凑窗交互。12 个一级页面已独立复看深浅主题与高 DPI 界面。R1.1 原生回归发现 150% 下 AI 最后一条回复裁切，R1.2 调整后通过。最终 R1.4 有实际目录与文件启动、两次独立进程恢复偏好、Explorer 接管恢复及原生安装回退证据。 [R1 原生证据](RECOVERY-ACCEPTANCE.md#recovery-r1) · [符合度](RECOVERY-R1-CONFORMANCE.md)
+
+| 问题 | R1 改动与已核实证据 |
+| --- | --- |
+| DBX-D02、DBX-T04 | 驾驶舱、智能桌面直接提供 TIA Portal、WinCC、DeltaV、Kepware，配置沿用。工具矩阵进入实际启动台。桌面从真实本机测试进程检验启动与正确映射。 [启动器](../src/UI/ReferenceProjects.cs) · [截图对照](recovery-evidence/r1-launch-search.jpg) |
+| DBX-D03 | 按用户最后选择保留桌面／工程模式、分类和视图，两套 Shell 共享明确设置；旧存储字段缺省时原默认值生效。原生重启结果见阶段报告。 [设置字段](../src/Core/Models.cs) · [入口](../src/UI/MainForm.cs) |
+| DBX-D04 | 由独立进程维护 Explorer 图标显示。仅恢复接管前可见且被标记的原窗口；系统显示偏好只读。实际恢复环境在验收里单列。 [图标管理](../src/Native/DesktopIconTakeover.cs) · [隔离测试](../tools/recovery-desktop-accept.cs) |
+| DBX-U01、DBX-U02 | `Ctrl+Shift+F`、自适应搜索入口、按字体计算的桌面操作条和知识检索按钮。原生全项目查询命中实际文件。 [全局搜索](../src/UI/ReferenceWorkspace.cs) · [文件检索](../src/UI/Views/SearchView.cs) |
+| DBX-U04、DBX-U05 | 按字体设置阶段图高度、滚动多项阶段，校正浅色流程文字。 [进度](../src/UI/ReferencePortfolio.cs) · [流程控件](../src/UI/Views/ValidationFlowControl.cs) |
+| DBX-A02 至 DBX-A05 | 聊天、资料分析和任务执行有独立状态；本机附件读取返回原文位置及哈希，模型受限时提前说明；工具状态对应持久化任务 ID。150% 修复原图和实际回执保留。 [执行服务](../src/Application/AgentRuntime.cs) · [会话控件](../src/UI/Views/ChatView.cs) · [对照](recovery-evidence/r1-ai-receipts.jpg) |
+| DBX-T03、DBX-T06 | 提示授权工程范围；工具矩阵在提交验证任务时传入当前项目服务，按稳定 ID 存取。历史绑定、草稿和 FHX 编码继续跟踪。 [TIA 工作台](../src/UI/Views/TiaEngineerView.cs) · [工具矩阵](../src/UI/ReferenceToolStudio.cs) |
 
 R0 已提交 DBX-D01、DBX-D05、DBX-A01、DBX-R01 的定向修复，并更新 DBX-R02 的下载文档。回归结论以[验收记录](RECOVERY-ACCEPTANCE.md)为准。其余问题按 [R1–R4 路线](RECOVERY-ROADMAP.md)处理。
 

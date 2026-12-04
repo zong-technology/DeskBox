@@ -226,3 +226,20 @@ Windows 受测源码 `cfb5ad33218d4f5925c19928a116020f6fa9e481`，版本 `5.0.0-
 [下载候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) · [原生运行](https://github.com/zong-technology/DeskBox/actions/runs/47127016557) · [安装验证](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15733407327)
 
 较早的 R0.1 候选为 `af876da80f36bf9563efc9136cfc88778d701b14`，安装报告与外层 ZIP 已独立核验。后续修复隔离目录筛选编辑按键，并增补浅色路线检查。 [R0.1 Windows 证据](https://github.com/zong-technology/DeskBox/actions/runs/47074222405)
+
+## Recovery R1.4 候选 SHA-256
+
+| 项目 | 已校验记录 |
+| --- | --- |
+| 源码及构建 | `6d3682f7eb66f845d3beb08904236808fbbbd04e`，`codex/deskbox-v5-recovery`，Windows Server 2025 原生构建。 [成功运行](https://github.com/zong-technology/DeskBox/actions/runs/47250980540) |
+| 原生验收 | 应用 138 项、安装／回退 85 项、TIA 离线 186 项、AI/MCP 86 项，三档实际 DPI 及独立桌面恢复测试通过。 [安装记录](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15802960949) · [截图和日志](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801860942) · [Explorer 日志](recovery-evidence/r1-desktop.txt) |
+| 文档和 UI | 性能与截图对应上述受测源码。文档和设计由同一后续证据提交归档。 [提交历史](https://github.com/zong-technology/DeskBox/commits/codex/deskbox-v5-recovery/docs/V5-BUILD-PROVENANCE.md) · [UI 审查](RECOVERY-R1-UI-REVIEW.md) · [A/B 方案](../design/recovery-r1/README.md) |
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-recovery.r1.4-Setup.exe` | `d2087675d2fa812234cba7212bb1c99f1c3c5ce87fa6178d9a39980763ef5b32` |
+| `DeskBox-5.0.0-recovery.r1.4-Portable.zip` | `775b8ace9f17be2a47d2cfd0a62603633d26ccf8261edc9d5e5b6f3164036425` |
+| `DeskBox.exe` | `0ae8d190bd8ea82407497f587e057eef207d6e733bb3ccda0ed4724c9d6f5dad` |
+| GitHub Actions 外层 `DeskBox-Windows-Setup.zip` | `585c67e2145c4733b783657865b99279e8b65e232ef663696bfb0029657311fe` |
+
+重新下载后核对外层归档、安装器、便携 ZIP 及两处 EXE 的字节哈希。`BUILD-MANIFEST.json` 对应受测提交和安装报告，便携版内程序与已安装并启动的应用一致。便携目录独立运行另行验收。候选归档截止 2026-12-11 02:28 UTC。 [安装器、便携包和 `SHA256SUMS.txt`](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128)

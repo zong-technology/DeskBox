@@ -1,0 +1,54 @@
+PASS desktop action widths accommodate measured labels
+PASS legacy state keeps its previous reference desktop defaults
+PASS board Enter opens the real isolated folder
+PASS desktop filter selects the executable inside the opened folder
+PASS file history records the exact accepted Windows request
+PASS desktop Enter launched the actual local fixture executable through Windows
+PASS desktop history returns from the opened folder
+PASS reference desktop controls apply and save mode, categories and view
+PASS desktop preference process exits
+PASS desktop preference process --preferences-write
+PASS desktop action widths accommodate measured labels
+PASS new process restores mode, categories and detail view
+PASS classic desktop uses the same explicitly saved preferences
+PASS desktop preference process exits
+PASS desktop preference process --preferences-reopen
+PASS dedicated test session has no remaining DeskBox process
+PASS real DeskBox process displays its main window
+PASS DeskBox takes over visible Explorer icons
+PASS send native normal-close request
+PASS DeskBox exits normally
+PASS normal exit restores the original visible icon view
+PASS dedicated test session has no remaining DeskBox process
+PASS real DeskBox process displays its main window
+PASS restarted application uses the saved takeover setting
+PASS DeskBox was force-terminated
+PASS the independent guardian restores icons without DeskBox restart
+PASS dedicated test session has no remaining DeskBox process
+PASS real DeskBox process displays its main window
+PASS DeskBox holds the icon view before testing user visibility override
+PASS manual reveal relinquishes the lease on the original Explorer window
+PASS the guardian respects a manual reveal while DeskBox is still running
+PASS send native normal-close request
+PASS DeskBox exits normally
+PASS dedicated test session has no remaining DeskBox process
+PASS disposable Explorer view is available before testing manually hidden icons
+PASS native pre-hidden Explorer fixture prepared
+PASS real DeskBox process displays its main window
+PASS DeskBox guardian was started for the pre-hidden scenario
+PASS the guardian leaves a previously hidden icon view unmarked
+PASS send native normal-close request
+PASS DeskBox exits normally
+PASS normal exit leaves a pre-hidden icon view hidden
+PASS dedicated test session has no remaining DeskBox process
+PASS real DeskBox process displays its main window
+PASS DeskBox holds the guarded icon view before Explorer restarts
+PASS Explorer restart targets only the verified disposable shell process
+PASS the verified Explorer process exited
+PASS only the replacement Explorer icon view is taken over after Explorer restarts
+PASS send native normal-close request
+PASS DeskBox exits normally
+PASS the replacement Explorer view is restored on DeskBox exit
+PASS dedicated test session has no remaining DeskBox process
+PASS Explorer user visibility registry preference remains identical
+PASS desktop recovery scenarios completed

@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按[仓库指令](../AGENTS.md)核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。恢复候选先与已有项目和文件操作对照，再更新 Windows 构建及验收证据。以下保留恢复前的 Windows 可回退基准。
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。下表保留恢复前的 Windows 基准，本轮状态和下载见 R1。 [仓库指令](../AGENTS.md) · [当前 Recovery R1](#recovery-r1)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -23,8 +23,15 @@ UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设
 ## Recovery R0
 
 - 审查 V2.1、可取得的 V3 与 V4.0–V4.3 源码和证据、V5 alpha.1–6.4。共登记 28 项，高 15 项、中 13 项。 [审查](RECOVERY-AUDIT.md) · [新旧功能](RECOVERY-FUNCTION-MATRIX.md)
-- 当前 Recovery 候选为 `5.0.0-recovery.r0.2`，Windows 受测源码 `cfb5ad33218d4f5925c19928a116020f6fa9e481`。`af876da` 与 `cfb5ad3` 修复工程桌面项目隔离、桌面筛选编辑、AI 新对话输入和驾驶舱记录定位。 [安装器和便携包](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) · [Windows 验收与适用范围](RECOVERY-ACCEPTANCE.md)
+- R0 通过 Windows 验收的候选为 `5.0.0-recovery.r0.2`，受测源码 `cfb5ad33218d4f5925c19928a116020f6fa9e481`。`af876da` 与 `cfb5ad3` 修复工程桌面项目隔离、桌面筛选编辑、AI 新对话输入和驾驶舱记录定位。 [安装器和便携包](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) · [Windows 验收与适用范围](RECOVERY-ACCEPTANCE.md)
 - 后续优先恢复智能桌面、搜索、软件快速入口、AI 执行回执以及 TIA 离线工作流。正式布局重排前提交高保真预览供选择。 [恢复路线](RECOVERY-ROADMAP.md)
+
+## Recovery R1
+
+- R1 修复四个工程软件按钮、桌面偏好、全局搜索、AI 三种工作模式和任务回执。聊天输入可直接使用，附件正文读取在当前项目内核验原文和哈希，右栏显示实际执行状态。 [问题与源码](RECOVERY-AUDIT.md#实施状态) · [符合度](RECOVERY-R1-CONFORMANCE.md)
+- `c23ef26` 的 R1.2 确认 150% 回复裁切修复，三档原生功能及独立深浅色路由通过，桌面文件启动验收未通过。[截面和复测](RECOVERY-R1-UI-REVIEW.md) · [R1.2 原生运行](https://github.com/zong-technology/DeskBox/actions/runs/47248093470)
+- 当前供用户验收的版本为 `5.0.0-recovery.r1.4`，Windows 受测源码 `6d3682f7eb66f845d3beb08904236808fbbbd04e`。已验证实际文件启动、重启后偏好、Explorer 正常及异常恢复，安装、升级、回退及卸载通过。安装器和便携包重下载校验通过。 [下载](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) · [受测运行](https://github.com/zong-technology/DeskBox/actions/runs/47250980540) · [哈希](V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256)
+- A/B 高保真稿已覆盖全部十二页。下一步在选定设计后从智能桌面、AI、PLC 开始，使用同一操作场景比对原生效果。 [两套 PDF 及设计源文件](../design/recovery-r1/README.md)
 
 ## alpha.5 仪表资产首批增量
 

@@ -8,6 +8,10 @@ alpha.2 版交接包含桌面文字 Agent、第三方 MCP、本机 TIA MCP 与�
 
 [功能清单](FEATURE-INVENTORY.md) · [导航](NAVIGATION-MAP.md) · [验收](ACCEPTANCE-CRITERIA.md)
 
+## Recovery R1 交接
+
+使用已授权的项目工具和持久化回执，保持任务状态、附件来源、项目切换和人工路径一致。全局搜索在紧凑窗口保留按钮与 `Ctrl+Shift+F`。桌面内打开文件及启动工程软件，均可核对实际系统动作。两套高保真方向覆盖十二页和关键紧凑窗口，可单独评审后连接现有服务。 [当前功能](../RECOVERY-R1-CONFORMANCE.md) · [原生与设计证据](../RECOVERY-R1-UI-REVIEW.md) · [源文件与 PDF](../../design/recovery-r1/README.md)
+
 ## 5.0.0-alpha.3
 
 项目中心、PLC Studio 和 DCS Studio 共用工程文件服务和统一 Tag 台账。资料、来源、差异、审核前导入和版本恢复使用相同的工程范围。已许可的本机 MCP 只读工具可以由桌面 Agent 申请，随后由操作者单次授权。

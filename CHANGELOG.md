@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- Recovery R1 恢复驾驶舱和智能桌面的一键工程软件启动、搜索直达键、桌面模式和视图重启恢复。增加独立 Explorer 图标恢复和真实 Shell 打开结果。AI 分开聊天、资料分析、任务执行，经授权在本机读取附件正文并显示来源，用实际任务 ID 展示执行步骤和终态。150% 缩放的回复裁切已修复。 [原生验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [12 页及 A/B 预览](docs/RECOVERY-R1-UI-REVIEW.md)
+
 - Recovery R0.2 在独立分支暂停原定新增功能。AI 新对话可立即输入，驾驶舱定位所选任务或事件，工程桌面按项目显示最近文件。Ctrl+F 聚焦桌面筛选，输入中的文本编辑与文件快捷键按焦点处理。已核对 Windows 安装、回退和深浅色页面。 [R0 审查](docs/RECOVERY-AUDIT.md) · [验收和下载](docs/RECOVERY-ACCEPTANCE.md)
 
 - alpha.6.4 修复实机反馈中的 AI 输入区和工程驾驶舱。按窗口高度保留多行输入和回复空间，空任务区按内容收缩，长事件可在页面内阅读。每档原生 DPI 的检查日志须通过后才开始打包。 [三档 DPI 日志与截图](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265)

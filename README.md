@@ -10,14 +10,21 @@
 
 | 版本或分支 | 用途 |
 | --- | --- |
-| [Recovery R0.2 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) | 当前 Windows 验收通过的恢复候选。GitHub 登录后下载 ZIP，内有 R0.2 安装器、便携版及 SHA-256。 |
+| [Recovery R1.4 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) | 最新 Windows 恢复候选。GitHub 登录后下载 ZIP，内含安装器、便携版、安装报告和 SHA-256 清单。 [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256) |
+| [Recovery R0.2 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) | R1 以前的已验收对照，可用于回退。 |
 | [V5 alpha.6.4 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) | 原 V5 开发分支的已验收基准。用于对照和必要时回退。 |
 | [Windows 历史安装包](https://github.com/zong-technology/DeskBox/releases/tag/v4.3.0-alpha.3) | V4.3 alpha.3 公开预发行，含安装报告与 TIA 截图。 |
 | [产品恢复分支](https://github.com/zong-technology/DeskBox/tree/codex/deskbox-v5-recovery) | Recovery 审查和分阶段整改。当前候选及实测证据查阅[项目状态](docs/PROJECT_STATE.md)。 |
 
 Windows 10/11 x64 和 .NET Framework 4.8+。安装器未签名。先从托盘退出旧程序，升级时选择原目录。依据随包说明校验哈希并使用安装回退入口。 [安装与升级](docs/WINDOWS-INSTALL.md)
 
-开发从[仓库规则](AGENTS.md)和[项目状态](docs/PROJECT_STATE.md)恢复。 [恢复审查](docs/RECOVERY-AUDIT.md) · [分阶段路线](docs/RECOVERY-ROADMAP.md) · [真实验收](docs/RECOVERY-ACCEPTANCE.md)
+开发从仓库规则和项目状态恢复。 [仓库规则](AGENTS.md) · [项目状态](docs/PROJECT_STATE.md) · [恢复审查](docs/RECOVERY-AUDIT.md) · [分阶段路线](docs/RECOVERY-ROADMAP.md) · [真实验收](docs/RECOVERY-ACCEPTANCE.md)
+
+Recovery R1 的原生界面审查与 A/B 布局评审分别保留。两套设计稿使用相同例子，可在 1920×1080 与 1366×768 比较主要操作。 [十二页实测](docs/RECOVERY-R1-UI-REVIEW.md) · [两套 PDF 与设计源文件](design/recovery-r1/README.md)
+
+- 智能桌面和工程驾驶舱直接启动已配置的 TIA Portal、WinCC、DeltaV 和 Kepware。智能桌面按 `Ctrl+F` 筛选当前目录。
+- `Ctrl+Shift+F` 直达全局工程搜索，并采用当前项目范围。
+- AI 工程中心使用「日常聊天」「资料分析」「任务执行」切换。附件正文在本机读取，工具执行可打开与当前会话匹配的回执。
 
 ## 历史版说明与参考界面
 
@@ -81,7 +88,7 @@ powershell -ExecutionPolicy Bypass -File uninstall.ps1 -InstallDir D:\DeskBox # 
 
 ## 使用要点
 
-- **退出**：托盘图标右键 →「退出（恢复系统图标）」。直接用任务管理器结束进程不会恢复图标；此时可在设置里取消「接管桌面」并重启 DeskBox，或手工执行 `uninstall.ps1`（它会恢复图标）。
+- **退出**：托盘图标右键 →「退出（恢复系统图标）」。Recovery R1 增加独立的图标恢复进程，恢复本次接管前可见的 Explorer 图标。较早的版本强制退出后，可在 Windows 桌面右键菜单「查看」中核对「显示桌面图标」。 [测试范围](docs/RECOVERY-ACCEPTANCE.md#recovery-r1)
 - **误隐藏找不回**：左侧「已隐藏」→ 右键条目 →「取消隐藏」。
 - **看不到壁纸**：DeskBox 会读取系统壁纸并按比例铺满，再叠一层主题色；设置 →「外观」里的主题（深空/极光/明亮）会改变这层色调。
 - **多屏**：当前版本管理主屏（`Screen.PrimaryScreen.WorkingArea`），副屏保持系统默认。

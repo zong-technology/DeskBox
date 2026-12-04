@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DeskBox Recovery R1 · 设计评审</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    html, body { height: auto; min-height: 100%; overflow: auto }
+    .review { width: min(1140px, 100% - 36px); margin: 32px auto 54px }
+    .review h1 { font-size: clamp(26px, 4vw, 38px); margin-block: 4px 8px }
+    .review h2 { font-size: 19px }
+    .review p { max-width: 70ch; color: var(--muted) }
+    .directions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 26px 0 }
+    .direction { padding: 16px 18px 20px; border: 1px solid var(--line); border-top: 2px solid var(--accent); background: var(--surface) }
+    .direction h2 { margin-block: 0 10px }
+    .review table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line) }
+    .review table a { min-height: 32px; display: inline-flex; align-items: center }
+    .review caption { text-align: left; font-size: 19px; font-weight: 650; padding-bottom: 12px }
+    .review th { text-align: left }
+    .review img { width: 100%; height: auto; border: 1px solid var(--line) }
+    .review .note { margin-top: 22px }
+    @media (max-width: 625px) { .directions { grid-template-columns: 1fr } .review { margin-top: 20px } }
+  </style>
+  <script defer src="screens.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body>
+  <main class="review">
+    <p class="eyebrow">DeskBox Recovery R1 · 设计预览</p>
+    <h1>选择工作区布局</h1>
+    <p>两种方案使用同一个合成项目 CIP-L02。可在相同主题下对比查找资料、分析来源、执行任务和核对回执。</p>
+    <div class="directions">
+      <section class="direction" aria-labelledby="a-heading">
+        <h2 id="a-heading">A · 单工作区</h2>
+        <p>文件、程序、对话和结果使用主区域。目录、授权及记录从相邻操作展开，用完即可收起。</p>
+        <a class="button primary" href="index.html?variant=a&amp;view=desktop&amp;theme=dark">打开方案 A</a>
+      </section>
+      <section class="direction" aria-labelledby="b-heading">
+        <h2 id="b-heading">B · 专业多栏</h2>
+        <p>左侧定位项目对象，中央操作，右侧持续显示来源与当前状态。面板可拖动调整，也能用方向键修改宽度。</p>
+        <a class="button primary" href="index.html?variant=b&amp;view=desktop&amp;theme=dark">打开方案 B</a>
+      </section>
+    </div>
+    <table>
+      <caption>十二个一级页面</caption>
+      <thead><tr><th scope="col">页面</th><th scope="col">方案 A</th><th scope="col">方案 B</th></tr></thead>
+      <tbody id="review-routes"></tbody>
+    </table>
+    <p class="note">本地原型用于比较设计和交互。实际 Windows 操作及响应时间以 Recovery 验收记录为准。</p>
+  </main>
+</body>
+</html>

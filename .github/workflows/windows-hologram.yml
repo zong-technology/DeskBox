@@ -265,7 +265,7 @@ jobs:
         timeout-minutes: 4
         shell: powershell
         run: .\tools\recovery-visual-accept.ps1
-      - name: Measure Recovery application and approved alpha.6.4 on the same Windows runner
+      - name: Measure the Recovery candidate and R0.2 on the same Windows runner
         if: ${{ !cancelled() && github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
         timeout-minutes: 5
         shell: powershell
