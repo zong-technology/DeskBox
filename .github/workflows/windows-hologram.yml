@@ -11,10 +11,10 @@ on:
         description: '全部检查通过后发布测试安装包（需要仓库写权限）'
         type: boolean
         default: false
-      previous_portable_run:
-        description: '可选，在同一 Windows 环境对指定既有候选归档补验便携启动'
-        type: string
-        default: ''
+      recheck_r14_portable:
+        description: '在同一 Windows 环境复核已归档 R1.4 便携版'
+        type: boolean
+        default: false
       comparison_release:
         description: '为已发布的 TIA 安装版发布截图对照附件，填写版本标签'
         type: string
@@ -393,20 +393,21 @@ jobs:
           Get-ChildItem .\dist\installer-qa\installed-tia-dpi-*.png | Copy-Item -Destination .\dist\installer
           Get-ChildItem .\dist\installer-qa\installed-v43-*.png | Copy-Item -Destination .\dist\installer
       - uses: actions/download-artifact@v4
-        if: inputs.previous_portable_run != ''
+        if: inputs.recheck_r14_portable
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.previous_portable_run }}
+          run-id: 47250980540
           name: DeskBox-Windows-Setup
           path: dist/baseline-setup
       - name: Verify the archived portable candidate
-        if: inputs.previous_portable_run != ''
+        if: inputs.recheck_r14_portable
         shell: powershell
         run: |
           $baseline = Get-Content -Raw -LiteralPath dist/baseline-setup/BUILD-MANIFEST.json | ConvertFrom-Json
           $archives = @(Get-ChildItem -LiteralPath dist/baseline-setup -Filter '*-Portable.zip' -File)
           if ($archives.Count -ne 1) { throw 'Expected one portable baseline archive.' }
-          .\tools\test-portable-launch.ps1 -Archive $archives[0].FullName -ExpectedPayloadHash $baseline.PayloadSHA256 -Receipt dist/installer-qa/previous-portable-launch.json
+          if ((Get-FileHash -LiteralPath $archives[0].FullName).Hash -ne '775b8ace9f17be2a47d2cfd0a62603633d26ccf8261edc9d5e5b6f3164036425') { throw 'Unexpected R1.4 baseline archive.' }
+          .\tools\test-portable-launch.ps1 -Archive $archives[0].FullName -ExpectedPayloadHash $baseline.PayloadSHA256 -Receipt dist/installer-qa/previous-portable-launch.json -ObserveLegacyProbe
       - name: Package verified portable distribution and checksums
         id: portable_package
         shell: powershell

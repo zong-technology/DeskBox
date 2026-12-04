@@ -43,11 +43,12 @@ namespace DeskBox.Core
 
         private static bool IsWritable(string dir)
         {
+            var probe = Path.Combine(dir, ".deskbox-write-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
-                var probe = Path.Combine(dir, ".write-probe");
-                File.WriteAllText(probe, "ok");
-                File.Delete(probe);
+                using (var stream = new FileStream(probe, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, 4096, FileOptions.DeleteOnClose))
+                    stream.WriteByte(1);
                 return true;
             }
             catch { return false; }

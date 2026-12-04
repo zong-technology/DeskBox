@@ -103,6 +103,18 @@ public static class V5ContextAcceptance
 
     private static void CheckCore()
     {
+        var probeDirectory = Directory.CreateDirectory(Path.Combine(root, "existing profile")).FullName;
+        var sentinel = Path.Combine(probeDirectory, ".write-probe");
+        File.WriteAllText(sentinel, "pre-existing file");
+        string previousHome = Environment.GetEnvironmentVariable(DataPaths.EnvHome);
+        try
+        {
+            Environment.SetEnvironmentVariable(DataPaths.EnvHome, probeDirectory);
+            Check(DataPaths.Resolve() == probeDirectory && File.ReadAllText(sentinel) == "pre-existing file" &&
+                Directory.GetFiles(probeDirectory).Length == 1, "data directory check preserves existing files and removes its own probe");
+        }
+        finally { Environment.SetEnvironmentVariable(DataPaths.EnvHome, previousHome); }
+
         var first = projects.Context;
         Check(first.CanAccessPath(aFile) && !first.CanAccessPath(bFile), "nested workspace stays isolated");
         Check(!first.IncludesPath(a.Root + "-sibling" + Path.DirectorySeparatorChar + "file.txt"), "path prefix is component bounded");

@@ -102,6 +102,16 @@ public static class RecoveryDesktopAccept
             var board = (IconBoard)typeof(MainForm).GetField("_board", Private).GetValue(form);
             var sidebar = (Control)typeof(MainForm).GetField("_sidebar", Private).GetValue(form);
             var reference = form.Controls.OfType<ReferenceWorkspace>().Single();
+            var details = Find(reference, "desktop-toggle-details");
+            var context = (Control)typeof(MainForm).GetField("_referenceRight", Private).GetValue(form);
+            if (write)
+            {
+                Check(store.Settings.ReferenceDesktopDetails == null, "legacy desktop details preference defaults to adaptive layout");
+                if (!context.Visible) Press(details);
+                Press(details);
+            }
+            Check(!context.Visible && store.Settings.ReferenceDesktopDetails == false,
+                write ? "operator can collapse current work" : "separate process restores the collapsed desktop details preference");
             Control toolbar = Find(reference, "desktop-file-actions");
             Check(toolbar.Controls.Cast<Control>().All(action => action.Width >= TextRenderer.MeasureText(action.Text, action.Font).Width),
                 "desktop action widths accommodate measured labels");
