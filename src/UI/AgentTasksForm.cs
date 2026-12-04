@@ -47,7 +47,7 @@ namespace DeskBox.UI
             runs.Format += delegate(object sender, ListControlConvertEventArgs args)
             {
                 var item = (AgentTask)args.ListItem;
-                args.Value = When(item.StartedAt) + " · " + State(item.State) + " · " + (item.Mode == "local" ? "本地" : item.Model);
+                args.Value = When(item.StartedAt) + " · " + State(item.State, item.ErrorKind) + " · " + (item.Mode == "local" ? "本地" : item.Model);
             };
             runs.FormattingEnabled = true;
             runs.SelectedIndexChanged += delegate { ShowRecord(); };
@@ -117,11 +117,11 @@ namespace DeskBox.UI
                 stop.Enabled = false;
                 return;
             }
-            stop.Enabled = item.State == "running" && item.Id == chat.ActiveTaskId;
+            stop.Enabled = (item.State == "running" || item.State == "awaiting_approval") && item.Id == chat.ActiveTaskId;
             var header = new[] { "任务 " + item.Id, "会话 " + item.SessionId,
-                "状态 " + State(item.State) + (item.ErrorKind.Length == 0 ? "" : " · " + item.ErrorKind), "" };
+                "状态 " + State(item.State, item.ErrorKind) + (item.ErrorKind.Length == 0 ? "" : " · " + item.ErrorKind), "" };
             details.Lines = header.Concat(item.Steps.Select(step => step.Kind + " · " + step.Name + " · " +
-                State(step.State) + " · " + step.ElapsedMs + " ms" +
+                State(step.State, step.ErrorKind) + " · " + step.ElapsedMs + " ms" +
                 (step.HttpStatus > 0 ? " · HTTP " + step.HttpStatus : "") +
                 (string.IsNullOrEmpty(step.ReceiptId) ? "" : " · MCP 回执 " + step.ReceiptId) +
                 (step.Attempts > 0 ? " · " + step.Attempts + " 次请求" : "") +
@@ -132,16 +132,22 @@ namespace DeskBox.UI
                 (string.IsNullOrEmpty(step.ErrorKind) ? "" : " · " + step.ErrorKind))).ToArray();
         }
 
-        private static string State(string value)
+        internal static string State(string value, string kind)
         {
             switch (value)
             {
                 case "running": return "运行中";
+                case "awaiting_approval": return "等待人工确认";
                 case "succeeded": return "完成";
                 case "partial": return "部分完成";
                 case "cancelled": return "已取消";
                 case "interrupted": return "运行中断";
-                case "failed": return "失败";
+                case "failed":
+                    if (kind == "timeout") return "执行超时";
+                    if (kind == "permission" || kind == "policy") return "未获授权";
+                    if (kind == "model_unavailable") return "模型不可用";
+                    if (kind == "no_tool") return "无工具执行回执";
+                    return "失败";
                 default: return value;
             }
         }

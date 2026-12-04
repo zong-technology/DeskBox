@@ -14,6 +14,13 @@ namespace DeskBox.UI
 {
     public partial class ReferenceWorkspace
     {
+        private static readonly string[][] PrimaryLaunchers = {
+            new[] { "TIA Portal", "SIMATIC STEP 7", "TIA Portal", "tia" },
+            new[] { "WinCC", "工程组态", "WinCC", "wincc" },
+            new[] { "DeltaV", "DCS 工程工具", "DeltaV", "deltav" },
+            new[] { "Kepware", "OPC 服务器", "Kepware OPC UA", "kepware" }
+        };
+
         private void Photo(Graphics graphics,Rectangle bounds,int alpha=60)
         {
             if(_factory==null||bounds.Width<=0||bounds.Height<=0)return;float scale=Math.Max(bounds.Width/(float)_factory.Width,bounds.Height/(float)_factory.Height);float width=bounds.Width/scale,height=bounds.Height/scale;graphics.DrawImage(_factory,bounds,new RectangleF((_factory.Width-width)/2,(_factory.Height-height)/2,width,height),GraphicsUnit.Pixel);using(var brush=new SolidBrush(Color.FromArgb(alpha,3,16,26)))graphics.FillRectangle(brush,bounds);
@@ -35,9 +42,42 @@ namespace DeskBox.UI
         }
         private void LaunchEngineeringTool(string name)
         {
-            var file=Path.Combine(AppPaths.DataDir,"engineering-launchers.json");var entries=Json.Load<Dictionary<string,string>>(file,new Dictionary<string,string>());string path;
-            if(!entries.TryGetValue(name,out path)||!File.Exists(path))using(var chooser=new OpenFileDialog{Title="为 "+name+" 选择本机程序或快捷方式",Filter="程序或快捷方式|*.exe;*.lnk"}){if(chooser.ShowDialog(this)!=DialogResult.OK)return;path=chooser.FileName;entries[name]=path;Json.Save(file,entries);}
-            OpenPath(path);
+            var file = Path.Combine(AppPaths.DataDir, "engineering-launchers.json");
+            var entries = Json.Load<Dictionary<string, string>>(file, new Dictionary<string, string>());
+            string path;
+            if (!entries.TryGetValue(name, out path) || !File.Exists(path))
+            {
+                using (var chooser = new OpenFileDialog { Title = "为 " + name + " 选择本机程序或快捷方式",
+                    Filter = "程序或快捷方式|*.exe;*.lnk", CheckFileExists = true })
+                {
+                    if (chooser.ShowDialog(this) != DialogResult.OK) return;
+                    path = chooser.FileName;
+                    entries[name] = path;
+                    Json.SaveAtomic(file, entries);
+                }
+            }
+            try
+            {
+                using (var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })) { }
+                _status.Text = "已请求启动 " + name;
+            }
+            catch (System.ComponentModel.Win32Exception error)
+            {
+                _status.Text = name + " 启动失败 · " + error.Message;
+            }
+        }
+
+        private void AddEngineeringLaunchers(FlowLayoutPanel toolbar)
+        {
+            foreach (var entry in PrimaryLaunchers)
+            {
+                string target = entry[2];
+                var launcher = Button(entry[0], () => LaunchEngineeringTool(target), false, 94);
+                launcher.Name = "engineering-launch-" + entry[3];
+                launcher.AccessibleName = "启动 " + entry[0];
+                _railTips.SetToolTip(launcher, "启动配置的 " + entry[0] + "，首次使用时选择程序或快捷方式。");
+                toolbar.Controls.Add(launcher);
+            }
         }
         private static double Finite(string text){double value;if(!double.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out value)||double.IsNaN(value)||double.IsInfinity(value))throw new ArgumentException("请输入有限的有效数值");return value;}
     }

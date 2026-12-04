@@ -27,14 +27,10 @@ namespace DeskBox.UI
             launchButtons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             var launchScroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             launchScroll.Controls.Add(launchButtons);
-            var launchers = new[] {
-                new[] { "TIA Portal", "SIMATIC STEP 7", "TIA Portal" },
-                new[] { "WinCC", "工程组态", "WinCC" },
-                new[] { "DeltaV", "DCS 工程工具", "DeltaV" },
-                new[] { "Kepware", "OPC 服务器", "Kepware OPC UA" },
+            var launchers = PrimaryLaunchers.Concat(new[] {
                 new[] { "OPC UA", "客户端 / 本机诊断", "SCADA / OPC" },
                 new[] { "S7-1200 / 1500", "PLC 工程 · TIA", "TIA Portal" }
-            };
+            }).ToArray();
             for (int i = 0; i < launchers.Length; i++)
             {
                 var item = launchers[i];

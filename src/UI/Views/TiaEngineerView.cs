@@ -63,6 +63,7 @@ namespace DeskBox.UI.Views
         private CancellationToken voiceScope;
         private Phase phase;
         private TiaOpenProject liveProject;
+        private bool discoveryReported;
         private string mcpStatus = "MCP 待检测";
         private string liveStatus = "TIA 待检测";
 
@@ -832,6 +833,7 @@ namespace DeskBox.UI.Views
             var job = new TiaJob { Operation = "discover", ProjectId = ProjectId() };
             Work("发现打开的 TIA 工程", token => TiaOpenness.Run(job, token, projectScope), result =>
             {
+                discoveryReported = true;
                 if (!automatic) ShowReceipt(result);
                 else if (result.McpAudit.Length != 0) mcpStatus = "MCP 已响应";
                 if (result.Error.Length != 0)
@@ -845,11 +847,14 @@ namespace DeskBox.UI.Views
                     }
                     return;
                 }
-                liveStatus = result.CompatibleProcesses == 0 ? "V20 无实例" : result.OpenProjects.Count == 0 ? "V20 无打开工程" : "V20 已发现工程";
+                liveStatus = result.CompatibleProcesses == 0 ? "V20 无实例" : result.OpenProjects.Count == 0
+                    ? projectScope == null ? "V20 无打开工程" : "本项目无打开工程" : "V20 已发现工程";
+                string openHint = projectScope == null ? "请在 TIA Portal V20 打开独立 .ap20 工程，或使用导出资料继续。"
+                    : "请打开当前项目目录内的独立 .ap20 工程，或使用该项目的导出资料继续。";
                 assistant.Text = result.Report + "\r\n" + (result.OpenProjects.Count == 0
-                    ? "请在 TIA Portal V20 打开独立 .ap20 工程，或使用导出资料继续。"
+                    ? openHint
                     : automatic ? "点击「发现打开的工程」选择要读取的工程。" : "请选择要只读读取的工程。");
-            }, outcome: ReceiptPhase, keepPage: automatic, ended: error => { mcpStatus = "MCP 连接异常"; liveStatus = "TIA 待确认"; },
+            }, outcome: ReceiptPhase, keepPage: automatic, ended: error => { discoveryReported = true; mcpStatus = "MCP 连接异常"; liveStatus = "TIA 待确认"; },
                 after: result =>
                 {
                     if (automatic) return;

@@ -45,10 +45,10 @@ public static class V5ContextAcceptance
         try
         {
             SetUp();
-            CheckCore();
+            string mode = args.Length > 2 ? args[2] : "";
+            if (mode != "--dark-routes" && mode != "--light-routes") CheckCore();
             if (args.Length > 0)
-                CheckUi(Path.GetFullPath(args[0]), args.Length > 1 ? uint.Parse(args[1]) : 96,
-                    args.Length > 2 && args[2] == "--light-routes");
+                CheckUi(Path.GetFullPath(args[0]), args.Length > 1 ? uint.Parse(args[1]) : 96, mode);
             Console.WriteLine("V5 context: PASS " + passed + " / FAIL 0");
             return 0;
         }
@@ -209,12 +209,13 @@ public static class V5ContextAcceptance
         }
     }
 
-    private static void CheckUi(string output, uint expectedDpi, bool lightRoutes)
+    private static void CheckUi(string output, uint expectedDpi, string mode)
     {
         Directory.CreateDirectory(output);
         SetProcessDPIAware();
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
+        bool lightRoutes = mode == "--light-routes";
         if (lightRoutes) store.Settings.Theme = "daylight";
         using (var form = new MainForm(store))
         {
@@ -226,13 +227,14 @@ public static class V5ContextAcceptance
                 {
                     try
                     {
-                        if (lightRoutes)
+                        if (lightRoutes || mode == "--dark-routes")
                         {
                             uint dpi = GetDpiForWindow(form.Handle);
-                            Check(dpi == expectedDpi && form.Palette.IsLight, "actual Windows DPI " + dpi + " and daylight palette");
+                            Check(dpi == expectedDpi && form.Palette.IsLight == lightRoutes,
+                                "actual Windows DPI " + dpi + " and " + (lightRoutes ? "daylight" : "dark") + " palette");
                             VerifyPrimaryRoutes(form, form.Controls.OfType<ReferenceWorkspace>().Single(), output, dpi);
                         }
-                        else CheckUiOnShown(form, output, expectedDpi);
+                        else CheckUiOnShown(form, output, expectedDpi, mode != "--flows-only");
                     }
                     catch (Exception error) { failure = error; }
                     finally { form.Close(); }
@@ -243,7 +245,7 @@ public static class V5ContextAcceptance
         }
     }
 
-    private static void CheckUiOnShown(MainForm form, string output, uint expectedDpi)
+    private static void CheckUiOnShown(MainForm form, string output, uint expectedDpi, bool captureRoutes)
     {
         form.Activate();
         Pump();
@@ -252,6 +254,7 @@ public static class V5ContextAcceptance
         var workspace = form.Controls.OfType<ReferenceWorkspace>().Single();
         var picker = (DarkSelect)Find(workspace, "active-project");
         var scopes = (WorkspaceStore)Field(form, "_workspaces");
+        VerifyLaunchAndSearchUi(form, workspace, scopes, output, dpi);
         VerifyRecoveryDesktopUi(form, workspace, scopes, output, dpi);
         VerifyDashboardUi(form, workspace, scopes, output, dpi);
         form.SwitchView("tasks");
@@ -438,6 +441,7 @@ public static class V5ContextAcceptance
             Check(log.ClientSize.Height > panel.ClientSize.Height / 2, "execution record has room to display steps");
             CaptureWindow(panel, Path.Combine(output, "agent-task-record-dpi" + dpi + ".png"));
         });
+        VerifyAiAttachmentUi(form, workspace, chat, output, dpi);
         form.SwitchView("mcp");
         var mcp = Find(workspace, "page-mcp");
         var probe = Descendants(mcp).OfType<DarkButton>().Single(button => button.Text == "检测 MCP 协议");
@@ -454,7 +458,108 @@ public static class V5ContextAcceptance
         VerifyWorkReportUi(form, workspace, scopes, output, dpi);
         VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
         VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
-        VerifyPrimaryRoutes(form, workspace, output, dpi);
+        if (captureRoutes) VerifyPrimaryRoutes(form, workspace, output, dpi);
+    }
+
+    private static void VerifyAiAttachmentUi(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)
+    {
+        var path = Path.Combine(a.Root, "R1 native attachment.txt");
+        const string sourceLine = "Synthetic attachment evidence R1-AUTH-001";
+        File.WriteAllText(path, sourceLine + Environment.NewLine, new System.Text.UTF8Encoding(false));
+        bool previous = store.Settings.AiFileAccess;
+        try
+        {
+            store.Settings.AiFileAccess = true;
+            chat.RefreshPermissions();
+            Press(Find(workspace, "ai-new-conversation"), Keys.Enter);
+            var view = Descendants(Find(workspace, "page-ai")).OfType<ChatView>().Single();
+            Check(chat.AttachPath(path) && !chat.AttachPath(bFile), "AI accepts the current project attachment and rejects another project");
+            view.SetPrompt("读取附件");
+            SendKeys.SendWait("{ENTER}");
+            WaitFor(() => !chat.Busy && chat.Current.Messages.Any(message => message.Role == "assistant" &&
+                message.Content.Contains("1/1 个附件已读取正文")), "local attachment reading completes in the AI workbench", true);
+            var source = chat.Current.Messages.Single(message => message.Role == "tool" && message.ToolName == "attachment.read");
+            Check(source.Content.Contains(sourceLine) && source.Content.Contains("SHA256=") && source.Content.Contains("[行 1]"),
+                "attachment receipt includes actual text, source line, and SHA-256");
+            var receipt = Find(workspace, "ai-current-receipt");
+            var status = Find(workspace, "ai-conversation-status");
+            WaitFor(() => status.Text.Contains("附件读取完成") && receipt.Text.Contains(source.AgentTaskId),
+                "the visible task state and ID refer to the verified attachment receipt", true);
+            Check(!string.IsNullOrEmpty(source.AgentTaskId) && receipt.Visible, "active context shows a real persisted task identity");
+            CaptureWindow(form, Path.Combine(output, "recovery-r1-ai-attachment-dpi" + dpi + ".png"));
+        }
+        finally
+        {
+            store.Settings.AiFileAccess = previous;
+            chat.RefreshPermissions();
+        }
+    }
+
+    private static void VerifyLaunchAndSearchUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        var initial = form.Bounds;
+        var markerDirectory = Directory.CreateDirectory(Path.Combine(root, "Launch markers")).FullName;
+        var fixture = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "recovery-launch-fixture.exe");
+        var programs = new[] { "TIA Portal", "WinCC", "DeltaV", "Kepware OPC UA" };
+        var ids = new[] { "tia", "wincc", "deltav", "kepware" };
+        var entries = new Dictionary<string, string>();
+        for (int i = 0; i < ids.Length; i++)
+        {
+            string target = Path.Combine(markerDirectory, ids[i] + ".exe");
+            File.Copy(fixture, target);
+            entries[programs[i]] = target;
+        }
+        Json.Save(AppPaths.File("engineering-launchers.json"), entries);
+        string previous = Environment.GetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS");
+        Environment.SetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS", markerDirectory);
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 1366, 768);
+            form.SwitchView("desktop");
+            Pump();
+            var page = Find(workspace, "page-desktop");
+            foreach (var id in ids)
+            {
+                var launcher = Find(page, "engineering-launch-" + id);
+                Check(launcher.Visible && launcher.Parent.ClientRectangle.Contains(launcher.Bounds), "configured launcher is directly reachable: " + id);
+                Press(launcher, Keys.Enter);
+                var marker = Path.Combine(markerDirectory, id + ".started");
+                WaitFor(() => File.Exists(marker), "configured executable starts: " + id, true);
+                Check(workspace.CurrentPage == "desktop", "launcher does not change the desktop route: " + id);
+            }
+            CaptureWindow(form, Path.Combine(output, "recovery-r1-desktop-launchers-dpi" + dpi + ".png"));
+
+            var searchField = (DarkInput)Find(workspace, "engineering-global-search");
+            var searchButton = Find(workspace, "engineering-global-search-open");
+            Check(searchField.Visible != searchButton.Visible, "one visible global search entry at 1366 x 768");
+            form.Activate();
+            SendKeys.SendWait("^+f");
+            Pump();
+            if (searchField.Visible)
+            {
+                Check(searchField.Inner.Focused, "global search shortcut focuses the header field");
+                searchField.Text = "A_Review";
+                Press(searchField.Inner, Keys.Enter);
+            }
+            else Check(workspace.CurrentPage == "search", "global search shortcut opens the compact search page");
+            var search = Descendants(Find(workspace, "page-search")).OfType<SearchView>().Single();
+            var query = (DarkInput)Field(search, "_query");
+            Check(query.Inner.Focused, "result page keyboard focus reaches the search input");
+            if (!searchField.Visible)
+            {
+                query.Text = "A_Review";
+                Press(query.Inner, Keys.Enter);
+            }
+            var matches = (List<FileEntry>)Field(search, "_current");
+            Check(matches.Count == 1 && matches[0].Path == aFile && search.FolderScope == scopes.Context.Root,
+                "global search finds the real file in the current project");
+            CaptureWindow(form, Path.Combine(output, "recovery-r1-global-search-dpi" + dpi + ".png"));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DESKBOX_TEST_LAUNCH_MARKERS", previous);
+            form.Bounds = initial;
+        }
     }
 
     private static void VerifyPrimaryRoutes(MainForm form, ReferenceWorkspace workspace, string output, uint dpi)
@@ -470,6 +575,8 @@ public static class V5ContextAcceptance
             var rail = (Panel)Find(workspace, "engineering-navigation");
             Check(!rail.HorizontalScroll.Visible, "primary navigation has no horizontal overflow at " + size);
             Check(header.Height >= (54 * dpi / 96), "header height follows measured DPI at " + size);
+            Check(Find(header, "engineering-global-search").Visible != Find(header, "engineering-global-search-open").Visible,
+                "global search remains visible as a field or button at " + size);
             var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
             Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
                 visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
@@ -486,6 +593,13 @@ public static class V5ContextAcceptance
                 {
                     var title = Find(page, "engineering-page-title");
                     Check(title.Height >= title.Font.Height, "page title room at " + route + " " + size);
+                }
+                if (route == "projects")
+                {
+                    var stages = Find(page, "portfolio-stages");
+                    var catalog = (Panel)stages.Parent;
+                    Check(stages.Height >= stages.Font.Height * 8 && catalog.AutoScroll,
+                        "project phases have real row height with scrolling at " + size);
                 }
                 string name = Path.Combine(output, size.Width + "x" + size.Height + "-dpi" + dpi + "-" + route + ".png");
                 CaptureWindow(form, name);

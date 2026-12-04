@@ -181,6 +181,7 @@ jobs:
         shell: powershell
         run: |
           $env:DESKBOX_MCP_TEST_PYTHON = (Get-Command python).Source
+          $env:DESKBOX_DOCUMENT_PYTHON = $env:DESKBOX_MCP_TEST_PYTHON
           .\tools\prepare-ci-display.ps1
           $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
           New-Item -ItemType Directory -Force dist\v5-qa | Out-Null
@@ -214,6 +215,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Workflow file trigger acceptance failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-context-accept.exe tools\v5-context-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Engineering OS acceptance compile failed' }
+          & $csc /nologo /target:winexe /out:dist\recovery-launch-fixture.exe tools\recovery-launch-fixture.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Engineering launcher test fixture compile failed' }
           & $csc /nologo /r:System.dll /r:System.Core.dll /r:System.Web.Extensions.dll /r:dist\DeskBox.exe /out:dist\v5-stream-accept.exe tools\v5-stream-accept.cs
           if ($LASTEXITCODE -ne 0) { throw 'Project streaming acceptance compile failed' }
           & .\dist\v5-stream-accept.exe | Tee-Object dist\v5-qa\stream-accept.log
@@ -221,20 +224,12 @@ jobs:
           $display = @([DeskBoxCIDisplay]::GetSystemMetrics(0),[DeskBoxCIDisplay]::GetSystemMetrics(1))
           function Invoke-ContextAcceptance([int]$dpi) {
             $receipt = "dist\v5-qa\context-accept-${dpi}.log"
-            & .\dist\v5-context-accept.exe .\dist\v5-qa $dpi | Tee-Object $receipt
+            $mode = if ($env:GITHUB_REF_NAME -eq 'codex/deskbox-v5-recovery') { '--flows-only' } else { '' }
+            & .\dist\v5-context-accept.exe .\dist\v5-qa $dpi $mode | Tee-Object $receipt
             $exitCode = $LASTEXITCODE
             $summary = Get-Content -LiteralPath $receipt -Tail 1
             if ($exitCode -ne 0 -or $summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
               throw "Engineering OS project context or UI acceptance failed at ${dpi} DPI (exit $exitCode). $summary"
-            }
-            if ($env:GITHUB_REF_NAME -eq 'codex/deskbox-v5-recovery') {
-              $lightReceipt = "dist\v5-qa\context-accept-light-${dpi}.log"
-              & .\dist\v5-context-accept.exe .\dist\v5-qa\daylight $dpi --light-routes | Tee-Object $lightReceipt
-              $exitCode = $LASTEXITCODE
-              $summary = Get-Content -LiteralPath $lightReceipt -Tail 1
-              if ($exitCode -ne 0 -or $summary -notmatch '^V5 context: PASS [1-9][0-9]* / FAIL 0$') {
-                throw "Recovery daylight page checks failed at ${dpi} DPI (exit $exitCode). $summary"
-              }
             }
           }
           foreach ($resolution in @(@(3840,2160),@(2560,1440))) {
@@ -265,12 +260,17 @@ jobs:
           } finally {
             if ([DeskBoxCIDisplay]::SetSize($display[0],$display[1]) -ne 0) { throw 'Failed to restore runner display size' }
           }
+      - name: Independently capture and verify the primary Windows views
+        if: ${{ !cancelled() && github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
+        timeout-minutes: 4
+        shell: powershell
+        run: .\tools\recovery-visual-accept.ps1
       - name: Measure Recovery application and approved alpha.6.4 on the same Windows runner
         if: ${{ !cancelled() && github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
         timeout-minutes: 5
         shell: powershell
         run: |
-          $baselineSha = '612bf2b0c7707d0c00c11cc61911589f0d2f8bd2'
+          $baselineSha = 'cfb5ad33218d4f5925c19928a116020f6fa9e481'
           $baseline = Join-Path $env:RUNNER_TEMP ("deskbox-recovery-baseline-" + [guid]::NewGuid().ToString('N'))
           $source = Join-Path $env:GITHUB_WORKSPACE tools\recovery-perf-accept.cs
           $logs = Join-Path $env:GITHUB_WORKSPACE dist\v5-qa
@@ -353,6 +353,15 @@ jobs:
           & .\dist\tia-engineer-accept.exe .\dist\hologram-qa\tia | Tee-Object dist\hologram-qa\tia-engineer.log
           if ($LASTEXITCODE -ne 0) { throw 'TIA workbench acceptance failed' }
           Compress-Archive -Path .\dist\hologram-qa\tia\v43-programming-output\* -DestinationPath .\dist\hologram-qa\tia\v43-programming-output.zip
+      - name: Verify desktop preferences and Explorer recovery on the disposable Windows runner
+        if: ${{ github.ref_name == 'codex/deskbox-v5-recovery' && inputs.runner == 'github-hosted' }}
+        timeout-minutes: 4
+        shell: powershell
+        run: |
+          $log = '.\dist\hologram-qa\recovery-desktop-accept.log'
+          .\tools\recovery-desktop-accept.ps1 -Executable .\dist\DeskBox.exe 2>&1 | Tee-Object -FilePath $log
+          $summary = Get-Content -LiteralPath $log -Tail 1
+          if ($summary -ne 'PASS desktop recovery scenarios completed') { throw 'Recovery desktop acceptance did not complete.' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

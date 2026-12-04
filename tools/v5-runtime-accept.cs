@@ -37,6 +37,8 @@ internal static class V5RuntimeAccept
                 TestAgent(sandbox, fixture);
                 TestMcp(sandbox, fixture, args);
                 TestEngineeringAgent(Path.Combine(sandbox, "agent-alpha3"), fixture);
+                Environment.SetEnvironmentVariable("DESKBOX_DOCUMENT_PYTHON", args[0]);
+                TestRecoveryAgent(Path.Combine(sandbox, "agent-recovery"), fixture);
                 fixture.AssertHealthy();
             }
             Console.WriteLine("PASS " + checks + " checks with loopback HTTP/SSE and a separate stdio fixture.");
@@ -90,13 +92,21 @@ internal static class V5RuntimeAccept
         model.Model = "denied";
         string target = Path.Combine(folder, "no-write.txt");
         fixture.WriteTarget = target;
-        request.ConfirmTool = (name, text) => false;
+        bool observedApproval = false;
+        request.ConfirmTool = (name, text) =>
+        {
+            var awaiting = store.List(scope.Id, "network").First();
+            observedApproval = awaiting.State == "awaiting_approval" && awaiting.Steps.Last().State == "awaiting_approval";
+            return false;
+        };
         request.BuildPrompt = () => new AiChatRequest { Messages = recorded.ToList() };
         recorded.Clear();
         recorded.Add(new AiMessage { Content = "request" });
         run = agent.Run(request, None, toolResult: (name, result) => recorded.Add(new AiMessage { Content = "denied-result" }));
         Check(run.State == "partial" && run.Steps.Any(step => step.ErrorKind == "permission") && !File.Exists(target),
             "a denied tool stays denied even if the model writes a final answer");
+        Check(observedApproval && store.Find(run.Id, scope.Id, "network").State == "partial",
+            "approval is persisted live and the final exact-ID receipt remains partial after denial");
         request.BuildPrompt = null;
 
         model.Model = "retry";
@@ -158,6 +168,81 @@ internal static class V5RuntimeAccept
         run = agent.Run(request, None);
         Check(run.State == "failed" && run.Mode == "local", "no-provider mode refuses unbound file search without roots");
         Throws<ArgumentException>(() => agent.Run(new AgentRunRequest(), None), "blank agent request rejected");
+    }
+
+    private static void TestRecoveryAgent(string root, Fixture fixture)
+    {
+        AppPaths.DataDir = DeskBox.Store.DataDir = root;
+        var workspace = new WorkspaceStore();
+        var first = workspace.Add("Recovery A", Directory.CreateDirectory(Path.Combine(root, "A")).FullName, "Local");
+        var second = workspace.Add("Recovery B", Directory.CreateDirectory(Path.Combine(first.Root, "B")).FullName, "Local");
+        workspace.SetCurrent(first.Id);
+        var project = workspace.Context;
+        var store = new AgentTaskStore(root);
+        var runtime = new AgentRuntime(store);
+        var model = new AiProvider { Id = "recovery-fixture", Model = "plain-recovery", BaseUrl = fixture.Base + "/v1", TimeoutMs = 2600, MaxRetries = 0 };
+        var request = new AgentRunRequest { Project = project, SessionId = "recovery-session", Text = "fixture task", Provider = model,
+            Intent = AgentIntent.Task, CreateToolContext = token => new ToolContext { Project = project, Cancellation = token } };
+        var task = runtime.Run(request, None);
+        Check(task.State == "failed" && task.ErrorKind == "no_tool" && task.Steps.Single().Kind == "model.stream",
+            "task mode does not count a model-only reply as an executed task");
+        model.Model = "denied";
+        request.Intent = AgentIntent.Chat;
+        request.ConfirmTool = (name, details) => { throw new InvalidOperationException("Chat must never request model tool permission."); };
+        task = runtime.Run(request, None);
+        Check(task.State == "failed" && task.ErrorKind == "permission" && task.Steps.Single().Kind == "model.stream" && !File.Exists(fixture.WriteTarget),
+            "day-to-day chat refuses a model-requested tool without presenting confirmation");
+        request.Intent = AgentIntent.Analysis;
+        request.BuildPrompt = () => new AiChatRequest { Messages = new List<AiMessage> { new AiMessage { Content = "denied-result" } } };
+        var modelCalls = new List<ToolResult>();
+        request.BuildPrompt = () => new AiChatRequest { Messages = new List<AiMessage> { new AiMessage { Content = modelCalls.Count == 0 ? "plan" : "denied-result" } } };
+        task = runtime.Run(request, None, toolResult: (name, result) => modelCalls.Add(result));
+        Check(task.State == "partial" && modelCalls.Single().ErrorKind == "" && task.Steps.Any(step => step.ErrorKind == "permission") && !File.Exists(fixture.WriteTarget),
+            "analysis mode rejects a write path even if the model streams a follow-up reply");
+
+        string path = Path.Combine(first.Root, "readme.txt"), foreign = Path.Combine(second.Root, "readme.txt");
+        File.WriteAllText(path, "RECOVERY-ATTACHMENT-001\nsource line two", new UTF8Encoding(false));
+        File.WriteAllText(foreign, "foreign body marker", new UTF8Encoding(false));
+        request.Attachments = new[] { path, foreign };
+        request.BuildPrompt = null;
+        request.Provider = null;
+        request.CreateToolContext = token => new ToolContext { Project = project, Cancellation = token,
+            AllowedFiles = new List<string> { path, foreign }, FileAccessEnabled = () => true };
+        var attachments = new List<ToolResult>();
+        task = runtime.Run(request, None, toolResult: (name, result) => attachments.Add(result));
+        Check(task.State == "partial" && task.ErrorKind == "permission" && attachments[0].Ok &&
+            attachments[0].Output.Contains("[行 1] RECOVERY-ATTACHMENT-001") && attachments[0].Output.Contains("SHA256=") &&
+            !attachments[1].Ok && !attachments[1].Error.Contains("foreign body marker"),
+            "offline attachment loads the exact authorized bytes, cites the source, and rejects a nested project");
+        Check(store.Find(task.Id, first.Id, "network").Steps.All(step => step.Kind == "attachment.read") &&
+            store.Find(task.Id, second.Id, "network") == null && store.Find(task.Id, first.Id, "local") == null,
+            "attachment receipt is scope-bound and distinguishable from filename search and model analysis");
+
+        request.Attachments = new[] { path };
+        request.Provider = new AiProvider { Id = "unapproved", BaseUrl = "https://denied.invalid/v1", Model = "unapproved" };
+        request.AnalyzeAttachments = true;
+        task = runtime.Run(request, None);
+        Check(task.State == "succeeded" && task.Mode == "local" && task.Steps.Count == 1,
+            "an external provider does not receive an explicitly attached document");
+        request.Provider = model;
+        model.Model = "r1-local-analysis";
+        task = runtime.Run(request, None);
+        Check(task.State == "succeeded" && task.Model == model.Model && fixture.SawAttachment &&
+            task.Steps.Select(step => step.Kind).SequenceEqual(new[] { "attachment.read", "model.stream" }),
+            "opt-in loopback model analysis follows a real attachment read with source citation");
+
+        var chats = new ChatService(new DeskBox.Store(), null) { FileAccessEnabled = () => true };
+        chats.SetProjectContext(project);
+        string session = chats.Current.Id;
+        Check(chats.AttachPath(path) && chats.Send("read excerpt", AgentIntent.Analysis) && SpinWait.SpinUntil(() => !chats.Busy, 10000),
+            "chat connects an attachment send to a real local Agent run");
+        string taskId = chats.Current.Messages.Single(message => message.Role == "user").AgentTaskId;
+        var recovered = new ChatService(new DeskBox.Store(), null);
+        recovered.SetProjectContext(project);
+        Check(recovered.Current.Id == session && recovered.Current.Messages.First().AgentTaskId == taskId &&
+            recovered.ReadAgentTask(taskId, session, first.Id, "network").State == "succeeded" &&
+            recovered.ReadAgentTask(taskId, "foreign-session", first.Id, "network") == null,
+            "restart restores the exact task ID for the owning conversation");
     }
 
     private static void TestMcp(string root, Fixture fixture, string[] args)
@@ -417,6 +502,7 @@ internal static class V5RuntimeAccept
 
     private sealed class Fixture : IDisposable
     {
+        internal volatile bool SawAttachment;
         private readonly TcpListener listener = new TcpListener(IPAddress.Loopback, 0);
         private readonly Task server;
         private readonly ManualResetEventSlim shutdown = new ManualResetEventSlim();
@@ -492,6 +578,9 @@ internal static class V5RuntimeAccept
             var mode = (string)request["model"];
             switch (mode)
             {
+                case "r1-local-analysis":
+                    SawAttachment = text.Contains("RECOVERY-ATTACHMENT-001") && text.Contains("SHA256=");
+                    break;
                 case "retry":
                     if (Interlocked.Increment(ref RetryRequests) == 1) { Respond(stream, "503 Service Unavailable", "application/json", "{\"error\":\"busy\"}"); return; }
                     break;

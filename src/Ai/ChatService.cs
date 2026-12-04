@@ -26,6 +26,10 @@ namespace DeskBox.Ai
         public string PendingToolArgs = "";
         public string SpeakerName = "";
         public bool Interrupted;
+        public string AgentTaskId = "";
+        public AgentIntent Intent;
+        public int AttachmentCount;
+        public bool AnalyzeAttachments;
     }
 
     public class ChatSession
@@ -78,6 +82,7 @@ namespace DeskBox.Ai
             _project = project;
             if (same) return;
             Cancel();
+            ClearPendingFiles();
             AllowedFiles.Clear();
             AllowedRoots.Clear();
             Status = "";
@@ -93,10 +98,26 @@ namespace DeskBox.Ai
 
         public bool AttachPath(string path)
         {
+            if (Busy || _current == null || string.IsNullOrWhiteSpace(path)) return false;
             if (_project != null && !_project.CanAccessPath(path)) return false;
-            var paths = Directory.Exists(path) ? AllowedRoots : AllowedFiles;
+            bool directory = Directory.Exists(path);
+            var paths = directory ? AllowedRoots : AllowedFiles;
+            if (!directory && (PendingFiles.Length >= 8 || !File.Exists(path))) return false;
             if (!paths.Contains(path, StringComparer.OrdinalIgnoreCase)) paths.Add(path);
+            if (!directory && !pendingFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) pendingFiles.Add(path);
             return true;
+        }
+
+        private readonly List<string> pendingFiles = new List<string>();
+        public string[] PendingFiles
+        {
+            get { return pendingFiles.Where(path => AllowedFiles.Contains(path, StringComparer.OrdinalIgnoreCase)).ToArray(); }
+        }
+
+        public void ClearPendingFiles()
+        {
+            foreach (var path in PendingFiles) AllowedFiles.RemoveAll(item => string.Equals(path, item, StringComparison.OrdinalIgnoreCase));
+            pendingFiles.Clear();
         }
 
         public event Action Changed;
@@ -106,6 +127,21 @@ namespace DeskBox.Ai
         private volatile bool busy;
         public bool Busy { get { return busy; } }
         public string ActiveTaskId { get; private set; }
+        private volatile AgentTask activeTask;
+        public AgentTask ActiveTask
+        {
+            get
+            {
+                var task = activeTask;
+                return task != null && _current != null && task.SessionId == _current.Id && task.ProjectId == ProjectId &&
+                    task.Environment == environment ? task : null;
+            }
+        }
+        public AgentTask ReadAgentTask(string taskId, string sessionId, string projectId, string aiEnvironment)
+        {
+            var task = taskStore.Find(taskId, projectId, aiEnvironment);
+            return task != null && task.SessionId == sessionId ? task : null;
+        }
         public List<AgentTask> ListAgentTasks(string projectId, string aiEnvironment) { return taskStore.List(projectId, aiEnvironment); }
         private readonly AgentTaskStore taskStore;
         private readonly AgentRuntime runtime;
@@ -121,7 +157,7 @@ namespace DeskBox.Ai
         {
             if(Busy)throw new InvalidOperationException("请先停止当前对话，再切换 AI 环境。");
             if(environment==AiEnvironment.Mode)return;
-            Save();environment=AiEnvironment.Mode;AllowedFiles.Clear();AllowedRoots.Clear();
+            Save();environment=AiEnvironment.Mode;ClearPendingFiles();AllowedFiles.Clear();AllowedRoots.Clear();
             lock(_lock)_sessions.Clear();Load();SelectProjectSession();
         }
 
@@ -168,6 +204,7 @@ namespace DeskBox.Ai
 
         public ChatSession NewSession()
         {
+            ClearPendingFiles();
             var s = new ChatSession
             {
                 Id = "c_" + Guid.NewGuid().ToString("N"),
@@ -188,6 +225,7 @@ namespace DeskBox.Ai
         {
             var s = Sessions.FirstOrDefault(x => x.Id == id);
             if (s == null) return;
+            if (!ReferenceEquals(_current, s)) ClearPendingFiles();
             _current = s;
             Raise();
         }
@@ -197,7 +235,10 @@ namespace DeskBox.Ai
             if (Busy && ActiveSessionId == id) return;
             lock (_lock) _sessions.RemoveAll(x => x.Id == id && (x.ProjectId ?? "") == ProjectId);
             if (_current != null && _current.Id == id)
+            {
+                ClearPendingFiles();
                 _current = Sessions.FirstOrDefault() ?? NewSession();
+            }
             Save();
             Raise();
         }
@@ -232,6 +273,7 @@ namespace DeskBox.Ai
         public void ClearCurrent()
         {
             if (_current == null || Busy) return;
+            ClearPendingFiles();
             _current.Messages.Clear();
             _current.Title = "新对话";
             Save();
@@ -240,34 +282,52 @@ namespace DeskBox.Ai
 
         // ---------- 发送 / 流式 ----------
 
-        public void Send(string text)
+        public void Send(string text) { Send(text, AgentIntent.Automatic, false); }
+
+        public bool Send(string text, AgentIntent intent, bool analyzeAttachments = false)
         {
-            if (_current == null || Busy) return;
-            if (string.IsNullOrWhiteSpace(text)) return;
+            if (_current == null || Busy) return false;
+            string input = (text ?? "").Trim();
+            bool localCommand = input.StartsWith("工具 ", StringComparison.Ordinal) || AgentRuntime.IsFileNameSearch(input);
+            var attachments = !localCommand && (intent == AgentIntent.Analysis || intent == AgentIntent.Automatic)
+                ? PendingFiles : new string[0];
+            if (input.Length == 0 && attachments.Length == 0) return false;
+            if (input.Length == 0) input = "读取所选附件";
 
             var userMsg = new ChatMessage
             {
                 Id = "m_" + Guid.NewGuid().ToString("N").Substring(0, 8),
-                Role = "user", Content = text.Trim(),
+                Role = "user", Content = input, Intent = intent,
+                AttachmentCount = attachments.Length, AnalyzeAttachments = analyzeAttachments,
                 Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds()
             };
+            if (attachments.Length > 0) pendingFiles.Clear();
             _current.Messages.Add(userMsg);
             _current.Touch();
             Save();
             Raise();
 
-            RunCompletion();
+            RunCompletion(userMsg, attachments);
+            return true;
         }
 
         public void Regenerate()
         {
             if (_current == null || Busy) return;
+            var input = _current.Messages.LastOrDefault(m => m.Role == "user");
+            if (input == null) return;
+            var attachments = input.AttachmentCount == 0 ? new string[0] : PendingFiles;
+            if (input.AttachmentCount != 0 && attachments.Length == 0)
+            {
+                SetStatusSafe("重新读取附件前，请重新选择需要读取的文件。");
+                return;
+            }
+            if (attachments.Length > 0) pendingFiles.Clear();
             var lastAssistant = _current.Messages.LastOrDefault(m => m.Role == "assistant");
             if (lastAssistant != null) _current.Messages.Remove(lastAssistant);
-            if (!_current.Messages.Any(m => m.Role == "user")) return;
             Save();
             Raise();
-            RunCompletion();
+            RunCompletion(input, attachments);
         }
 
         public void Cancel()
@@ -305,7 +365,7 @@ namespace DeskBox.Ai
                 var removed = _savedRoots.Where(x => !roots.Contains(x, StringComparer.OrdinalIgnoreCase)).ToArray();
                 AllowedFiles.RemoveAll(x => removed.Any(r => Under(x, r)));
                 AllowedRoots.RemoveAll(x => removed.Any(r => Under(x, r)));
-                if (!enabled) { AllowedFiles.Clear(); AllowedRoots.Clear(); }
+                if (!enabled) { ClearPendingFiles(); AllowedFiles.Clear(); AllowedRoots.Clear(); }
                 if (Busy) Cancel();
                 SetStatusSafe("文件授权已更新 · " + (enabled ? roots.Count + " 个目录" : "访问已关闭"));
             }
@@ -349,7 +409,7 @@ namespace DeskBox.Ai
             return assistant;
         }
 
-        private void RunCompletion()
+        private void RunCompletion(ChatMessage source, string[] attachments)
         {
             RefreshPermissions();
             var session = _current;
@@ -357,24 +417,28 @@ namespace DeskBox.Ai
             var requestCts = new CancellationTokenSource();
             _cts = requestCts;
             ActiveSessionId = session.Id;
+            activeTask = null;
             busy = true;
             SetStatusSafe("正在启动任务");
             Raise();
 
-            var input = session.Messages.Last(message => message.Role == "user").Content;
+            var input = source.Content;
+            if (attachments.Length > 0) session.ContainsValidationData = true;
             if (input.StartsWith("工具 ", StringComparison.Ordinal))
             {
                 var command = ToolCallParser.ParseOne(input.Substring(3));
                 if (command != null && AgentEngineeringTools.ContainsLocalProjectData(command.Name)) { session.ContainsValidationData = true; Save(); }
             }
+            var provider = ResolveProvider(session);
             var request = new AgentRunRequest
             {
-                Project = project, SessionId = session.Id, Provider = ResolveProvider(session), Model = session.Model,
+                Project = project, SessionId = session.Id, Provider = provider, Model = EffectiveModel(session, provider),
                 Text = input, ToolRounds = MaxToolRounds, LocalDataOnly = session.ContainsValidationData,
+                Intent = source.Intent, Attachments = attachments, AnalyzeAttachments = source.AnalyzeAttachments,
                 ConfirmTool = ConfirmTool,
                 BuildPrompt = () => new AiChatRequest
                 {
-                    Messages = BuildContext(session, project), Temperature = session.Temperature, MaxTokens = session.MaxTokens
+                    Messages = BuildContext(session, project, source.Intent), Temperature = session.Temperature, MaxTokens = session.MaxTokens
                 },
                 CreateToolContext = token => CreateToolContext(project, token)
             };
@@ -387,7 +451,12 @@ namespace DeskBox.Ai
                 };
                 try
                 {
-                    var final = runtime.Run(request, requestCts.Token, taskId => { ActiveTaskId = taskId; }, publishStatus,
+                    var final = runtime.Run(request, requestCts.Token, taskId =>
+                        {
+                            ActiveTaskId = taskId;
+                            source.AgentTaskId = taskId;
+                            Save();
+                        }, publishStatus,
                         () => assistant = NewAssistant(session),
                         text =>
                         {
@@ -413,11 +482,16 @@ namespace DeskBox.Ai
                                 session.Messages.Add(new ChatMessage
                                 {
                                     Id = "m_" + Guid.NewGuid().ToString("N").Substring(0, 8), Role = "tool", ToolName = name,
+                                    AgentTaskId = ActiveTaskId,
                                     Content = BoundedToolOutput(result), Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds()
                                 });
                             }
                             Save();
                             Raise();
+                        }, snapshot =>
+                        {
+                            activeTask = snapshot;
+                            publishStatus(Status);
                         });
                     if (final.State == "cancelled" && (assistant == null || assistant.ErrorKind != "cancelled"))
                     {
@@ -478,9 +552,9 @@ namespace DeskBox.Ai
 
         private void SetStatusSafe(string s) { try { SetStatus(s); } catch { } }
 
-        private AiProvider ResolveProvider(ChatSession session)
+        internal AiProvider ResolveProvider(ChatSession session)
         {
-            if (_providers == null) return null;
+            if (_providers == null || session == null) return null;
             if (!string.IsNullOrEmpty(session.ProviderId))
             {
                 var p = _providers.Get(session.ProviderId);
@@ -489,7 +563,13 @@ namespace DeskBox.Ai
             return _providers.DefaultProvider;
         }
 
-        private List<AiMessage> BuildContext(ChatSession session, ProjectContext project)
+        internal static string EffectiveModel(ChatSession session, AiProvider provider)
+        {
+            return provider == null ? "" : session != null && session.ProviderId == provider.Id && !string.IsNullOrWhiteSpace(session.Model)
+                ? session.Model : provider.Model;
+        }
+
+        private List<AiMessage> BuildContext(ChatSession session, ProjectContext project, AgentIntent intent)
         {
             var allowedRoots = EffectiveRoots(project);
             var allowedFiles = AllowedFiles.Where(path => project == null || project.CanAccessPath(path)).ToArray();
@@ -500,8 +580,21 @@ namespace DeskBox.Ai
                     + "涉及 GxP、GAMP 5、21 CFR Part 11、数据完整性或验证结论时，必须区分法规要求、行业最佳实践与建议，不得编造条款号。"
                     + "涉及 PLC/DCS 在线修改、联锁、报警、配方或生产数据时，先提示备份、差异审查、变更控制、测试与回退方案；不要把未验证代码描述为可直接投产。"
                     + "当需要读写文件或执行操作时，只使用用户授权的目录，并在高风险操作前明确说明。\r\n"
-                    + "你不能直接执行系统命令或任意代码；需要操作文件、任务或工作流时，只能通过下面注册的工具。\r\n"
-                    + ToolRegistry.Instance.DescribeForPrompt(project);
+                    + "你不能直接执行系统命令或任意代码；需要操作文件、任务或工作流时，只能通过授权工具。\r\n";
+            if (intent == AgentIntent.Chat)
+            {
+                sys += "当前为日常聊天。仅文字对话，请勿发出工具请求。";
+            }
+            else if (intent == AgentIntent.Analysis)
+            {
+                sys += "当前为资料分析。可使用授权的只读工具并引用原始来源。\r\n" +
+                    ToolRegistry.Instance.DescribeForPrompt(project, tool => !AgentEngineeringTools.NeedsConfirmation(tool));
+            }
+            else
+            {
+                sys += intent == AgentIntent.Task ? "当前为任务执行。只有经过验证的工具调用才算实际执行，请根据真实回执汇报。\r\n" : "";
+                sys += ToolRegistry.Instance.DescribeForPrompt(project);
+            }
             sys += "\r\n" + DocumentSkills.Instructions;
             if (project != null) sys += "\r\n当前工程：" + project.Name + " · " + project.Id + "。项目数据查询固定在该项目。";
             if(session!=null && session.Channel=="hologram")sys+="\r\n继续全息会话。助手名称："+session.AssistantName+"；角色设定："+session.Persona;
@@ -529,7 +622,7 @@ namespace DeskBox.Ai
 
             // 最近 20 条，避免上下文过长；工具结果以 user 角色回灌，模型才能看到
             var recent = session.Messages.Where(m => m.Role == "user"
-                                                   || m.Role == "tool"
+                                                   || (m.Role == "tool" && m.ToolName != "attachment.read")
                                                    || (m.Role == "assistant" && !string.IsNullOrEmpty(m.Content)))
                                          .TakeLastCompat(20).ToList();
             foreach (var m in recent)

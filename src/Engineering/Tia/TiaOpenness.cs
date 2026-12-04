@@ -546,7 +546,8 @@ namespace DeskBox.Engineering.Tia
                         unavailable.Add(error.Message);
                     }
                 }
-                result.Report = "V20 Openness 枚举实例 " + result.CompatibleProcesses + " · 已打开的独立 .ap20 主工程 " + result.OpenProjects.Count;
+                string scope = string.IsNullOrEmpty(job.ScopeRoot) ? "已打开的" : "当前项目范围内的";
+                result.Report = "V20 Openness 枚举实例 " + result.CompatibleProcesses + " · " + scope + "独立 .ap20 主工程 " + result.OpenProjects.Count;
                 if (unavailable.Count != 0) result.Report += Environment.NewLine + string.Join(Environment.NewLine, unavailable);
                 if (unavailable.Count != 0 && !readProcess)
                     result.Error = "无法读取已发现的 TIA 实例。请检查实例是否仍打开及访问权限。";

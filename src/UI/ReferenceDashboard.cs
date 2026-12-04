@@ -11,10 +11,16 @@ namespace DeskBox.UI
     {
         private Control BuildDesktopPage()
         {
-            var page = Page("智能桌面", "连接今日工作、工程进度与系统状态");
-            SetSampleHeading(page, "COMMAND CENTER", "打开工程工作区", () => Navigate("home"));
+            var page = Page("智能桌面", "浏览真实文件及目录，启动常用工程软件");
+            var toolbar = Toolbar();
+            toolbar.AutoScroll = false;
+            toolbar.WrapContents = true;
+            toolbar.AutoSize = true;
+            toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            AddEngineeringLaunchers(toolbar);
+            toolbar.Controls.Add(Button("工程驾驶舱", () => Navigate("home"), false, 116));
             var view = _legacyFactory("desktop");
-            if (view != null) AddMain(page, view);
+            if (view != null) AddMain(page, view, toolbar);
             return page;
         }
         private void SetSampleHeading(Panel page, string eyebrowText, string actionText, Action action, DarkButton secondary = null)

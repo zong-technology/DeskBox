@@ -23,6 +23,11 @@ namespace DeskBox
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Length != 0 && args[0] == DesktopIconTakeover.GuardArgument)
+            {
+                Environment.ExitCode = DesktopIconTakeover.RunGuard(args);
+                return;
+            }
             if (args.Length == 3 && args[0] == "--tia-mcp")
             {
                 try { Environment.ExitCode = Engineering.Tia.TiaOpenness.RunMcpServer(args[1], args[2]); }
@@ -156,7 +161,6 @@ namespace DeskBox
             try { if (_showThread != null) _showThread.Join(1000); } catch { }
             try { if (_showEvent != null) _showEvent.Dispose(); } catch { }
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
-            Win32.SetSystemIconsVisible(true);
         }
 
         private static void StartShowListener()
@@ -194,11 +198,16 @@ namespace DeskBox
             {
                 form.Visible = !form.Visible;
             });
-            var takeover = new ToolStripMenuItem("接管桌面图标") { Checked = form.SystemIconsHidden };
+            var takeover = new ToolStripMenuItem("接管桌面图标") { Checked = store.Settings.TakeoverIcons };
             takeover.Click += (s, e) =>
             {
-                form.ApplyIconTakeover(!form.SystemIconsHidden);
-                takeover.Checked = form.SystemIconsHidden;
+                form.ApplyIconTakeover(!store.Settings.TakeoverIcons);
+                takeover.Checked = store.Settings.TakeoverIcons;
+            };
+            menu.Opening += delegate
+            {
+                takeover.Checked = store.Settings.TakeoverIcons;
+                takeover.Text = takeover.Checked && !form.SystemIconsHidden ? "接管桌面图标（当前未接管）" : "接管桌面图标";
             };
             menu.Items.Add(takeover);
             var auto = new ToolStripMenuItem("开机自启") { Checked = AutoStart.IsEnabled() };

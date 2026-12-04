@@ -419,7 +419,8 @@ namespace DeskBox.UI.Views
             workbenchTips.SetToolTip(modeStatus, modeStatus.Text);
             UpdateComposerTarget();
             workbenchTips.SetToolTip(modelStatus, modelStatus.Text);
-            string tiaStatus = liveProject != null ? liveStatus : inspected != null ? "V20 已读副本" : !v20Checked ? liveStatus : v20Discovered ? "V20 接口已发现" : "V20 接口未就绪";
+            string tiaStatus = liveProject != null ? liveStatus : inspected != null ? "V20 已读副本" :
+                discoveryReported || !v20Checked ? liveStatus : v20Discovered ? "V20 接口已发现" : "V20 接口未就绪";
             connectionStatus.Text = tiaStatus + Environment.NewLine + mcpStatus;
             workbenchTips.SetToolTip(connectionStatus, connectionStatus.Text);
             if (liveProject != null) workbenchTips.SetToolTip(projectHeading, liveProject.Path + " · PID " + liveProject.ProcessId);

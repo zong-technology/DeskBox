@@ -6,7 +6,8 @@ namespace DeskBox.Domain
     {
         public int Version = 1;
         public string Id = "", ProjectId = "", SessionId = "", Environment = "";
-        public string ProviderId = "", Model = "", Mode = "", State = "running", ErrorKind = "";
+        public string ProviderId = "", Model = "", Mode = "", Intent = "", State = "running", ErrorKind = "";
+        public string RoutingReason = "";
         public long StartedAt, EndedAt;
         public List<AgentStep> Steps = new List<AgentStep>();
     }

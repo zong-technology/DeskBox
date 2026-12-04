@@ -140,15 +140,19 @@ namespace DeskBox.UI
 
             _globalSearch = Input("搜索工程资料", 290);
             _globalSearch.Name = "engineering-global-search";
+            _globalSearch.Inner.AccessibleName = "搜索工程资料（Ctrl+Shift+F）";
+            _globalSearch.UseDrawnPlaceholder = true;
             _globalSearch.KeyPressed += delegate(object sender, KeyEventArgs e)
             {
                 if (e.KeyCode != Keys.Enter) return;
                 e.SuppressKeyPress = true;
-                Navigate("search");
-                Views.ViewBase service;
-                if (_serviceViews.TryGetValue("search", out service))
-                    ((Views.SearchView)service).SearchText(_globalSearch.Text);
+                OpenProjectSearch(_globalSearch.Text);
             };
+            var searchButton = Button("搜索", () => OpenProjectSearch(null), false, 68);
+            searchButton.Name = "engineering-global-search-open";
+            searchButton.AccessibleName = "搜索工程资料（Ctrl+Shift+F）";
+            _railTips.SetToolTip(searchButton, searchButton.AccessibleName);
+            _railTips.SetToolTip(_globalSearch.Inner, _globalSearch.Inner.AccessibleName);
             var commands = Button("命令  Ctrl+K", delegate
             {
                 var main = FindForm() as MainForm;
@@ -158,30 +162,48 @@ namespace DeskBox.UI
             DarkButton more = null;
             more = Button("工具", () => ShowMore(more), false, 68);
             more.AccessibleName = "常用工具";
-            header.Controls.AddRange(new Control[] { expand, brand, _projectPicker, _mode, _globalSearch, commands, more });
+            header.Controls.AddRange(new Control[] { expand, brand, _projectPicker, _mode, _globalSearch, searchButton, commands, more });
             Action layout = delegate
             {
+                int width = header.ClientSize.Width;
+                if (width == 0) return;
                 int dpi = Views.TiaWorkbenchStyle.LogicalDpi(header);
                 Func<int, int> px = value => value * dpi / 96;
-                header.Height = px(54);
+                bool twoRows = width < px(520);
+                header.Height = px(twoRows ? 98 : 54);
                 int top = px(9), height = px(36), gap = px(8);
-                int right = header.ClientSize.Width - px(12);
-                bool narrow = header.Width < px(760);
+                int right = width - px(12);
+                bool narrow = width < px(780);
                 more.SetBounds(right - px(66), top, px(66), height);
                 commands.Text = narrow ? "命令" : "命令  Ctrl+K";
                 int commandWidth = px(narrow ? 64 : 116);
                 commands.SetBounds(more.Left - gap - commandWidth, top, commandWidth, height);
                 int modeWidth = px(narrow ? 116 : 151);
-                _mode.SetBounds(commands.Left - gap - modeWidth, top, modeWidth, height);
                 expand.SetBounds(px(10), top, px(40), height);
                 brand.Visible = !narrow;
                 brand.SetBounds(expand.Right + gap, top, px(108), height);
                 int left = (narrow ? expand.Right : brand.Right) + gap;
-                int remaining = Math.Max(0, _mode.Left - gap - left);
-                _globalSearch.Visible = remaining >= px(415);
-                int pickerWidth = _globalSearch.Visible ? Math.Min(px(410), remaining * 5 / 9) : remaining;
-                _projectPicker.SetBounds(left, top, pickerWidth, height);
-                _globalSearch.SetBounds(_projectPicker.Right + gap, top, Math.Max(0, remaining - pickerWidth - gap), height);
+                int secondTop = top + height + gap;
+                _mode.SetBounds((twoRows ? right : commands.Left - gap) - modeWidth, twoRows ? secondTop : top, modeWidth, height);
+                int pickerLeft = twoRows ? expand.Left : left;
+                int room = Math.Max(0, _mode.Left - gap - pickerLeft);
+                bool showField = !twoRows && room >= px(415);
+                int searchWidth = px(70);
+                _globalSearch.Visible = showField;
+                searchButton.Visible = !showField;
+                if (showField)
+                {
+                    int pickerWidth = Math.Min(px(410), room * 5 / 9);
+                    _projectPicker.SetBounds(pickerLeft, top, pickerWidth, height);
+                    _globalSearch.SetBounds(_projectPicker.Right + gap, top, room - pickerWidth - gap, height);
+                }
+                else
+                {
+                    int searchRight = twoRows ? commands.Left - gap : _mode.Left - gap;
+                    searchButton.SetBounds(searchRight - searchWidth, top, searchWidth, height);
+                    _projectPicker.SetBounds(pickerLeft, twoRows ? secondTop : top,
+                        twoRows ? room : Math.Max(0, room - searchWidth - gap), height);
+                }
             };
             header.SizeChanged += delegate { layout(); };
 
@@ -222,6 +244,24 @@ namespace DeskBox.UI
             UpdateNavigationRail();
             layout();
             RefreshStatus();
+        }
+
+        internal void FocusGlobalSearch()
+        {
+            if (!_globalSearch.Visible) { OpenProjectSearch(null); return; }
+            _globalSearch.Inner.Focus();
+            _globalSearch.Inner.SelectAll();
+        }
+
+        private void OpenProjectSearch(string query)
+        {
+            if (_current != "search") Navigate("search");
+            Views.ViewBase service;
+            if (!_serviceViews.TryGetValue("search", out service)) return;
+            var search = (Views.SearchView)service;
+            var scope = _projects.Context;
+            search.SearchEntireProject(query, scope);
+            search.FocusQuery();
         }
 
         private void RefreshProjectPicker()

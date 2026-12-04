@@ -227,6 +227,9 @@ namespace DeskBox.UI.Views
             return s;
         }
 
+        internal event Action<bool> DesktopIconTakeoverChanged;
+        internal event Action<bool> DesktopCategoriesChanged;
+
         private CheckBox AddCheck(Panel host, string text, bool value, Action<bool> onChange)
         {
             var c = new CheckBox
@@ -408,12 +411,15 @@ namespace DeskBox.UI.Views
             AddCheck(p, "启用界面动画", _store.Settings.Animations, delegate(bool v) { _store.Settings.Animations = v; });
             AddCheck(p, "使用12页参考图工作台（可切回经典布局）", _store.Settings.ReferenceUi, delegate(bool v) { _store.Settings.ReferenceUi=v;RaiseAppearance(); });
             AddCheck(p, "显示小部件栏", _store.Settings.ShowWidgets, delegate(bool v) { _store.Settings.ShowWidgets = v; });
-            AddCheck(p, "显示侧边栏", _store.Settings.ShowSidebar, delegate(bool v) { _store.Settings.ShowSidebar = v; });
-            AddCheck(p, "隐藏系统桌面图标（由 DeskBox 接管桌面）", _store.Settings.TakeoverIcons, delegate(bool v)
+            var categories = AddCheck(p, "显示文件分类侧栏", _store.Settings.ReferenceUi ? _store.Settings.ReferenceDesktopCategories ?? false
+                : _store.Settings.ShowSidebar, delegate(bool v)
             {
-                _store.Settings.TakeoverIcons = v;
-                try { DeskBox.Native.Win32.SetSystemIconsVisible(!v); } catch { }
+                _store.Settings.ShowSidebar = v;
+                _store.Settings.ReferenceDesktopCategories = v;
             });
+            categories.CheckedChanged += delegate { if (DesktopCategoriesChanged != null) DesktopCategoriesChanged(categories.Checked); };
+            var takeover = AddCheck(p, "接管桌面图标", _store.Settings.TakeoverIcons, v => _store.Settings.TakeoverIcons = v);
+            takeover.CheckedChanged += delegate { if (DesktopIconTakeoverChanged != null) DesktopIconTakeoverChanged(takeover.Checked); };
 
             RowLabel(p, "界面缩放", "未实现：当前版本不支持，下一版生效");
             AddSelect(p, new[] { "100%", "110%", "125%" }, 0, delegate(int i) { _store.Settings.Zoom = i == 1 ? 110 : i == 2 ? 125 : 100; });

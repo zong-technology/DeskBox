@@ -25,6 +25,8 @@ namespace DeskBox
         public bool AutoStart = false;
         public bool ShowWidgets = true;
         public bool ShowSidebar = true;
+        public bool? ReferenceDesktopEngineering;
+        public bool? ReferenceDesktopCategories;
         public bool NavExpanded = false;
         public bool ReferenceUi = false;
         public int EngineeringMode;

@@ -35,11 +35,12 @@ namespace DeskBox.Ai
         public bool Ok;
         public string Output = "";
         public string Error = "";
+        public string ErrorKind = "";
         public string ReceiptId = "";
         public bool NeedConfirm;
         public string ConfirmText = "";
         public static ToolResult Success(string output) { return new ToolResult { Ok = true, Output = output }; }
-        public static ToolResult Fail(string error) { return new ToolResult { Ok = false, Error = error }; }
+        public static ToolResult Fail(string error, string kind = "") { return new ToolResult { Ok = false, Error = error, ErrorKind = kind }; }
     }
 
     public interface IAiTool
@@ -101,9 +102,14 @@ namespace DeskBox.Ai
 
         public string DescribeForPrompt(ProjectContext project = null)
         {
+            return DescribeForPrompt(project, tool => true);
+        }
+
+        internal string DescribeForPrompt(ProjectContext project, Func<IAiTool, bool> include)
+        {
             var sb = new StringBuilder();
             sb.AppendLine("可用工具（需要时输出 ```tool 块，内容为 JSON：{\"name\":\"工具名\",\"args\":{...}}）：");
-            foreach (var t in ToolsForProject(project)) sb.AppendLine("- " + t.Name + "：" + t.Description);
+            foreach (var t in ToolsForProject(project).Where(include)) sb.AppendLine("- " + t.Name + "：" + t.Description);
             return sb.ToString();
         }
 

@@ -18,7 +18,8 @@ namespace DeskBox.UI
             var range = BuildRangeWorkspace(out run);
             var mode = new DarkSelect(new[] { "仪表与信号", "Siemens PLC / Modbus", "网络诊断", "CSV / 制药验证" })
                 { Name = "engineering-tool-mode", Palette = _p, Visible = false };
-            var tools = new EngineeringToolkitView(_store) { Dock = DockStyle.Fill, Visible = false };
+            var tools = new EngineeringToolkitView(_store) { Dock = DockStyle.Fill, Visible = false,
+                CurrentProject = () => _projects.Context };
             tools.ApplyPalette(_p);
             tools.UseReferenceLayout();
             var host = new Panel { Dock = DockStyle.Fill };
@@ -62,7 +63,7 @@ namespace DeskBox.UI
                 if (item == 0) showRange();
                 else if (item == categoryModes.Length)
                 {
-                    Navigate("home");
+                    Navigate("operations");
                     menu.SelectIndex(0);
                 }
                 else if (item > 0)

@@ -36,16 +36,29 @@ namespace DeskBox.Data
             {
                 var task = Read(path, projectId, environment);
                 if (task == null) throw new InvalidDataException("Agent 执行记录损坏，无法读取原文件或备份。");
-                if (task.State == "running" && !Active.ContainsKey(path))
-                {
-                    task.State = "interrupted";
-                    task.ErrorKind = "interrupted";
-                    foreach (var step in task.Steps.Where(step => step.State == "running")) step.State = "interrupted";
-                }
-                tasks.Add(task);
+                tasks.Add(WithInterruption(task, path));
             }
             return tasks.OrderByDescending(task => task.StartedAt).ToList();
         }
+
+        public AgentTask Find(string id, string projectId, string environment)
+        {
+            Guid parsed;
+            if (!Guid.TryParseExact(id, "N", out parsed)) return null;
+            var path = Path.Combine(DirectoryFor(projectId, environment), id + ".json");
+            return WithInterruption(Read(path, projectId, environment), path);
+        }
+
+        private static AgentTask WithInterruption(AgentTask task, string path)
+        {
+            if (task == null || !IsActive(task.State) || Active.ContainsKey(path)) return task;
+            task.State = task.ErrorKind = "interrupted";
+            foreach (var step in task.Steps.Where(step => IsActive(step.State)))
+                step.State = step.ErrorKind = "interrupted";
+            return task;
+        }
+
+        private static bool IsActive(string state) { return state == "running" || state == "awaiting_approval"; }
 
         internal void Begin(AgentTask task)
         {

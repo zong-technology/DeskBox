@@ -26,6 +26,11 @@ namespace DeskBox.UI
             _dashboardNotifications = Button("通知", () => ShowLegacy("notifications"), false, 90);
             _dashboardNotifications.Name = "dashboard-notifications-open";
             toolbar.Controls.Add(_dashboardNotifications);
+            toolbar.AutoScroll = false;
+            toolbar.WrapContents = true;
+            toolbar.AutoSize = true;
+            toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            AddEngineeringLaunchers(toolbar);
 
             var scroll = new Panel { Name = "dashboard-content", AutoScroll = true };
             var grid = new Panel { Dock = DockStyle.Top };

@@ -57,6 +57,11 @@ namespace DeskBox.UI
                     }, false, 112);
                     options.Name = "ai-session-options";
                     toolbar.Controls.Add(options);
+                    DarkButton layout = null;
+                    layout = Button("布局", () => chat.ShowReferenceLayoutMenu(layout), false, 68);
+                    layout.Name = "ai-layout-menu";
+                    layout.AccessibleName = "显示或收起会话历史和工程上下文";
+                    toolbar.Controls.Add(layout);
                 }
                 toolbar.Controls.Add(Button("全息 AI 通话", () =>
                 {

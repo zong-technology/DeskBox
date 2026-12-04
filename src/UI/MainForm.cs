@@ -64,12 +64,13 @@ namespace DeskBox.UI
         private ReferenceWorkspace _reference;
         private bool _referenceActive;
         private bool _closing;
+        private DesktopIconTakeover _iconTakeover;
         private readonly Dictionary<string, UserControl> _views = new Dictionary<string, UserControl>();
         private string _currentView = "home";
         private readonly List<RailItem> _railItems = new List<RailItem>();
 
         public Palette Palette { get; private set; }
-        public bool SystemIconsHidden { get; private set; }
+        public bool SystemIconsHidden { get { return DesktopIconTakeover.IsTakenOver; } }
         public bool IsOnDesktopLayer { get; private set; }
 
         public MainForm(Store store)
@@ -311,7 +312,7 @@ namespace DeskBox.UI
             _widgets.SettingsRequested += (s, e) => OpenSettings();
 
             _clockTimer = new Timer { Interval = 1000 };
-            _clockTimer.Tick += (s, e) => { UpdateConnLabel(); UpdateGlobalControls(); };
+            _clockTimer.Tick += (s, e) => { UpdateConnLabel(); UpdateGlobalControls(); RecoverIfIconGuardStopped(); };
             _clockTimer.Start();
 
             _scanTimer = new Timer { Interval = 30000 };
@@ -346,7 +347,7 @@ namespace DeskBox.UI
                 if (project == null || !Directory.Exists(project.Root)) { _lblConn.Text = "请先在项目舱配置有效项目目录"; return; }
                 _folderSession.Navigate(project.Root);
             };
-            categories.Click += delegate { _store.Settings.ShowSidebar = !_store.Settings.ShowSidebar; _store.SaveSettingsOnly(); _sidebar.Visible = _store.Settings.ShowSidebar; };
+            categories.Click += delegate { SetDesktopCategories(!_store.Settings.ShowSidebar); };
             _previewToggle.Click += delegate
             {
                 _store.Settings.DesktopPreviewEnabled = !_store.Settings.DesktopPreviewEnabled; _store.SaveSettingsOnly();
@@ -363,16 +364,33 @@ namespace DeskBox.UI
 
         private void SetDesktopWorkspace(bool engineering)
         {
-            if (_referenceActive && _currentView == "desktop" && _referenceDesktop != null)
-            {
-                _referenceEngineering = engineering;
-                _board.UseReferenceDesktop(engineering);
-                RefreshReferenceDesktop();
-                return;
-            }
+            _store.Settings.ReferenceDesktopEngineering = engineering;
             _board.SetEngineeringMode(engineering);
             _desktopMode.Primary = !engineering; _engineeringMode.Primary = engineering;
             _desktopMode.Invalidate(); _engineeringMode.Invalidate();
+            if (_referenceActive && _currentView == "desktop" && _referenceDesktop != null)
+            {
+                _board.UseReferenceDesktop(engineering);
+                RefreshReferenceDesktop();
+            }
+        }
+
+        private void SetDesktopCategories(bool visible)
+        {
+            _store.Settings.ShowSidebar = visible;
+            _store.Settings.ReferenceDesktopCategories = visible;
+            _store.SaveSettingsOnly();
+            ApplyDesktopCategories(visible);
+        }
+
+        private void ApplyDesktopCategories(bool visible)
+        {
+            _sidebar.Visible = visible;
+            if (_referenceCategoriesToggle != null)
+            {
+                _referenceCategoriesToggle.Primary = ReferenceCategories;
+                _referenceCategoriesToggle.Invalidate();
+            }
         }
 
         private Button MakeToolButton(string text, int left)
@@ -705,8 +723,10 @@ namespace DeskBox.UI
         private readonly Panel[] _referenceTaskRows = new Panel[3];
         private DarkList _referenceRecent;
         private DarkButton _referenceDesktopMode, _referenceEngineeringMode, _referenceBack, _referenceUp;
+        private DarkButton _referenceViewMode, _referenceCategoriesToggle;
         private TextBox _referenceDesktopFilter;
-        private bool _referenceEngineering = true, _referenceCategories;
+        private bool ReferenceEngineering { get { return _store.Settings.ReferenceDesktopEngineering ?? true; } }
+        private bool ReferenceCategories { get { return _store.Settings.ReferenceDesktopCategories ?? false; } }
         private string _referencePreviewPath;
         private ContextMenuStrip _desktopMenu;
 
@@ -730,23 +750,25 @@ namespace DeskBox.UI
                 _referencePath.Height = 26;
                 _referencePath.Cursor = Cursors.Hand;
                 _referencePath.Click += delegate { ShowLocationPrompt(); };
-                var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true,
+                var toolbar = new FlowLayoutPanel { Name = "desktop-file-actions", Dock = DockStyle.Top, AutoSize = true, WrapContents = true,
                     AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(0, 0, 0, 3) };
-                _referenceDesktopMode = DesktopAction("桌面模式", () => SetDesktopWorkspace(false), 78);
-                _referenceEngineeringMode = DesktopAction("工程模式", () => SetDesktopWorkspace(true), 78);
-                _referenceBack = DesktopAction("返回", () => _folderSession.Back(), 51);
-                _referenceUp = DesktopAction("上一级", () => _folderSession.Up(), 59);
-                var create = DesktopAction("新建", () => { }, 51);
+                _referenceDesktopMode = DesktopAction("desktop-mode-native", "桌面模式", () => SetDesktopWorkspace(false));
+                _referenceEngineeringMode = DesktopAction("desktop-mode-engineering", "工程模式", () => SetDesktopWorkspace(true));
+                _referenceBack = DesktopAction("desktop-folder-back", "返回", () => _folderSession.Back());
+                _referenceUp = DesktopAction("desktop-folder-up", "上一级", () => _folderSession.Up());
+                _referenceViewMode = DesktopAction("desktop-cycle-view", "视图", CycleView);
+                _referenceCategoriesToggle = DesktopAction("desktop-toggle-categories", "分类", () => SetDesktopCategories(!ReferenceCategories));
+                var create = DesktopAction("desktop-folder-create", "新建", () => { });
                 create.Click += delegate { ShowNewMenu(create, new Point(0, create.Height)); };
                 toolbar.Controls.AddRange(new Control[] {
                     _referenceEngineeringMode, _referenceDesktopMode, _referenceBack, _referenceUp,
-                    DesktopAction("桌面", () => _folderSession.Home(), 51),
+                    DesktopAction("desktop-folder-home", "桌面", () => _folderSession.Home()),
                     create,
-                    DesktopAction("视图", CycleView, 51),
-                    DesktopAction("排序", CycleSort, 51),
-                    DesktopAction("隐藏项", ToggleShowHidden, 65),
-                    DesktopAction("刷新", () => LoadItems(true), 51),
-                    DesktopAction("分类", () => { _referenceCategories = !_referenceCategories; _sidebar.Visible = _referenceCategories; }, 52)
+                    _referenceViewMode,
+                    DesktopAction("desktop-cycle-sort", "排序", CycleSort),
+                    DesktopAction("desktop-toggle-hidden", "隐藏项", ToggleShowHidden),
+                    DesktopAction("desktop-folder-refresh", "刷新", () => LoadItems(true)),
+                    _referenceCategoriesToggle
                 });
                 var filter = new DarkInput { Palette = Palette, Placeholder = "筛选当前目录", Width = 142, Height = 30,
                     Margin = new Padding(0, 2, 4, 2) };
@@ -802,7 +824,7 @@ namespace DeskBox.UI
                     if (selected == null) return;
                     var path = (string)selected.Tag;
                     var scope = _workspaces.Context;
-                    if (_referenceEngineering && scope != null && !scope.CanAccessPath(path))
+                    if (ReferenceEngineering && scope != null && !scope.CanAccessPath(path))
                     {
                         RefreshReferenceDesktop();
                         return;
@@ -852,9 +874,9 @@ namespace DeskBox.UI
                 _preview.BringToFront();
             }
             _desktopShelf.Hide();
-            _sidebar.Visible = _referenceCategories;
+            ApplyDesktopCategories(ReferenceCategories);
             _desktopHost.Show();
-            _board.UseReferenceDesktop(_referenceEngineering);
+            _board.UseReferenceDesktop(ReferenceEngineering);
             RefreshReferenceDesktop();
             return _referenceDesktop;
         }
@@ -879,10 +901,21 @@ namespace DeskBox.UI
                 Font = new Font("Microsoft YaHei UI", size, heading ? FontStyle.Bold : FontStyle.Regular) };
         }
 
-        private DarkButton DesktopAction(string label, Action action, int width)
+        private DarkButton DesktopAction(string name, string label, Action action)
         {
-            var button = new DarkButton(label) { Width = width, Height = 30, Palette = Palette,
+            var button = new DarkButton(label) { Name = name, AccessibleName = label, Height = 30, Palette = Palette,
                 Margin = new Padding(0, 2, 4, 2) };
+            Action sizeToText = delegate
+            {
+                button.AccessibleName = button.Text;
+                var textSize = TextRenderer.MeasureText(button.Text, button.Font);
+                button.Width = Math.Max(Dpi.D(button, 48), textSize.Width + Dpi.D(button, 14));
+                button.Height = Math.Max(Dpi.D(button, 30), textSize.Height + Dpi.D(button, 8));
+            };
+            button.FontChanged += delegate { sizeToText(); };
+            button.TextChanged += delegate { sizeToText(); };
+            button.HandleCreated += delegate { sizeToText(); };
+            sizeToText();
             button.Click += delegate { action(); };
             return button;
         }
@@ -896,10 +929,11 @@ namespace DeskBox.UI
             if (_toolTip != null) _toolTip.SetToolTip(_referencePath, _desktopPath);
             _referenceBack.Enabled = _btnBack.Enabled;
             _referenceUp.Enabled = _btnUp.Enabled;
-            _referenceEngineeringMode.Primary = _referenceEngineering;
-            _referenceDesktopMode.Primary = !_referenceEngineering;
+            _referenceEngineeringMode.Primary = ReferenceEngineering;
+            _referenceDesktopMode.Primary = !ReferenceEngineering;
             _referenceEngineeringMode.Invalidate();
             _referenceDesktopMode.Invalidate();
+            _referenceViewMode.Text = "视图 · " + DesktopViewName();
             var project = _workspaces == null ? null : _workspaces.Current;
             var scope = _workspaces == null ? null : _workspaces.Context;
             _referenceProject.Text = project == null ? "未选择工程项目" : project.Name;
@@ -916,7 +950,7 @@ namespace DeskBox.UI
             }
             if (_library != null)
             {
-                var files = _library.Recent.Where(file => !_referenceEngineering || scope == null || scope.CanAccessPath(file.Path));
+                var files = _library.Recent.Where(file => !ReferenceEngineering || scope == null || scope.CanAccessPath(file.Path));
                 _referenceRecent.SetRows(files.Take(4).Select(file => new ListRow
                 {
                     Cells = new[] { Path.GetFileName(file.Path), DateTimeOffset.FromUnixTimeMilliseconds(file.LastOpenAt).ToLocalTime().ToString("MM-dd HH:mm") },
@@ -1194,6 +1228,8 @@ namespace DeskBox.UI
             try
             {
                 _settingsCenter = new DeskBox.UI.Views.SettingsCenterView(_store, _providers);
+                _settingsCenter.DesktopIconTakeoverChanged += SynchronizeIconTakeover;
+                _settingsCenter.DesktopCategoriesChanged += ApplyDesktopCategories;
                 _settingsCenter.CanSwitchAIEnvironment=delegate{return _liveVoice==null&&(_chat==null||!_chat.Busy);};
                 _settingsCenter.AIEnvironmentChanged+=delegate{if(_chat!=null)_chat.ChangeEnvironment();};
                 _settingsCenter.FilePermissionsChanged += delegate { if (_chat != null) _chat.RefreshPermissions(); };
@@ -1594,7 +1630,7 @@ namespace DeskBox.UI
             if (_reference != null) _reference.SetProjectContext(next);
             if (_referenceActive && _currentView == "desktop")
             {
-                if (_referenceEngineering) _board.ClearSelection();
+                if (ReferenceEngineering) _board.ClearSelection();
                 RefreshReferenceDesktop();
             }
             if (reopen) SwitchView("tia");
@@ -1926,10 +1962,17 @@ namespace DeskBox.UI
         private void UpdateToolButtons()
         {
             _btnView.Text = _board.View == BoardView.Grid ? "▦ 网格" : _board.View == BoardView.List ? "☰ 列表" : _board.View == BoardView.Details ? "☷ 详细" : "≡ 紧凑";
+            if (_referenceViewMode != null) _referenceViewMode.Text = "视图 · " + DesktopViewName();
             string sortName = _store.Settings.SortBy == "name" ? "名称" : _store.Settings.SortBy == "mtime" ? "时间"
                 : _store.Settings.SortBy == "size" ? "大小" : "类型";
             _btnSort.Text = sortName + (_store.Settings.SortDir == "desc" ? " ↓" : " ↑");
             _btnHiddenToggle.Text = _store.Settings.ShowHidden ? "◉ 隐藏项" : "○ 隐藏项";
+        }
+
+        private string DesktopViewName()
+        {
+            return _board.View == BoardView.Grid ? "网格" : _board.View == BoardView.List ? "列表" :
+                _board.View == BoardView.Details ? "详细" : "紧凑";
         }
 
         // ---------- 分类 ----------
@@ -2018,6 +2061,7 @@ namespace DeskBox.UI
                     if (f.ShowDialog(this) == DialogResult.OK)
                     {
                         _store.Save();
+                        SynchronizeIconTakeover(_store.Settings.TakeoverIcons);
                         ApplyTheme();
                         LoadItems(false);
                         _widgets.RefreshAll();
@@ -2054,13 +2098,42 @@ namespace DeskBox.UI
 
         public void ApplyIconTakeover(bool hide)
         {
-            if (Win32.SetSystemIconsVisible(!hide))
+            bool previous = _store.Settings.TakeoverIcons;
+            _store.Settings.TakeoverIcons = hide;
+            try { _store.SaveSettingsOnly(); }
+            catch (Exception error)
             {
-                SystemIconsHidden = hide;
-                _store.Settings.TakeoverIcons = hide;
-                _store.SaveSettingsOnly();
-                _store.Log("info", "settings", hide ? "接管桌面：隐藏系统桌面图标" : "恢复系统桌面图标");
+                _store.Settings.TakeoverIcons = previous;
+                AppLog.Write("warn", "system", "保存桌面接管设置失败 · " + error.Message);
+                return;
             }
+            SynchronizeIconTakeover(hide);
+        }
+
+        private void SynchronizeIconTakeover(bool enabled)
+        {
+            try
+            {
+                if (enabled)
+                {
+                    if (_iconTakeover == null) _iconTakeover = new DesktopIconTakeover();
+                    _iconTakeover.Start();
+                }
+                else
+                {
+                    if (_iconTakeover != null) { _iconTakeover.Dispose(); _iconTakeover = null; }
+                    DesktopIconTakeover.QueueOrphanRecovery();
+                }
+            }
+            catch (Exception error) { AppLog.Write("warn", "system", "桌面接管服务未就绪 · " + error.Message); }
+        }
+
+        private void RecoverIfIconGuardStopped()
+        {
+            if (_iconTakeover == null || _iconTakeover.IsRunning) return;
+            _iconTakeover.Dispose();
+            _iconTakeover = null;
+            DesktopIconTakeover.QueueOrphanRecovery();
         }
 
         // ---------- 桌面层 ----------
@@ -2072,7 +2145,6 @@ namespace DeskBox.UI
             // 常驻桌面层：置底 + 不抢焦点；WorkerW 挂载为可选（部分系统/多屏下不稳定）
             Win32.SetWindowPos(Handle, Win32.HWND_BOTTOM, 0, 0, 0, 0,
                 Win32.SWP_NOSIZE | Win32.SWP_NOMOVE | Win32.SWP_NOACTIVATE);
-            if (_store.Settings.TakeoverIcons) ApplyIconTakeover(true);
             try
             {
                 bool ok = Win32.RegisterHotKey(Handle, GlobalCommandHotkeyId, Win32.MOD_CONTROL | Win32.MOD_ALT | Win32.MOD_NOREPEAT, (uint)Keys.Space);
@@ -2109,6 +2181,7 @@ namespace DeskBox.UI
             base.OnShown(e);
             Bounds = Screen.PrimaryScreen.WorkingArea;
             PushToBottom();
+            SynchronizeIconTakeover(_store.Settings.TakeoverIcons);
         }
 
         protected override void OnHandleDestroyed(EventArgs e)
@@ -2244,7 +2317,7 @@ namespace DeskBox.UI
             StopAndDisposeTimer(ref _connTimer);
             StopAndDisposeTimer(ref _reminderTimer);
             StopAndDisposeTimer(ref _noticeStatusTimer);
-            if (SystemIconsHidden) Win32.SetSystemIconsVisible(true);
+            if (_iconTakeover != null) { _iconTakeover.Dispose(); _iconTakeover = null; }
             base.OnFormClosing(e);
         }
 
@@ -2436,6 +2509,13 @@ namespace DeskBox.UI
                 e.SuppressKeyPress = true;
             }
             else if (e.KeyCode == Keys.F5) { if (_currentView == "desktop") LoadItems(true);else if(_referenceActive)_reference.RefreshCurrentPage(); else { var v = _views.ContainsKey(_currentView) ? _views[_currentView] as DeskBox.UI.Views.ViewBase : null; if (v != null) v.Activate(); } e.Handled = true; }
+            else if (e.Control && e.Shift && e.KeyCode == Keys.F)
+            {
+                if (_referenceActive) _reference.FocusGlobalSearch();
+                else { SwitchView("search"); if (_searchView != null) _searchView.FocusQuery(); }
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
             else if (e.Control && e.KeyCode == Keys.F)
             {
                 if (_currentView == "desktop")

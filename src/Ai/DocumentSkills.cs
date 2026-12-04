@@ -13,7 +13,7 @@ namespace DeskBox.Ai
     public class DocumentResponse
     {
         public bool Ok;
-        public string Text = "", Error = "";
+        public string Text = "", Error = "", ErrorKind = "";
         public bool Truncated;
         public int NextOffset = -1;
     }
@@ -69,10 +69,11 @@ namespace DeskBox.Ai
                         if (cancellation.IsCancellationRequested || clock.ElapsedMilliseconds > 30000)
                         {
                             try { process.Kill(); process.WaitForExit(2000); } catch { }
-                            return new DocumentResponse { Error = cancellation.IsCancellationRequested ? "文档操作已取消" : "文档解析超过 30 秒，已停止；请缩小文档或搜索范围" };
+                            return new DocumentResponse { Error = cancellation.IsCancellationRequested ? "文档操作已取消" : "文档解析超过 30 秒，已停止；请缩小文档或搜索范围",
+                                ErrorKind = cancellation.IsCancellationRequested ? "cancelled" : "timeout" };
                         }
                     }
-                    if (!output.Wait(2000)) return new DocumentResponse { Error = "读取文档工具输出超时" };
+                    if (!output.Wait(2000)) return new DocumentResponse { Error = "读取文档工具输出超时", ErrorKind = "timeout" };
                     var result = Json.FromJson<DocumentResponse>(output.Result);
                     return result ?? new DocumentResponse { Error = "文档运行时未返回有效 JSON；请检查 Python 3.12+、pypdf/openpyxl/PyMuPDF 是否安装" };
                 }
@@ -84,21 +85,23 @@ namespace DeskBox.Ai
         {
             string path; args.TryGetValue(operation == "search" ? "root" : "path", out path);
             if (string.IsNullOrWhiteSpace(path)) return ToolResult.Fail("缺少文件 path 或搜索 root");
-            string error; if (!ToolRegistry.IsAllowed(context, path, out error)) return ToolResult.Fail(error);
+            string error; if (!ToolRegistry.IsAllowed(context, path, out error)) return ToolResult.Fail(error, "permission");
             if (operation == "create")
             {
                 if (File.Exists(path)) return ToolResult.Fail("目标文件已存在，请使用新文件名；不会覆盖原文件");
                 if (context.Confirm == null || !context.Confirm("AI 将新建文档：\r\n" + path + "\r\n不会覆盖现有文件。")) return ToolResult.Fail("文档创建未获确认");
             }
             if(operation=="edit"&&(context.Confirm==null||!context.Confirm("AI将定点改写并备份原文件：\r\n"+path)))return ToolResult.Fail("文档改写未获确认");
-            if(!ToolRegistry.IsAllowed(context,path,out error))return ToolResult.Fail(error);
+            if(!ToolRegistry.IsAllowed(context,path,out error))return ToolResult.Fail(error, "permission");
             var request = new Dictionary<string, string>(args); request["op"] = operation;
             request.Remove("excluded_roots");
             if (operation == "search" && context.Project != null)
                 request["excluded_roots"] = Json.ToJson(context.Project.NestedRoots);
             if(operation=="edit")request["backup_dir"]=Path.Combine(AppPaths.BackupDir,"ai-edits");
             var result = Run(request, context.Cancellation);
-            if (!result.Ok) return ToolResult.Fail(result.Error);
+            if (!result.Ok) return ToolResult.Fail(result.Error, result.ErrorKind);
+            if ((operation == "read" || operation == "search") && !ToolRegistry.IsAllowed(context, path, out error))
+                return ToolResult.Fail(error, "permission");
             return ToolResult.Success(result.Text + (result.Truncated ? "\r\n[内容未读完；NextOffset=" + result.NextOffset + "，使用 doc.read 继续读取]" : ""));
         }
     }

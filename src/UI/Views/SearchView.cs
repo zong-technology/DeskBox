@@ -51,15 +51,45 @@ namespace DeskBox.UI.Views
         public event Action<string> FolderScopeChanged;
         private DarkButton _clearProjectScope;
         public void SearchText(string text){_query.Text=text??"";DoSearch();}
+        internal void SearchEntireProject(string text, ProjectContext scope)
+        {
+            if (text != null) _query.Text = text;
+            var root = scope == null ? null : scope.Root;
+            if (!string.Equals(FolderScope, root, StringComparison.OrdinalIgnoreCase))
+                SetProjectScope(root, scope == null ? null : scope.Name);
+            else if (text != null) DoSearch();
+        }
         public void FilterType(int index){_ext.SelectedIndex=index;DoSearch();}
         private FlowLayoutPanel _referenceFilters;
         public override void UseReferenceLayout()
         {
             base.UseReferenceLayout();if(_referenceFilters!=null)return;
             var oldToolbar=_query.Parent;_referenceFilters=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=true,BackColor=Palette.Bg,Padding=new Padding(0,0,0,6)};
-            foreach(var control in new Control[]{_query,_btnSearch,_ext,_size,_time,_sort,_btnNl,_btnRebuild,_btnFavorite,_btnKnowledge,_knowledgeHint}){control.Margin=new Padding(0,0,8,10);control.Height=34;_referenceFilters.Controls.Add(control);}
-            _status.AutoSize=true;_status.Margin=new Padding(0,8,8,4);_referenceFilters.Controls.Add(_status);_referenceFilters.SetFlowBreak(_btnFavorite,true);
-            _referenceFilters.Resize+=delegate{_query.Width=Math.Max(180,Math.Min(440,_referenceFilters.Width-100));};Body.Controls.Add(_referenceFilters);oldToolbar.Dispose();_list.BringToFront();
+            foreach (var control in new Control[] { _query, _btnSearch, _ext, _size, _time, _sort, _btnNl, _btnRebuild, _btnFavorite, _btnKnowledge, _knowledgeHint })
+            {
+                control.Margin = new Padding(0, 0, 8, 8);
+                control.Height = Math.Max(34, TiaWorkbenchStyle.Pixels(this, 30));
+                var button = control as DarkButton;
+                if (button != null)
+                    button.Width = Math.Max(button.Width, TextRenderer.MeasureText(button.Text, button.Font).Width + TiaWorkbenchStyle.Pixels(this, 18));
+                var select = control as DarkSelect;
+                if (select != null)
+                    select.Width = Math.Max(select.Width, select.Inner.Items.Cast<object>().Max(item =>
+                        TextRenderer.MeasureText(item.ToString(), select.Font).Width) + TiaWorkbenchStyle.Pixels(this, 24));
+                _referenceFilters.Controls.Add(control);
+            }
+            _status.AutoSize = true;
+            _status.Margin = new Padding(0, 6, 8, 4);
+            _referenceFilters.Controls.Add(_status);
+            _referenceFilters.SetFlowBreak(_btnFavorite, true);
+            _referenceFilters.Resize += delegate
+            {
+                _query.Width = Math.Max(180, Math.Min(440, _referenceFilters.ClientSize.Width - _btnSearch.Width - 22));
+                _knowledgeHint.Width = Math.Max(100, Math.Min(520, _referenceFilters.ClientSize.Width - _btnKnowledge.Width - 22));
+            };
+            Body.Controls.Add(_referenceFilters);
+            oldToolbar.Dispose();
+            _list.BringToFront();
         }
         public void SetProjectScope(string root, string name)
         {

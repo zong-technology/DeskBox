@@ -67,7 +67,8 @@ namespace DeskBox.UI.Views
                         else { g.FillRectangle(brush, r); g.DrawRectangle(border, r); }
                     }
                     string value = step.Percent.HasValue ? step.Percent.Value.ToString("0.#") + "%" : "N/A";
-                    TextRenderer.DrawText(g, step.Name + "\r\n" + value, Font, r, color, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+                    TextRenderer.DrawText(g, step.Name + "\r\n" + value, Font, r, _palette.IsLight ? _palette.Text : color,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
                 }
             }
         }

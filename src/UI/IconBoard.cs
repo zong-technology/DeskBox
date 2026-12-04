@@ -50,6 +50,7 @@ namespace DeskBox.UI
 
         internal void UseReferenceDesktop(bool? engineering)
         {
+            if (_referenceEngineering == engineering) return;
             _referenceEngineering = engineering;
             _scrollY = 0;
             Invalidate();

@@ -62,19 +62,22 @@ namespace DeskBox.UI
             var chart = new Panel { Dock = DockStyle.Top, Height = 225, Name = "portfolio-stages", AccessibleName = "八阶段进度" };
             chart.Paint += delegate(object sender, PaintEventArgs args) { PaintPortfolioStages(args.Graphics, chart.ClientRectangle, selected); };
             var catalog = PortfolioPanel("项目组合与工程阶段");
+            catalog.AutoScroll = true;
             catalog.Controls.Add(chart);
             catalog.Controls.Add(PortfolioLabel("阶段进度 · 选中项目", 9, true, 22));
             catalog.Controls.Add(table);
             catalog.Controls.Add(PortfolioLabel("项目列表 · 右列为项目总体进度", 9, false, 25));
             catalog.Controls.Add(PortfolioLabel("项目组合与工程阶段", 12, true, 30));
-            catalog.Resize += delegate
+            Action sizeCatalog = delegate
             {
                 bool wide = catalog.Width >= 900;
                 table.RowHeight = wide ? 63 : 41;
                 table.Height = 3 * table.RowHeight + (table.ShowHeader ? 26 : 0);
-                chart.Height = Math.Max(0, Math.Min(wide ? 310 : 170, catalog.ClientSize.Height - table.Height - 103));
+                chart.Height = Math.Max(WorkbenchPixels(21), FontOf(9).Height + WorkbenchPixels(4)) * PortfolioStages.Length;
+                catalog.AutoScrollMinSize = new Size(0, catalog.Padding.Vertical + catalog.Controls.Cast<Control>().Sum(control => control.Height));
                 chart.Invalidate();
             };
+            catalog.Resize += delegate { sizeCatalog(); };
 
             var details = PortfolioPanel("项目详情与风险");
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
@@ -145,8 +148,7 @@ namespace DeskBox.UI
                         .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
                 selected = visible.FirstOrDefault(project => selected != null && project.Id == selected.Id) ?? visible.FirstOrDefault();
                 table.ShowHeader = detailed;
-                table.Height = 3 * table.RowHeight + (detailed ? 26 : 0);
-                chart.Height = Math.Max(0, Math.Min(catalog.Width >= 900 ? 310 : 170, catalog.ClientSize.Height - table.Height - 103));
+                sizeCatalog();
                 table.SetColumns(detailed ? new[] { "项目", "类型", "负责人", "项目总体进度", "交付" } : new[] { "项目", "编号 / 类型", "项目总体进度" },
                     detailed ? new[] { 270, 70, 105, 75, 115 } : new[] { 300, 220, 90 });
                 loading = true;
