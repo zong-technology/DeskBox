@@ -574,20 +574,25 @@ public static class V5ContextAcceptance
                     source.Text.Contains(marker) && ((PlcObject)tree.SelectedNode.Tag).Content.Contains(marker),
                     "diagnostic locates exact token, block and file in imported " + marker);
                 var caret = source.GetPositionFromCharIndex(source.SelectionStart);
+                Console.WriteLine("Bound PLC " + dpi + " DPI / " + marker + ": tree " + tree.ClientSize +
+                    ", source " + source.ClientSize + ", line height " + source.Font.Height + ", caret " + caret + ", diagnostics " + list.ClientSize);
+                CaptureWindow(form, Path.Combine(output, "recovery-r16-plc-located-dpi" + dpi + ".png"));
                 Check(tree.Visible && tree.Height >= tree.ItemHeight * 3 && source.ClientSize.Height >= source.Font.Height * 3 &&
                     source.ClientRectangle.Contains(caret), "bound tree, source lines and selected location are visible together");
+                Check(Find(view, "tia-state-1").Text.Contains(row.SubItems[1].Text), "the source path and line stay visible above the excerpt");
             }
             Check(draft.Text == savedDraft && prompt.Text == "pending offline review" &&
                 File.ReadAllText(inputs[1]) == "// later disk version", "locating a snapshot preserves the SCL draft, unsent request and newer disk content");
-            Console.WriteLine("Bound PLC at " + dpi + " DPI: tree " + tree.ClientSize + ", source " + source.ClientSize + ", diagnostics " + list.ClientSize);
-            CaptureWindow(form, Path.Combine(output, "recovery-r16-plc-located-dpi" + dpi + ".png"));
             var more = Find(view, "tia-more-project-actions");
             if (more.Visible)
             {
                 Press(more, Keys.Enter);
                 Check(Find(view, "tia-reset-layout").Visible, "secondary workbench actions expand with Enter");
                 Press(more, Keys.Enter);
-                var toggle = Find(view, "tia-toggle-references");
+            }
+            var toggle = Find(view, "tia-toggle-references");
+            if (toggle.Visible)
+            {
                 Press(toggle, Keys.Enter);
                 Check(((ListView)Field(view, "referenceGraph")).Focused && !source.Visible, "compact analysis opens the reference list");
                 Press(toggle, Keys.Enter);

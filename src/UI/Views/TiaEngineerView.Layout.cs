@@ -319,16 +319,17 @@ namespace DeskBox.UI.Views
         {
             var settings = Store.Settings;
             int width = LayoutUnits(Body.DisplayRectangle.Width), height = LayoutUnits(Body.DisplayRectangle.Height);
-            bool useShortLayout = height < 600;
+            bool useShortLayout = height < 720;
             if (shortWindow != useShortLayout)
             {
                 shortWindow = useShortLayout;
                 ShortLayoutChanged(shortWindow);
             }
-            if (!shortWindow) projectActionsExpanded = false;
-            moreProjectActions.Visible = shortWindow;
+            bool foldProjectActions = shortWindow && width < 1200;
+            if (!foldProjectActions) projectActionsExpanded = false;
+            moreProjectActions.Visible = foldProjectActions;
             moreProjectActions.Text = moreProjectActions.AccessibleName = projectActionsExpanded ? "收起更多操作" : "更多工程操作";
-            foreach (var action in secondaryProjectActions) action.Visible = !shortWindow || projectActionsExpanded;
+            foreach (var action in secondaryProjectActions) action.Visible = !foldProjectActions || projectActionsExpanded;
             UpdateComposerVisibility();
             LayoutReferencePanel();
             bool narrow = width < TiaWorkbenchStyle.CompactWidth;

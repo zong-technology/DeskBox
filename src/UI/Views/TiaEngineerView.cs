@@ -59,6 +59,7 @@ namespace DeskBox.UI.Views
         private IList<PlcDiagnostic> currentDiagnostics = new List<PlcDiagnostic>();
         private DarkButton applyDraft, repairDraft, approveInsertion, compileCopy, locateIssue;
         private Label diagnosticOrigin;
+        private PlcDiagnostic locatedExportIssue;
         private CancellationTokenSource operation;
         private CancellationToken voiceScope;
         private Phase phase;
@@ -446,6 +447,7 @@ namespace DeskBox.UI.Views
             referenceSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
             analysis.Text = "先打开工程资料，再选择程序块或变量。这里显示静态发现、来源位置和分析建议。";
             analysis.HideSelection = false;
+            analysis.TextChanged += delegate { locatedExportIssue = null; };
             referenceSplit.Controls.Add(WithHeading("分析结论与来源", analysis, true), 0, 0);
             referenceSplit.Controls.Add(WithHeading("调用与变量引用", referenceGraph, true), 0, 1);
             toggleReferences = Button("查看引用", () =>
@@ -546,13 +548,7 @@ namespace DeskBox.UI.Views
                     if (diagnosticFilter.SelectedIndex > 0 && diagnosticFilter.SelectedIndex != severity) continue;
                     var row = new ListViewItem(severity == 1 ? "错误" : severity == 2 ? "警告" : "其他");
                     string path = issue.SourceBlock == null ? null : issue.SourceBlock.LocalExportPath;
-                    string source = issue.Source;
-                    if (path != null && projectScope != null && !string.IsNullOrEmpty(projectScope.Root))
-                    {
-                        string root = projectScope.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                        if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) source = path.Substring(root.Length);
-                    }
-                    row.SubItems.Add(source + (issue.Line > 0 ? " · " + issue.Line + ":" + issue.Column : ""));
+                    row.SubItems.Add(DiagnosticPosition(issue));
                     row.SubItems.Add(issue.Message);
                     row.ToolTipText = path == null ? issue.ToString() : path + Environment.NewLine + issue;
                     row.Tag = issue;
@@ -565,6 +561,18 @@ namespace DeskBox.UI.Views
         {
             if (diagnosticList.SelectedItems.Count == 1)
                 LocateDiagnostic((PlcDiagnostic)diagnosticList.SelectedItems[0].Tag);
+        }
+
+        private string DiagnosticPosition(PlcDiagnostic issue)
+        {
+            string source = issue.Source;
+            string path = issue.SourceBlock == null ? null : issue.SourceBlock.LocalExportPath;
+            if (path != null && projectScope != null && !string.IsNullOrEmpty(projectScope.Root))
+            {
+                string root = projectScope.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) source = path.Substring(root.Length);
+            }
+            return source + (issue.Line > 0 ? " · " + issue.Line + ":" + issue.Column : "");
         }
 
         private void LocateDiagnostic(PlcDiagnostic issue)
@@ -627,13 +635,24 @@ namespace DeskBox.UI.Views
             // Use the parsed snapshot. The file on disk may have changed since it was read.
             string body = block.Content;
             int offset = issue.OffsetInBlock;
-            int start = Math.Max(0, offset - 1400);
+            int start = offset;
+            int limit = Math.Max(0, offset - 1400);
+            // Keep the offending line and its two preceding lines, even deep inside a long block.
+            for (int line = 0; line < 3 && start > limit; line++)
+            {
+                int newline = body.LastIndexOf('\n', start - 1, start - limit);
+                if (newline < 0) { start = limit; break; }
+                start = newline;
+            }
+            if (start < offset && body[start] == '\n') start++;
             int end = Math.Min(body.Length, offset + 2400);
             string before = body.Substring(start, offset - start).Replace("\r\n", "\n");
             string after = body.Substring(offset, end - offset).Replace("\r\n", "\n");
             string heading = "导入时的原文  ·  " + block.Name + "  ·  第 " + issue.Line + " 行，第 " + issue.Column + " 列\n" +
                 (block.LocalExportPath ?? issue.Source) + "\n\n" + (start > 0 ? "…" : "");
             analysis.Text = heading + before + after + (end < body.Length ? "…" : "");
+            locatedExportIssue = issue;
+            RefreshPageStates();
             int length = after.Length == 0 ? 0 : 1;
             while (length < after.Length && (char.IsLetterOrDigit(after[length]) || after[length] == '_')) length++;
             analysis.Select(heading.Length + before.Length, length);

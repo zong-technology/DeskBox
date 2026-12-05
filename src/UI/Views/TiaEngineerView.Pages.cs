@@ -66,7 +66,8 @@ namespace DeskBox.UI.Views
             var states = new[]
             {
                 editor.TextLength == 0 ? "尚无 SCL 草稿" : (editor.ReadOnly ? "只读" : "本机草稿") + "  ·  " + editor.Lines.Length + " 行",
-                snapshot == null ? "未加载资料" : selected == null ? snapshot.Objects.Count + " 个工程对象  ·  请选择对象" : selected.Name + "  ·  " + referenceGraph.Items.Count + " 条引用",
+                locatedExportIssue != null ? DiagnosticPosition(locatedExportIssue) : snapshot == null ? "未加载资料" :
+                    selected == null ? snapshot.Objects.Count + " 个工程对象  ·  请选择对象" : selected.Name + "  ·  " + referenceGraph.Items.Count + " 条引用",
                 hardwareInventory.Items.Count == 0 ? "未发现设备和模块" : hardwareInventory.Items.Count + " 个设备或模块  ·  可选择槽位",
                 networkLinks.Items.Count == 0 ? "未读取到连接关系" : networkLinks.Items.Count + " 条有来源的连接",
                 tagsFound == 0 ? "没有匹配的 PLC 变量" : tagsFound + " 条可见 PLC 变量",
