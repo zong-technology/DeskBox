@@ -20,6 +20,7 @@ namespace DeskBox.Engineering.Tia
         public List<string> Calls = new List<string>();
         public string ControlFlow = "";
         public string AssetId = "", ParentAssetId = "", HardwareType = "", Firmware = "", Slot = "";
+        internal string LocalExportPath;
         public string Identity { get { return Scope + " / " + Kind + " / " + Name; } }
     }
 
@@ -100,8 +101,11 @@ namespace DeskBox.Engineering.Tia
                 var file = new FileInfo(full);
                 if (file.Length > MaxFile || (size += file.Length) > 32L * 1024 * 1024)
                     throw new InvalidDataException("每个文件最多 8 MB，一批最多 32 MB。");
+                int firstObject = result.Objects.Count;
                 using (var stream = File.OpenRead(full))
                     ReadExport(stream, file.Name, result, token);
+                for (int i = firstObject; i < result.Objects.Count; i++)
+                    result.Objects[i].LocalExportPath = full;
                 if (result.Objects.Count > 50000) throw new InvalidDataException("对象数量超过 50000。");
             }
             if (result.Objects.Count > 50000) throw new InvalidDataException("对象数量超过 50000。");
@@ -234,18 +238,26 @@ namespace DeskBox.Engineering.Tia
         {
             var masked = SclEditing.Mask(text, true);
             var lines = SclEditing.LineStarts(text);
-            Action<int, string, string> issue = (offset, severity, message) => AddDiagnostic(snapshot, SclEditing.At(file, severity, lines, offset, message));
             var blocks = SclBlock.Matches(masked).Cast<Match>().ToArray();
             for (int i = 0; i < blocks.Length; i++)
             {
                 var block = blocks[i];
                 var end = i + 1 < blocks.Length ? blocks[i + 1].Index : text.Length;
-                var content = text.Substring(block.Index, end - block.Index).Trim();
+                int contentStart = block.Index;
+                while (contentStart < end && char.IsWhiteSpace(text[contentStart])) contentStart++;
+                var content = text.Substring(contentStart, end - contentStart).TrimEnd();
                 var code = masked.Substring(block.Index, end - block.Index);
                 var header = block.Groups[1].Value.ToUpperInvariant();
                 var item = new PlcObject { Kind = header == "FUNCTION_BLOCK" ? "FB" : header == "FUNCTION" ? "FC" : header == "DATA_BLOCK" ? "DB" : header == "TYPE" ? "UDT" : "OB",
                     Name = block.Groups[2].Success ? block.Groups[2].Value : block.Groups[3].Value, Language = "SCL", Content = content,
                     Source = file + ":" + (SclEditing.LineIndex(lines, block.Index) + 1), Fingerprint = Hash(content) };
+                Action<int, string, string> issue = (offset, severity, message) =>
+                {
+                    var diagnostic = SclEditing.At(file, severity, lines, offset, message);
+                    diagnostic.SourceBlock = item;
+                    diagnostic.OffsetInBlock = offset - contentStart;
+                    AddDiagnostic(snapshot, diagnostic);
+                };
                 var references = Regex.Matches(code, @"#[A-Za-z_][A-Za-z0-9_]*|""[^""\r\n]+""").Cast<Match>().SkipWhile(m => m.Index < block.Length).ToList();
                 item.References = references.Select(m => m.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 item.Calls = references.Where(m => m.Value[0] == '"' && FollowedByCall(code, m.Index + m.Length))

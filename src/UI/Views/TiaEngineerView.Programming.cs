@@ -108,6 +108,7 @@ namespace DeskBox.UI.Views
             if (source == null || snapshot == null) return;
             using (var dialog = ReviewWindow("绑定工程 · PLC、对象与能力", 815, 650))
             {
+                dialog.Name = "tia-bind-target-dialog";
                 var choices = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 2, RowCount = 4, AutoSize = true, Padding = new Padding(8) };
                 choices.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, TiaWorkbenchStyle.Pixels(this, 118)));
                 choices.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));

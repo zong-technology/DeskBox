@@ -326,6 +326,7 @@ public static class V5ContextAcceptance
             Check(list.Items[0].SubItems[1].Text == "A_Review", "PLC structured view links current export and preserves block name");
             CaptureWindow(panel, Path.Combine(output, "plc-export-source-dpi" + dpi + ".png"));
         });
+        VerifyBoundPlcWorkspace(form, newTia, output, dpi);
         new TagCenter().Save(scopes.Context, new EngineeringTag
             { TagName = "A-MANUAL", SystemId = "PLC-A", DataType = "Bool" }, 0, CancellationToken.None);
         form.SwitchView("project-context");
@@ -505,6 +506,100 @@ public static class V5ContextAcceptance
             store.Settings.AiFileAccess = previous;
             chat.RefreshPermissions();
         }
+    }
+
+    private static void VerifyBoundPlcWorkspace(MainForm form, TiaEngineerView view, string output, uint dpi)
+    {
+        var previous = form.Bounds;
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 1366, 768);
+            Pump();
+            var inputs = new[] { "Line A", "Line B" }.Select(folder =>
+                Path.Combine(Directory.CreateDirectory(Path.Combine(a.Root, folder)).FullName, "Sample.scl")).ToArray();
+            string preface = "FUNCTION_BLOCK Header\r\nBEGIN\r\nEND_FUNCTION_BLOCK\r\n";
+            string block = "   FUNCTION_BLOCK FB_Review\r\nVAR_OUTPUT\r\n Result : Real;\r\nEND_VAR\r\nBEGIN\r\n" +
+                string.Concat(Enumerable.Repeat("// offline fixture line\r\n", 720)) +
+                "// LINE_ID\r\n #Result := #Missing;\r\nEND_FUNCTION_BLOCK\r\n";
+            File.WriteAllText(inputs[0], (preface + block.Replace("LINE_ID", "source Alpha")).Replace("\r\n", "\n"));
+            File.WriteAllText(inputs[1], preface + block.Replace("LINE_ID", "source Bravo"));
+            var list = (ListView)Field(view, "diagnosticList");
+            view.LoadExports(inputs);
+            WaitFor(() => list.Items.Count == 2 && Field(view, "operation") == null, "two exported blocks produce independent diagnostic rows", true);
+            UseDialog(Find(view, "tia-bind-project"), "tia-bind-target-dialog", dialog =>
+            {
+                ((ComboBox)Find(dialog, "tia-bind-scope")).SelectedItem = "程序分析";
+                Descendants(dialog).OfType<CheckBox>().Single(box => box.Text == "标记为测试资料").Checked = true;
+                var confirm = Descendants(dialog).OfType<Button>().Single(button => button.Text == "确认绑定");
+                Check(confirm.Enabled, "offline analysis target is available for the loaded files");
+                confirm.PerformClick();
+            }, true);
+            var target = (TiaProgrammingTarget)Field(view, "programmingTarget");
+            Check(target != null && target.Source.Files.SequenceEqual(inputs) && !target.Source.Native &&
+                target.Scope == "Analyze", "bound analysis uses both actual fixture paths");
+
+            var query = (DarkInput)Field(view, "treeQuery");
+            var tree = (TreeView)Field(view, "tree");
+            var tabs = (TabControl)Field(view, "tabs");
+            var prompt = (RichTextBox)Find(view, "tia-requirement");
+            var draft = (RichTextBox)Field(view, "editor");
+            var source = (RichTextBox)Field(view, "analysis");
+            query.Text = "Header";
+            tree.SelectedNode = tree.Nodes[0].Nodes[0];
+            Press(Descendants(view).OfType<DarkButton>().Single(button => button.Text == "创建 SCL 草稿"), Keys.Enter);
+            string savedDraft = draft.Text;
+            Check(savedDraft.Contains("FUNCTION_BLOCK Header"), "independent local draft opened from the engineering tree");
+            Press(Find(view, "tia-focus-requirement"), Keys.Enter);
+            Check(prompt.Focused, "composer can be opened from the bound workspace");
+            prompt.SelectedText = "pending offline review";
+            tabs.SelectedIndex = 1;
+            Press(Descendants(view).OfType<DarkButton>().Single(button => button.Text == "诊断"), Keys.Enter);
+            Pump();
+
+            // The review must continue to locate the imported bytes even if this export is replaced on disk.
+            File.WriteAllText(inputs[1], "// later disk version");
+            foreach (var path in inputs)
+            {
+                var row = list.Items.Cast<ListViewItem>().Single(item => item.ToolTipText.StartsWith(path + Environment.NewLine));
+                list.Focus();
+                row.Selected = row.Focused = true;
+                row.EnsureVisible();
+                Pump();
+                Check(list.Visible && row.Bounds.Top >= 0 && row.Bounds.Bottom <= list.ClientSize.Height,
+                    "a complete selected diagnostic row fits at " + dpi + " DPI");
+                Press(Find(view, "tia-locate-diagnostic"), Keys.Enter);
+                Pump();
+                string marker = path == inputs[0] ? "source Alpha" : "source Bravo";
+                Check(source.Focused && source.ReadOnly && source.SelectedText == "#Missing" && source.Text.Contains(path) &&
+                    source.Text.Contains(marker) && ((PlcObject)tree.SelectedNode.Tag).Content.Contains(marker),
+                    "diagnostic locates exact token, block and file in imported " + marker);
+                var caret = source.GetPositionFromCharIndex(source.SelectionStart);
+                Check(tree.Visible && tree.Height >= tree.ItemHeight * 3 && source.ClientSize.Height >= source.Font.Height * 3 &&
+                    source.ClientRectangle.Contains(caret), "bound tree, source lines and selected location are visible together");
+            }
+            Check(draft.Text == savedDraft && prompt.Text == "pending offline review" &&
+                File.ReadAllText(inputs[1]) == "// later disk version", "locating a snapshot preserves the SCL draft, unsent request and newer disk content");
+            Console.WriteLine("Bound PLC at " + dpi + " DPI: tree " + tree.ClientSize + ", source " + source.ClientSize + ", diagnostics " + list.ClientSize);
+            CaptureWindow(form, Path.Combine(output, "recovery-r16-plc-located-dpi" + dpi + ".png"));
+            var more = Find(view, "tia-more-project-actions");
+            if (more.Visible)
+            {
+                Press(more, Keys.Enter);
+                Check(Find(view, "tia-reset-layout").Visible, "secondary workbench actions expand with Enter");
+                Press(more, Keys.Enter);
+                var toggle = Find(view, "tia-toggle-references");
+                Press(toggle, Keys.Enter);
+                Check(((ListView)Field(view, "referenceGraph")).Focused && !source.Visible, "compact analysis opens the reference list");
+                Press(toggle, Keys.Enter);
+                Check(source.Focused && source.SelectedText == "#Missing", "returning to the source preserves its location");
+            }
+            Press(Find(view, "tia-focus-requirement"), Keys.Enter);
+            Check(prompt.Focused && prompt.Text == "pending offline review", "returning to input restores the unsent request");
+            view.LoadExports(new[] { aFile });
+            WaitFor(() => list.Items.Count == 0 && Field(view, "operation") == null, "replacing the export clears old diagnostic locations", true);
+            Check(Field(view, "programmingTarget") == null && !source.Text.Contains("source Bravo"), "replaced files discard the old binding and source");
+        }
+        finally { form.Bounds = previous; }
     }
 
     private static void VerifyLaunchAndSearchUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)

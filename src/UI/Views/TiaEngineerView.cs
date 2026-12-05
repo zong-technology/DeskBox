@@ -91,7 +91,8 @@ namespace DeskBox.UI.Views
             bindTarget.Name = "tia-bind-project";
             var discover = Button("发现打开的工程", () => DiscoverOpenProjects(false));
             discover.Name = "tia-discover-projects";
-            top.Controls.AddRange(new Control[] { start, bindTarget, mode, discover, Button("打开导出资料", ChooseExports), Button("读取 .ap20 副本", ChooseProject), Button("导出报告", ExportReport) });
+            var openExports = Button("打开导出资料", ChooseExports);
+            top.Controls.AddRange(new Control[] { start, bindTarget, mode, openExports, discover, Button("读取 .ap20 副本", ChooseProject), Button("导出报告", ExportReport) });
             if (openVoice != null) top.Controls.Add(Button("工程语音", openVoice));
             cancel = new DarkButton("停止任务") { Width = TiaWorkbenchStyle.Pixels(this, 116), Height = TiaWorkbenchStyle.Pixels(this, TiaWorkbenchStyle.ControlHeight), Enabled = false, Palette = Palette };
             cancel.Name = "tia-cancel-task";
@@ -141,7 +142,7 @@ namespace DeskBox.UI.Views
             modelStatus = Caption("");
             modelStatus.Name = "tia-model-status";
             BuildProgrammingPage();
-            Page("程序分析", "选择程序块或变量查看调用及引用。只读工程可另行授权读取块正文。", BuildReferencePanel(), Button("读取块正文", ReadBlockContent), Button("创建 SCL 草稿", OpenSelectedScl), Button("解释所选对象", Explain), Button("检查工程", Check));
+            Page("程序分析", "选择程序块或变量查看调用及引用。只读工程可另行授权读取块正文。", BuildReferencePanel(), toggleReferences, Button("读取块正文", ReadBlockContent), Button("创建 SCL 草稿", OpenSelectedScl), Button("解释所选对象", Explain), Button("检查工程", Check));
             Page("硬件组态", "从机架选择模块查看槽位、订货号和来源。可加载 CAx AML 或查询本机 V20 硬件目录。", BuildHardwarePanel(), catalogQuery, Button("查本机型号", Catalog), Button("AI 硬件建议", ExplainHardware), Button("导出硬件清单", ExportHardware));
             Page("网络拓扑", "选择一条已记录的连接，查看来源或点击端点定位所属硬件。", BuildNetworkPanel());
             Page("变量管理", "从工程变量或 IO CSV 检索地址。地址建议保留在详情区，可复核后再使用。", BuildVariablesPage(), Button("统一 Tag 与比较", OpenEngineeringTagCenter), Button("变量引用", () => SelectTab(1)), Button("检查 IO", Check), new Label { Text = "输入 I 起点", AutoSize = true }, inputStart, new Label { Text = "输出 Q 起点", AutoSize = true }, outputStart, Button("生成地址建议", PlanIo));
@@ -153,8 +154,8 @@ namespace DeskBox.UI.Views
             approveInsertion = Button("批准新增 SCL 块并编译", () => Compile(true));
             approveInsertion.Name = "tia-approve-insertion";
             Page("测试验证", "静态检查、TIA 离线编译和现场验证各自记录。", BuildValidationSummary(), cpu, compileCopy, approveInsertion, restoreBackup, Button("加入待办", AddReviewTask), repairDraft, Button("解释编译诊断", ExplainCompile), Button("查看能力与环境", Inspect));
-            BuildWorkbenchLayout(top, configureModel);
-            tabs.SelectedIndexChanged += delegate { if (compact) LayoutWorkbench(); RefreshPageStates(); };
+            BuildWorkbenchLayout(top, configureModel, start, bindTarget, mode, openExports);
+            tabs.SelectedIndexChanged += delegate { LayoutWorkbench(); RefreshPageStates(); };
             tree.AfterSelect += delegate(object sender, TreeViewEventArgs e) { ShowObject(e.Node == null ? null : e.Node.Tag as PlcObject); };
             tree.NodeMouseDoubleClick += delegate(object sender, TreeNodeMouseClickEventArgs e) { ShowObject(e.Node.Tag as PlcObject); };
             tree.NodeMouseClick += delegate(object sender, TreeNodeMouseClickEventArgs e)
@@ -326,10 +327,12 @@ namespace DeskBox.UI.Views
             return panel;
         }
 
-        private Control WithHeading(string title, Control content)
+        private Control WithHeading(string title, Control content, bool hideHeadingWhenShort = false)
         {
             var pane = new Panel { Dock = DockStyle.Fill };
-            pane.Controls.AddRange(new[] { content, Heading(title) });
+            var heading = Heading(title);
+            if (hideHeadingWhenShort) ShortLayoutChanged += small => heading.Visible = !small;
+            pane.Controls.AddRange(new[] { content, heading });
             return pane;
         }
 
@@ -437,14 +440,33 @@ namespace DeskBox.UI.Views
                 var item = referenceGraph.SelectedItems[0].Tag as PlcObject;
                 if (item != null) ShowObject(item, true);
             };
-            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 56));
-            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
+            referenceSplit = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+            referenceSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            referenceSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 56));
+            referenceSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
             analysis.Text = "先打开工程资料，再选择程序块或变量。这里显示静态发现、来源位置和分析建议。";
-            panel.Controls.Add(WithHeading("分析结论与来源", analysis), 0, 0);
-            panel.Controls.Add(WithHeading("调用与变量引用", referenceGraph), 0, 1);
-            return panel;
+            analysis.HideSelection = false;
+            referenceSplit.Controls.Add(WithHeading("分析结论与来源", analysis, true), 0, 0);
+            referenceSplit.Controls.Add(WithHeading("调用与变量引用", referenceGraph, true), 0, 1);
+            toggleReferences = Button("查看引用", () =>
+            {
+                readingReferences = !readingReferences;
+                LayoutReferencePanel();
+                if (readingReferences) referenceGraph.Focus(); else analysis.Focus();
+            }, false);
+            toggleReferences.Name = "tia-toggle-references";
+            return referenceSplit;
+        }
+
+        private void LayoutReferencePanel()
+        {
+            toggleReferences.Visible = shortWindow;
+            toggleReferences.Text = toggleReferences.AccessibleName = readingReferences ? "返回正文" : "查看引用";
+            analysis.Parent.Visible = !shortWindow || !readingReferences;
+            referenceGraph.Parent.Visible = !shortWindow || readingReferences;
+            float bodyPercent = shortWindow ? (readingReferences ? 0 : 100) : 56;
+            referenceSplit.RowStyles[0].Height = bodyPercent;
+            referenceSplit.RowStyles[1].Height = 100 - bodyPercent;
         }
         private static string DescribeHardware(PlcObject item)
         {
@@ -523,9 +545,16 @@ namespace DeskBox.UI.Views
                     int severity = issue.Severity == "Error" ? 1 : issue.Severity == "Warning" ? 2 : 3;
                     if (diagnosticFilter.SelectedIndex > 0 && diagnosticFilter.SelectedIndex != severity) continue;
                     var row = new ListViewItem(severity == 1 ? "错误" : severity == 2 ? "警告" : "其他");
-                    row.SubItems.Add(issue.Source + (issue.Line > 0 ? " · " + issue.Line + ":" + issue.Column : ""));
+                    string path = issue.SourceBlock == null ? null : issue.SourceBlock.LocalExportPath;
+                    string source = issue.Source;
+                    if (path != null && projectScope != null && !string.IsNullOrEmpty(projectScope.Root))
+                    {
+                        string root = projectScope.Root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+                        if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase)) source = path.Substring(root.Length);
+                    }
+                    row.SubItems.Add(source + (issue.Line > 0 ? " · " + issue.Line + ":" + issue.Column : ""));
                     row.SubItems.Add(issue.Message);
-                    row.ToolTipText = issue.ToString();
+                    row.ToolTipText = path == null ? issue.ToString() : path + Environment.NewLine + issue;
                     row.Tag = issue;
                     diagnosticList.Items.Add(row);
                 }
@@ -567,6 +596,12 @@ namespace DeskBox.UI.Views
                 }
                 return;
             }
+            if (diagnosticDraft == null && issue.SourceBlock != null && snapshot != null &&
+                snapshot.Diagnostics.Contains(issue))
+            {
+                LocateExportDiagnostic(issue);
+                return;
+            }
             string source = issue.Source.Replace('\\', '/').Trim('/');
             var match = snapshot == null ? new List<PlcObject>() : snapshot.Objects.Where(o =>
                 string.Equals(o.Source, issue.Source, StringComparison.OrdinalIgnoreCase) ||
@@ -574,6 +609,36 @@ namespace DeskBox.UI.Views
                 (o.Controller.Length != 0 && source.EndsWith("/" + o.Scope + "/" + o.Name, StringComparison.OrdinalIgnoreCase))).Take(2).ToList();
             if (issue.Source.Length != 0 && match.Count == 1) ShowObject(match[0]);
             else assistant.Text = "当前资料无法唯一定位这条诊断。请在 TIA Portal 中核对诊断路径。";
+        }
+
+        private void LocateExportDiagnostic(PlcDiagnostic issue)
+        {
+            var block = issue.SourceBlock;
+            var node = FindObjectNode(block);
+            if (node == null)
+            {
+                treeQuery.Text = block.Name;
+                node = FindObjectNode(block);
+            }
+            tree.SelectedNode = node;
+            if (node != null) node.EnsureVisible();
+            if (selected != block || tabs.SelectedIndex != 1 || readingReferences) ShowObject(block, true);
+
+            // Use the parsed snapshot. The file on disk may have changed since it was read.
+            string body = block.Content;
+            int offset = issue.OffsetInBlock;
+            int start = Math.Max(0, offset - 1400);
+            int end = Math.Min(body.Length, offset + 2400);
+            string before = body.Substring(start, offset - start).Replace("\r\n", "\n");
+            string after = body.Substring(offset, end - offset).Replace("\r\n", "\n");
+            string heading = "导入时的原文  ·  " + block.Name + "  ·  第 " + issue.Line + " 行，第 " + issue.Column + " 列\n" +
+                (block.LocalExportPath ?? issue.Source) + "\n\n" + (start > 0 ? "…" : "");
+            analysis.Text = heading + before + after + (end < body.Length ? "…" : "");
+            int length = after.Length == 0 ? 0 : 1;
+            while (length < after.Length && (char.IsLetterOrDigit(after[length]) || after[length] == '_')) length++;
+            analysis.Select(heading.Length + before.Length, length);
+            analysis.Focus();
+            analysis.ScrollToCaret();
         }
 
         private static bool MatchesBlock(PlcDiagnostic issue, string block)
@@ -595,6 +660,8 @@ namespace DeskBox.UI.Views
         private void FocusRequirement()
         {
             SelectTab(0);
+            composingRequirement = true;
+            UpdateComposerVisibility();
             requirement.Focus();
         }
         internal bool AppendVoiceRequirement(string transcript)
@@ -689,6 +756,7 @@ namespace DeskBox.UI.Views
             bool stopping = operation != null && operation.IsCancellationRequested;
             cancel.Enabled = operation != null && !stopping;
             cancel.Text = stopping ? "停止中…" : "停止任务";
+            UpdateComposerVisibility();
             mode.Enabled = operation == null; cpu.Enabled = operation == null;
             editor.ReadOnly = operation != null || mode.SelectedIndex == 0;
         }
@@ -938,6 +1006,8 @@ namespace DeskBox.UI.Views
                 liveProject = null;
                 programmingSource = value.Item2;
                 inspected = null; apFile = null; lastAiAnalysis = ""; lastNativeValidation = ""; ResetCpus(); Display(value.Item1);
+                diagnosticFilter.SelectedIndex = 0;
+                SetDiagnostics(snapshot.Diagnostics);
                 if (attach)
                 {
                     useProjectContext.Checked = true;
@@ -1033,7 +1103,8 @@ namespace DeskBox.UI.Views
         private static void PopulateTree(TreeNode branch, List<PlcObject> items)
         {
             foreach (var item in items.Take(2000))
-                branch.Nodes.Add(new TreeNode(item.Name + "  [" + item.Kind + "]") { Tag = item, ToolTipText = item.Identity + "\n" + item.Source });
+                branch.Nodes.Add(new TreeNode(item.Name + "  [" + item.Kind + "]") { Tag = item, ToolTipText =
+                    item.Identity + "\n" + item.Source + (item.LocalExportPath == null ? "" : "\n" + item.LocalExportPath) });
             if (items.Count > 2000) branch.Nodes.Add("显示前 2000 项。可用搜索定位其余对象。");
         }
         private static string Category(string kind)
@@ -1050,6 +1121,8 @@ namespace DeskBox.UI.Views
             UpdateWorkbenchContext();
             referenceGraph.Items.Clear();
             if (item == null) return;
+            readingReferences = false;
+            LayoutReferencePanel();
             if (!stayInAnalysis && PlcEngineering.IsHardware(item))
             {
                 SelectTab(2);
@@ -1061,8 +1134,9 @@ namespace DeskBox.UI.Views
                     referenceGraph.Items.Add(new ListViewItem(new[] { link.Relationship, link.Symbol,
                         link.Target == null ? "" : link.Target.Identity, link.Evidence }) { Tag = link.Target });
             analysis.Text = Describe(item, 16000);
-            var findings = snapshot == null ? new List<PlcDiagnostic>() : snapshot.Diagnostics.Where(issue => issue.Source.Length != 0 &&
-                (issue.Source == item.Source || issue.Source == item.Identity)).ToList();
+            var findings = snapshot == null ? new List<PlcDiagnostic>() : snapshot.Diagnostics.Where(issue =>
+                issue.SourceBlock != null ? issue.SourceBlock == item :
+                issue.Source.Length != 0 && (issue.Source == item.Source || issue.Source == item.Identity)).ToList();
             if (findings.Count != 0)
                 analysis.Text = "静态发现  ·  " + findings.Count(i => i.Severity == "Error") + " 错误  ·  " + findings.Count(i => i.Severity == "Warning") + " 警告\r\n" +
                     string.Join("\r\n", findings.Select(issue => issue.ToString())) + "\r\n\r\n" + analysis.Text;
@@ -1111,13 +1185,18 @@ namespace DeskBox.UI.Views
             var exact = snapshot.Objects.Where(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Identity, name, StringComparison.OrdinalIgnoreCase)).Take(2).ToList();
             if (exact.Count != 1) throw new InvalidOperationException("对象未找到或名称不唯一，请提供完整工程路径。");
             var item = exact[0];
-            var root = tree.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Text.StartsWith(Category(item.Kind) + "  ·  ", StringComparison.Ordinal));
-            var branch = root == null || item.Scope.Length == 0 ? root : root.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.ToolTipText == item.Scope);
-            if (branch != null) branch.Expand();
-            var node = branch == null ? null : branch.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Tag == item);
+            var node = FindObjectNode(item);
             if (node != null && tree.SelectedNode != node) { tree.SelectedNode = node; node.EnsureVisible(); }
             else ShowObject(item);
             return Describe(item, 4200);
+        }
+
+        private TreeNode FindObjectNode(PlcObject item)
+        {
+            var root = tree.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Text.StartsWith(Category(item.Kind) + "  ·  ", StringComparison.Ordinal));
+            var branch = root == null || item.Scope.Length == 0 ? root : root.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.ToolTipText == item.Scope);
+            if (branch != null) branch.Expand();
+            return branch == null ? null : branch.Nodes.Cast<TreeNode>().FirstOrDefault(n => n.Tag == item);
         }
         private void Check()
         {

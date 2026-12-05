@@ -12,6 +12,12 @@ namespace DeskBox.UI.Views
         private Panel navigationPane, assistantPane, outputPane, outputPages, codeInspector, composer;
         private Splitter navigationDivider, assistantDivider, outputDivider;
         private DarkButton toggleAssistant, toggleTree, toggleOutput;
+        private DarkButton moreProjectActions, toggleReferences;
+        private Control[] secondaryProjectActions;
+        private TableLayoutPanel referenceSplit;
+        private bool shortWindow, projectActionsExpanded, readingReferences, composingRequirement;
+        private event Action<bool> ShortLayoutChanged;
+        private int selectedOutput;
         private DarkButton[] outputTabs;
         private RichTextBox history, validationSummary, blockDetails;
         private Label projectHeading, connectionStatus, contextDetails, editorStatus, diagnosisCount, navigationEmpty, modeStatus, composerTarget, assistantStage;
@@ -19,7 +25,7 @@ namespace DeskBox.UI.Views
         private readonly ToolTip workbenchTips = new ToolTip { ShowAlways = true };
         private bool compact, compactAssistant, v20Checked, v20Discovered;
 
-        private void BuildWorkbenchLayout(FlowLayoutPanel toolbar, Action configureModel)
+        private void BuildWorkbenchLayout(FlowLayoutPanel toolbar, Action configureModel, params Control[] primaryActions)
         {
             Header.Hide();
             if (Store.Settings.TiaLayoutVersion == 0)
@@ -45,6 +51,11 @@ namespace DeskBox.UI.Views
             var reset = Button("恢复默认布局", ResetLayout, false);
             reset.Name = "tia-reset-layout";
             toolbar.Controls.AddRange(new Control[] { toggleAssistant, reset });
+            secondaryProjectActions = toolbar.Controls.Cast<Control>().Except(primaryActions).ToArray();
+            moreProjectActions = Button("更多工程操作", () => { projectActionsExpanded = !projectActionsExpanded; LayoutWorkbench(); }, false);
+            moreProjectActions.Name = "tia-more-project-actions";
+            toolbar.Controls.Add(moreProjectActions);
+            toolbar.Controls.SetChildIndex(moreProjectActions, primaryActions.Length);
             toolbar.Name = "tia-project-actions";
             toolbar.Padding = new Padding(8, 2, 8, 4);
             FormatCombo(mode);
@@ -202,7 +213,11 @@ namespace DeskBox.UI.Views
             useProjectContext.Height = TiaWorkbenchStyle.Pixels(this, 21);
             useProjectContext.CheckedChanged += delegate { UpdateComposerTarget(); };
             pane.Controls.AddRange(new Control[] { requirement, actionsPanel, useProjectContext, metadata });
-            requirement.Enter += delegate { requirement.BackColor = UiKit.Mix(Palette.PanelAlt, Palette.Accent, 0.15); };
+            requirement.Enter += delegate
+            {
+                composingRequirement = true;
+                requirement.BackColor = UiKit.Mix(Palette.PanelAlt, Palette.Accent, 0.15);
+            };
             requirement.Leave += delegate { requirement.BackColor = Palette.PanelAlt; };
             return pane;
         }
@@ -255,9 +270,9 @@ namespace DeskBox.UI.Views
             editor.ReadOnlyChanged += delegate { UpdateEditorStatus(); RefreshPageStates(); };
             editor.Enter += delegate
             {
-                if (!compact || !compactAssistant) return;
-                compactAssistant = false;
-                LayoutWorkbench();
+                composingRequirement = false;
+                if (compact) compactAssistant = false;
+                if (composer != null) LayoutWorkbench();
             };
         }
 
@@ -304,6 +319,18 @@ namespace DeskBox.UI.Views
         {
             var settings = Store.Settings;
             int width = LayoutUnits(Body.DisplayRectangle.Width), height = LayoutUnits(Body.DisplayRectangle.Height);
+            bool useShortLayout = height < 600;
+            if (shortWindow != useShortLayout)
+            {
+                shortWindow = useShortLayout;
+                ShortLayoutChanged(shortWindow);
+            }
+            if (!shortWindow) projectActionsExpanded = false;
+            moreProjectActions.Visible = shortWindow;
+            moreProjectActions.Text = moreProjectActions.AccessibleName = projectActionsExpanded ? "收起更多操作" : "更多工程操作";
+            foreach (var action in secondaryProjectActions) action.Visible = !shortWindow || projectActionsExpanded;
+            UpdateComposerVisibility();
+            LayoutReferencePanel();
             bool narrow = width < TiaWorkbenchStyle.CompactWidth;
             if (narrow != compact) compactAssistant = false;
             compact = narrow;
@@ -331,15 +358,24 @@ namespace DeskBox.UI.Views
             assistantPane.Visible = assistantDivider.Visible = assistantOpen;
             contextDetails.Visible = !compact;
             outputPages.Visible = outputDivider.Visible = !settings.TiaLogCollapsed;
-            outputDivider.MinSize = TiaWorkbenchStyle.Pixels(this, TiaWorkbenchStyle.MinimumOutputHeight);
             int outputLimit = compact
                 ? Math.Min(tabs.SelectedIndex == 0 ? 92 : assistantOpen ? 106 : 156, height / 4)
                 : Math.Min(300, Math.Max(92, height < 690 ? height / 5 : height / 3));
-            outputPane.Height = TiaWorkbenchStyle.Pixels(this, settings.TiaLogCollapsed ? TiaWorkbenchStyle.ToolbarHeight : Clamp(settings.TiaLogHeight, TiaWorkbenchStyle.MinimumOutputHeight, outputLimit));
+            // The diagnostic filter, column header and at least one complete row must fit together.
+            int minimum = selectedOutput == 1 ? 148 : TiaWorkbenchStyle.MinimumOutputHeight;
+            outputDivider.MinSize = TiaWorkbenchStyle.Pixels(this, minimum);
+            outputPane.Height = TiaWorkbenchStyle.Pixels(this, settings.TiaLogCollapsed ? TiaWorkbenchStyle.ToolbarHeight : Clamp(settings.TiaLogHeight, minimum, outputLimit));
             toggleTree.Text = treeOpen ? "收起导航" : "展开导航";
             toggleAssistant.Text = assistantOpen ? "收起助手" : "展开助手";
             toggleOutput.Text = settings.TiaLogCollapsed ? "展开输出" : "收起输出";
             foreach (var button in new[] { toggleTree, toggleAssistant, toggleOutput }) button.AccessibleName = button.Text;
+        }
+
+        private void UpdateComposerVisibility()
+        {
+            if (composer != null)
+                composer.Visible = !shortWindow || snapshot == null || operation != null ||
+                    (tabs.SelectedIndex == 0 && composingRequirement);
         }
 
         private void SaveLayout() { LayoutWorkbench(); Store.SaveSettingsOnly(); }
@@ -366,6 +402,7 @@ namespace DeskBox.UI.Views
 
         private void SelectOutput(int index)
         {
+            selectedOutput = index;
             output.Visible = index == 0;
             diagnosticPage.Visible = index == 1;
             history.Visible = index == 2;
@@ -375,9 +412,12 @@ namespace DeskBox.UI.Views
         private void OpenOutput(int index)
         {
             SelectOutput(index);
-            if (!Store.Settings.TiaLogCollapsed) return;
-            Store.Settings.TiaLogCollapsed = false;
-            SaveLayout();
+            if (Store.Settings.TiaLogCollapsed)
+            {
+                Store.Settings.TiaLogCollapsed = false;
+                SaveLayout();
+            }
+            else LayoutWorkbench();
         }
 
         private void UpdateEditorStatus()

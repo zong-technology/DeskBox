@@ -10,6 +10,9 @@ namespace DeskBox.Engineering.Tia
     {
         public string Severity = "", Source = "", Message = "";
         public int Line, Column;
+        // In-memory link into the exact source snapshot, including batches with duplicate filenames.
+        internal PlcObject SourceBlock;
+        internal int OffsetInBlock;
         public override string ToString()
         {
             return Source + (Line > 0 ? ":" + Line + ":" + Column : "") + " · " + Message;

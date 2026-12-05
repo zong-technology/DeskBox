@@ -49,6 +49,11 @@ namespace DeskBox.UI.Views
             var text = new Panel { Dock = DockStyle.Fill };
             text.Controls.AddRange(new Control[] { status, hint });
             band.Controls.AddRange(new Control[] { text, title });
+            ShortLayoutChanged += small =>
+            {
+                hint.Visible = !small;
+                band.Height = TiaWorkbenchStyle.Pixels(this, small ? 28 : 48);
+            };
             page.Controls.Add(band);
             pageStates.Add(status);
             tabs.TabPages.Add(page);
