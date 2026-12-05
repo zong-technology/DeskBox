@@ -12,10 +12,12 @@ namespace DeskBox.UI.Views
         private Panel navigationPane, assistantPane, outputPane, outputPages, codeInspector, composer;
         private Splitter navigationDivider, assistantDivider, outputDivider;
         private DarkButton toggleAssistant, toggleTree, toggleOutput;
-        private DarkButton moreProjectActions, toggleReferences;
+        private DarkButton moreProjectActions, toggleReferences, closeComposer, toggleEditorTools;
+        private FlowLayoutPanel editorTools;
+        private Panel editorBody;
         private Control[] secondaryProjectActions;
         private TableLayoutPanel referenceSplit;
-        private bool shortWindow, projectActionsExpanded, readingReferences, composingRequirement;
+        private bool shortWindow, projectActionsExpanded, readingReferences, composingRequirement, editorToolsOpen;
         private event Action<bool> ShortLayoutChanged;
         private int selectedOutput;
         private DarkButton[] outputTabs;
@@ -183,13 +185,23 @@ namespace DeskBox.UI.Views
             composerTarget.Name = "tia-composer-target";
             composerTarget.Dock = DockStyle.Fill;
             composerTarget.TextAlign = ContentAlignment.MiddleLeft;
-            var metadata = new TableLayoutPanel { Dock = DockStyle.Top, Height = TiaWorkbenchStyle.Pixels(this, 25), ColumnCount = 2, RowCount = 1 };
+            var metadata = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
             metadata.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 53));
             metadata.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 47));
             modelStatus.Dock = DockStyle.Fill;
             modelStatus.TextAlign = ContentAlignment.MiddleRight;
             metadata.Controls.Add(composerTarget, 0, 0);
             metadata.Controls.Add(modelStatus, 1, 0);
+            closeComposer = Button("收起输入", () =>
+            {
+                composingRequirement = false;
+                LayoutComposerAndEditor();
+                editor.Focus();
+            }, false);
+            closeComposer.Dock = DockStyle.Right;
+            closeComposer.Name = "tia-close-composer";
+            var composerHeader = new Panel { Dock = DockStyle.Top, Height = TiaWorkbenchStyle.Pixels(this, 25) };
+            composerHeader.Controls.AddRange(new Control[] { metadata, closeComposer });
 
             var actionsPanel = new Panel { Dock = DockStyle.Right, Width = TiaWorkbenchStyle.Pixels(this, 192), Padding = new Padding(gap, 0, 0, 0) };
             var secondary = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = row, ColumnCount = 2, RowCount = 1,
@@ -212,7 +224,7 @@ namespace DeskBox.UI.Views
             useProjectContext.Dock = DockStyle.Bottom;
             useProjectContext.Height = TiaWorkbenchStyle.Pixels(this, 21);
             useProjectContext.CheckedChanged += delegate { UpdateComposerTarget(); };
-            pane.Controls.AddRange(new Control[] { requirement, actionsPanel, useProjectContext, metadata });
+            pane.Controls.AddRange(new Control[] { requirement, actionsPanel, useProjectContext, composerHeader });
             requirement.Enter += delegate
             {
                 composingRequirement = true;
@@ -246,8 +258,8 @@ namespace DeskBox.UI.Views
         private void BuildProgrammingPage()
         {
             var page = new TabPage("程序编辑") { Padding = new Padding(5, 4, 5, 4) };
-            var toolbar = Bar();
-            toolbar.Controls.AddRange(new Control[] { Button("保存 SCL", ExportScl), Button("静态检查草稿", CheckDraft), Button("查找 SCL", FindCode),
+            editorTools = Bar();
+            editorTools.Controls.AddRange(new Control[] { Button("保存 SCL", ExportScl), Button("静态检查草稿", CheckDraft), Button("查找 SCL", FindCode),
                 Button("撤销", UndoCode), Button("替换 SCL", ReplaceCode), Button("匹配括号", MatchBracket), Button("高亮", Highlight),
                 scaleName, Button("载入缩放模板", Scale) });
             blockDetails = TextArea("程序信息");
@@ -255,13 +267,33 @@ namespace DeskBox.UI.Views
             blockDetails.Margin = Padding.Empty;
             codeInspector = new Panel { Dock = DockStyle.Right, Width = TiaWorkbenchStyle.Pixels(this, 238), Padding = new Padding(8, 0, 0, 0), Name = "tia-block-inspector" };
             codeInspector.Controls.AddRange(new Control[] { blockDetails, Heading("程序信息") });
-            var editorBody = new Panel { Dock = DockStyle.Fill };
+            editorBody = new Panel { Dock = DockStyle.Fill };
             editorBody.Controls.AddRange(new[] { BuildCodeEditor(), codeInspector });
             editorStatus = Caption("");
-            editorStatus.Dock = DockStyle.Bottom;
+            editorStatus.Dock = DockStyle.Fill;
             editorStatus.Name = "tia-editor-status";
-            editorStatus.Height = TiaWorkbenchStyle.Pixels(this, 24);
-            page.Controls.AddRange(new Control[] { editorBody, editorStatus, toolbar });
+            toggleEditorTools = Button("编辑工具", () =>
+            {
+                composingRequirement = false;
+                editorToolsOpen = !editorToolsOpen;
+                LayoutComposerAndEditor();
+                if (!editorToolsOpen) editor.Focus();
+            }, false);
+            toggleEditorTools.Dock = DockStyle.Right;
+            toggleEditorTools.Name = "tia-editor-tools";
+            foreach (var command in editorTools.Controls.OfType<DarkButton>())
+                command.Click += delegate
+                {
+                    if (!editorToolsOpen) return;
+                    editorToolsOpen = false;
+                    LayoutComposerAndEditor();
+                    if (tabs.SelectedIndex == 0) editor.Focus();
+                };
+            var statusRow = new Panel { Dock = DockStyle.Bottom, Height = TiaWorkbenchStyle.Pixels(this, 26) };
+            statusRow.Controls.AddRange(new Control[] { editorStatus, toggleEditorTools });
+            var content = new Panel { Dock = DockStyle.Fill };
+            content.Controls.AddRange(new Control[] { editorBody, editorTools });
+            page.Controls.AddRange(new Control[] { content, statusRow });
             page.SizeChanged += delegate { codeInspector.Visible = page.ClientSize.Width >= TiaWorkbenchStyle.Pixels(this, 750); };
             codeInspector.Visible = false;
             AddWorkbenchPage(page, "选中一个程序块创建草稿，或载入模板。仅在副本审批后执行工程写入。");
@@ -330,7 +362,7 @@ namespace DeskBox.UI.Views
             moreProjectActions.Visible = foldProjectActions;
             moreProjectActions.Text = moreProjectActions.AccessibleName = projectActionsExpanded ? "收起更多操作" : "更多工程操作";
             foreach (var action in secondaryProjectActions) action.Visible = !foldProjectActions || projectActionsExpanded;
-            UpdateComposerVisibility();
+            LayoutComposerAndEditor();
             LayoutReferencePanel();
             bool narrow = width < TiaWorkbenchStyle.CompactWidth;
             if (narrow != compact) compactAssistant = false;
@@ -372,11 +404,23 @@ namespace DeskBox.UI.Views
             foreach (var button in new[] { toggleTree, toggleAssistant, toggleOutput }) button.AccessibleName = button.Text;
         }
 
-        private void UpdateComposerVisibility()
+        private void LayoutComposerAndEditor()
         {
-            if (composer != null)
-                composer.Visible = !shortWindow || snapshot == null || operation != null ||
-                    (tabs.SelectedIndex == 0 && composingRequirement);
+            if (composer == null) return;
+            bool open = !shortWindow || operation != null || (tabs.SelectedIndex == 0 && composingRequirement);
+            composer.Visible = open;
+            closeComposer.Visible = shortWindow;
+            closeComposer.Enabled = operation == null;
+            bool tight = LayoutUnits(Body.DisplayRectangle.Height) < 600;
+            if (!tight || open || tabs.SelectedIndex != 0) editorToolsOpen = false;
+            toggleEditorTools.Visible = tight;
+            toggleEditorTools.Enabled = operation == null;
+            toggleEditorTools.Text = toggleEditorTools.AccessibleName = editorToolsOpen ? "返回代码" : "编辑工具";
+            editorTools.AutoSize = !tight;
+            editorTools.AutoScroll = tight;
+            editorTools.Dock = tight ? DockStyle.Fill : DockStyle.Top;
+            editorTools.Visible = !tight || editorToolsOpen;
+            editorBody.Visible = !editorToolsOpen;
         }
 
         private void SaveLayout() { LayoutWorkbench(); Store.SaveSettingsOnly(); }

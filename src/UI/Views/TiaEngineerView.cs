@@ -447,7 +447,12 @@ namespace DeskBox.UI.Views
             referenceSplit.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
             analysis.Text = "先打开工程资料，再选择程序块或变量。这里显示静态发现、来源位置和分析建议。";
             analysis.HideSelection = false;
-            analysis.TextChanged += delegate { locatedExportIssue = null; };
+            analysis.TextChanged += delegate
+            {
+                if (locatedExportIssue == null) return;
+                locatedExportIssue = null;
+                RefreshPageStates();
+            };
             referenceSplit.Controls.Add(WithHeading("分析结论与来源", analysis, true), 0, 0);
             referenceSplit.Controls.Add(WithHeading("调用与变量引用", referenceGraph, true), 0, 1);
             toggleReferences = Button("查看引用", () =>
@@ -680,7 +685,7 @@ namespace DeskBox.UI.Views
         {
             SelectTab(0);
             composingRequirement = true;
-            UpdateComposerVisibility();
+            LayoutComposerAndEditor();
             requirement.Focus();
         }
         internal bool AppendVoiceRequirement(string transcript)
@@ -775,7 +780,7 @@ namespace DeskBox.UI.Views
             bool stopping = operation != null && operation.IsCancellationRequested;
             cancel.Enabled = operation != null && !stopping;
             cancel.Text = stopping ? "停止中…" : "停止任务";
-            UpdateComposerVisibility();
+            LayoutComposerAndEditor();
             mode.Enabled = operation == null; cpu.Enabled = operation == null;
             editor.ReadOnly = operation != null || mode.SelectedIndex == 0;
         }

@@ -598,8 +598,28 @@ public static class V5ContextAcceptance
                 Press(toggle, Keys.Enter);
                 Check(source.Focused && source.SelectedText == "#Missing", "returning to the source preserves its location");
             }
+            query.Text = "Header";
+            tree.SelectedNode = tree.Nodes[0].Nodes[0];
+            Check(Find(view, "tia-state-1").Text.Contains("Header") && source.Text.Contains("FUNCTION_BLOCK Header"),
+                "selecting another block replaces the previous diagnostic position and body together");
             Press(Find(view, "tia-focus-requirement"), Keys.Enter);
             Check(prompt.Focused && prompt.Text == "pending offline review", "returning to input restores the unsent request");
+            var closeComposer = Find(view, "tia-close-composer");
+            if (closeComposer.Visible)
+            {
+                Press(closeComposer, Keys.Enter);
+                Check(draft.Focused && draft.ClientSize.Height >= draft.Font.Height * 3 && !prompt.Visible &&
+                    prompt.Text == "pending offline review", "closing compact input restores the editor and preserves unsent text");
+            }
+            var editorTools = Find(view, "tia-editor-tools");
+            if (editorTools.Visible)
+            {
+                Press(editorTools, Keys.Enter);
+                var highlight = Descendants(view).OfType<DarkButton>().Single(button => button.Text == "高亮");
+                Check(highlight.Visible && !draft.Visible, "compact editor offers the original commands");
+                Press(highlight, Keys.Enter);
+                Check(draft.Focused && draft.Text == savedDraft, "using an editor command returns to the same code");
+            }
             view.LoadExports(new[] { aFile });
             WaitFor(() => list.Items.Count == 0 && Field(view, "operation") == null, "replacing the export clears old diagnostic locations", true);
             Check(Field(view, "programmingTarget") == null && !source.Text.Contains("source Bravo"), "replaced files discard the old binding and source");
