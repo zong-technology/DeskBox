@@ -10,7 +10,8 @@
 
 | 版本或分支 | 用途 |
 | --- | --- |
-| [Recovery R1.5 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) | 最新恢复候选。登录 GitHub 下载 ZIP，其中含安装器、便携 ZIP、哈希与启动回执。归档保留到 2026-12-11 08:23 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r15) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r15-候选-sha-256) |
+| [Recovery R1.6 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47502093260/artifacts/15925187958) | 当前 Windows 候选。PLC Studio 支持从诊断定位离线 SCL 原文。登录 GitHub 可下载完整归档，保留到 2026-12-12 09:10 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r16) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r16-候选-sha-256) |
+| [Recovery R1.5 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) | 智能桌面与便携启动的上一版候选。登录 GitHub 下载 ZIP，其中含安装器、便携 ZIP、哈希与启动回执。归档保留到 2026-12-11 08:23 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r15) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r15-候选-sha-256) |
 | [Recovery R1.4 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) | R1.4 对照候选。GitHub 登录后下载 ZIP，内含安装器、便携版、安装报告和 SHA-256 清单。 [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256) |
 | [Recovery R0.2 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) | R1 以前的已验收对照，可用于回退。 |
 | [V5 alpha.6.4 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) | 原 V5 开发分支的已验收基准。用于对照和必要时回退。 |

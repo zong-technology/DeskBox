@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。下表保留恢复前的 Windows 基准，本轮状态和下载见 R1。 [仓库指令](../AGENTS.md) · [当前 Recovery R1](#recovery-r1)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。下表保留恢复前的 Windows 基准，最新 Windows 候选为 R1.6。 [仓库指令](../AGENTS.md) · [当前状态与下载](#recovery-r16)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -36,6 +36,10 @@ UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设
 ### Recovery R1.5
 
 Windows 受测源码 `b1d7b3916e26bb9b801c0a86cbfae88f5d90ac05`。智能桌面首先使用可收起的详情栏，小窗口按真实 DPI 优先展示文件。修复目录检测会删除同名文件的问题。原版和候选版分别从交付 ZIP 解压并启动两次，均正常退出，已有同名文件在 R1.5 保留。安装、升级、回退、卸载及重启偏好已实测。下一项为已绑定工程的 PLC 工作区小窗操作和离线资料定位。 [候选下载](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) · [验收](RECOVERY-ACCEPTANCE.md#recovery-r15) · [桌面对照](recovery-evidence/r15-smart-desktop.jpg)
+
+### Recovery R1.6
+
+Windows 受测源码为 `32d959fe8de87ce0afb9de52f5496d09539225fc`。绑定离线导出资料后，工程树和诊断均可定位到导入时的 SCL 程序块和原文。小窗口支持正文、引用、代码工具及需求输入的键盘切换。Windows 在 100%、125%、150% 缩放下完成原生界面回归，安装、升级、回退、卸载和便携版独立启动通过。 [下载候选](https://github.com/zong-technology/DeskBox/actions/runs/47502093260/artifacts/15925187958) · [验收与实测截图](RECOVERY-ACCEPTANCE.md#recovery-r16) · [文件哈希](V5-BUILD-PROVENANCE.md#recovery-r16-候选-sha-256)
 
 ## alpha.5 仪表资产首批增量
 

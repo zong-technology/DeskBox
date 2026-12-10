@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- Recovery R1.6 改进 PLC Studio 的离线审阅。工程树中的 SCL 对象显示自己的诊断，从诊断行可定位到导入时的文件、程序块和原文字符。紧凑窗口可切换正文与引用、收起需求输入并返回代码。 [操作与验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r16)
+
 - Recovery R1.5 智能桌面按窗口实际 DPI 分配文件与项目详情的宽度，恢复手动偏好并完整显示 AI 入口。修复数据目录检测可能删除已有 `.write-probe` 文件的问题。便携包补齐文档依赖脚本，增加针对交付 ZIP 的独立启动验收。 [整改与验证](docs/RECOVERY-ACCEPTANCE.md#recovery-r15)
 
 - Recovery R1 恢复驾驶舱和智能桌面的一键工程软件启动、搜索直达键、桌面模式和视图重启恢复。增加独立 Explorer 图标恢复和真实 Shell 打开结果。AI 分开聊天、资料分析、任务执行，经授权在本机读取附件正文并显示来源，用实际任务 ID 展示执行步骤和终态。150% 缩放的回复裁切已修复。 [原生验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [12 页及 A/B 预览](docs/RECOVERY-R1-UI-REVIEW.md)
