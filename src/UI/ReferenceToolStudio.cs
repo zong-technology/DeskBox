@@ -73,7 +73,7 @@ namespace DeskBox.UI
                     else showTools(target);
                 }
             };
-            SetSampleHeading(page, "INSTRUMENTATION LAB", "运行计算", () => { showRange(); run(); },
+            SetPageActions(page, Button("运行计算", () => { showRange(); run(); }, true),
                 Button("打开工程工作区", () => Navigate("home"), false, 116));
             var categories = InstrumentPanel("工具分类", "INSTRUMENTATION", menu);
             menu.Resize += delegate { menu.RowHeight = Math.Max(35, Math.Min(62, menu.ClientSize.Height / menu.RowCount)); };

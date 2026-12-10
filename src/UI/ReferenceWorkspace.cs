@@ -30,6 +30,7 @@ namespace DeskBox.UI
         private readonly Dictionary<string,Action> _reload=new Dictionary<string,Action>();
         private readonly Dictionary<string,Views.ViewBase> _serviceViews=new Dictionary<string,Views.ViewBase>();
         private readonly Dictionary<string,DarkButton> _nav=new Dictionary<string,DarkButton>();
+        private readonly Dictionary<string,Label> _navGroups = new Dictionary<string,Label>();
         private readonly List<Font> _fonts=new List<Font>();
         private Palette _p;
         private Panel _content,_rail,_railBody;
@@ -69,17 +70,70 @@ namespace DeskBox.UI
 
         private Panel Page(string title, string subtitle)
         {
-            var page = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg, Padding = new Padding(24, 18, 24, 18) };
-            var heading = new Panel { Dock = DockStyle.Top, Height = WorkbenchPixels(62) };
-            var label = TextLabel(title, 18, true);
+            var page = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg, AccessibleDescription = subtitle,
+                Padding = new Padding(WorkbenchPixels(16), WorkbenchPixels(8), WorkbenchPixels(16), WorkbenchPixels(10)) };
+            var heading = new Panel { Name = "page-heading", Dock = DockStyle.Top };
+            var label = TextLabel(title, 17, true);
             label.Name = "engineering-page-title";
-            label.SetBounds(0, 0, 0, Math.Max(WorkbenchPixels(32), label.Font.Height + 4));
+            label.TextAlign = ContentAlignment.MiddleLeft;
             var hint = TextLabel(subtitle, 9.5f, false, _p.TextDim);
-            hint.SetBounds(0, label.Bottom + 2, 0, Math.Max(WorkbenchPixels(21), hint.Font.Height + 3));
+            hint.TextAlign = ContentAlignment.MiddleLeft;
+            _railTips.SetToolTip(label, subtitle);
             heading.Controls.AddRange(new Control[] { label, hint });
-            heading.SizeChanged += delegate { label.Width = hint.Width = heading.ClientSize.Width; };
+            bool arranging = false;
+            Action arrange = delegate
+            {
+                if (arranging || heading.Width < 1) return;
+                arranging = true;
+                try
+                {
+                    int gap = WorkbenchPixels(8);
+                    int row = Math.Max(WorkbenchPixels(38), label.Font.Height + gap);
+                    int titleWidth = TextRenderer.MeasureText(label.Text, label.Font).Width + gap;
+                    var actions = heading.Controls.OfType<DarkButton>().OrderBy(button => button.TabIndex).ToArray();
+                    int right = heading.ClientSize.Width;
+                    foreach (var button in actions.Reverse())
+                    {
+                        int width = TextRenderer.MeasureText(button.Text, button.Font).Width + WorkbenchPixels(20);
+                        button.SetBounds(right - width, gap / 2, width, row - gap);
+                        right -= width + gap;
+                    }
+                    bool stacked = actions.Length > 0 && right < titleWidth;
+                    if (stacked)
+                    {
+                        int x = 0;
+                        int y = row;
+                        foreach (var button in actions)
+                        {
+                            if (x > 0 && x + button.Width > heading.Width) { x = 0; y += row; }
+                            button.Location = new Point(x, y);
+                            x = button.Right + gap;
+                        }
+                        right = heading.ClientSize.Width;
+                    }
+                    label.SetBounds(0, 0, Math.Max(1, Math.Min(titleWidth, right)), row);
+                    hint.SetBounds(label.Right + gap, 0, Math.Max(0, right - label.Right - gap), row);
+                    hint.Visible = hint.Width >= TextRenderer.MeasureText(subtitle, hint.Font).Width;
+                    heading.Height = (stacked ? actions.Last().Bottom : row) + gap / 2;
+                }
+                finally { arranging = false; }
+            };
+            heading.SizeChanged += delegate { arrange(); };
+            heading.ControlAdded += delegate(object sender, ControlEventArgs e) { e.Control.TextChanged += delegate { arrange(); }; arrange(); };
             page.Controls.Add(heading);
+            arrange();
             return page;
+        }
+
+        private void SetPageActions(Panel page, params DarkButton[] buttons)
+        {
+            var heading = page.Controls["page-heading"];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].TabIndex = i;
+                buttons[i].Font = FontOf(9.5f);
+                heading.Controls.Add(buttons[i]);
+            }
         }
 
         private FlowLayoutPanel Toolbar()
@@ -109,16 +163,22 @@ namespace DeskBox.UI
         private void BuildShell()
         {
             var header = new Panel { Name = "engineering-header", Dock = DockStyle.Top, BackColor = _p.HeaderBg };
-            var brand = TextLabel("DeskBox", 13, true, _p.Accent);
+            var brand = TextLabel("DeskBox", 13, true);
             brand.TextAlign = ContentAlignment.MiddleLeft;
-            var expand = Button("☰", delegate
+            var expand = Button("\uE700", delegate
             {
-                _store.Settings.EngineeringNavExpanded = !_store.Settings.EngineeringNavExpanded;
+                _store.Settings.EngineeringNavExpanded = !NavigationExpanded;
                 _store.SaveSettingsOnly();
                 UpdateNavigationRail();
             }, false, 38);
+            expand.Name = "engineering-navigation-toggle";
+            expand.Font = UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular);
             expand.AccessibleName = "展开或收起主导航";
             _railTips.SetToolTip(expand, expand.AccessibleName);
+            var projectLabel = TextLabel("当前项目", 9, false, _p.TextDim);
+            projectLabel.TextAlign = ContentAlignment.MiddleLeft;
+            header.Paint += delegate(object sender, PaintEventArgs e)
+            { using (var line = new Pen(_p.Line)) e.Graphics.DrawLine(line, 0, header.Height - 1, header.Width, header.Height - 1); };
 
             _projectPicker = new DarkSelect(null) { Name = "active-project", Palette = _p, AccessibleName = "当前工程项目" };
             _projectPicker.SelectedIndexChanged += delegate
@@ -162,7 +222,7 @@ namespace DeskBox.UI
             DarkButton more = null;
             more = Button("工具", () => ShowMore(more), false, 68);
             more.AccessibleName = "常用工具";
-            header.Controls.AddRange(new Control[] { expand, brand, _projectPicker, _mode, _globalSearch, searchButton, commands, more });
+            header.Controls.AddRange(new Control[] { expand, brand, projectLabel, _projectPicker, _globalSearch, searchButton, _mode, commands, more });
             Action layout = delegate
             {
                 int width = header.ClientSize.Width;
@@ -181,8 +241,15 @@ namespace DeskBox.UI
                 int modeWidth = px(narrow ? 116 : 151);
                 expand.SetBounds(px(10), top, px(40), height);
                 brand.Visible = !narrow;
-                brand.SetBounds(expand.Right + gap, top, px(108), height);
+                brand.SetBounds(expand.Right + gap, top, px(88), height);
                 int left = (narrow ? expand.Right : brand.Right) + gap;
+                bool labelFits = width >= px(1090);
+                projectLabel.Visible = labelFits;
+                if (labelFits)
+                {
+                    projectLabel.SetBounds(left, top, px(60), height);
+                    left = projectLabel.Right + gap / 2;
+                }
                 int secondTop = top + height + gap;
                 _mode.SetBounds((twoRows ? right : commands.Left - gap) - modeWidth, twoRows ? secondTop : top, modeWidth, height);
                 int pickerLeft = twoRows ? expand.Left : left;
@@ -214,19 +281,34 @@ namespace DeskBox.UI
             {
                 string id = EngineeringNavigation.Modules[i, 0];
                 string title = EngineeringNavigation.Modules[i, 2];
+                string group = EngineeringNavigation.Modules[i, 4];
+                if (group.Length > 0)
+                {
+                    var section = TextLabel(group, 9, true, _p.TextDim);
+                    section.TextAlign = ContentAlignment.MiddleLeft;
+                    section.Name = "nav-group-" + id;
+                    _navGroups.Add(id, section);
+                    _railBody.Controls.Add(section);
+                }
                 var button = Button(title, () => Navigate(id));
-                button.Font = FontOf(10.5f);
+                button.Font = FontOf(10);
                 button.Name = "nav-" + id;
+                button.TabIndex = i;
                 button.AccessibleName = title;
                 button.Navigation = true;
+                button.ShortNavigationText = EngineeringNavigation.Modules[i, 3];
                 button.Symbol = EngineeringNavigation.Modules[i, 1];
+                button.PreviewKeyDown += delegate(object sender, PreviewKeyDownEventArgs e)
+                { if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up) e.IsInputKey = true; };
+                button.KeyDown += MoveNavigationFocus;
+                _railTips.SetToolTip(button, title);
                 _railBody.Controls.Add(button);
                 _nav[id] = button;
             }
             _railBody.SizeChanged += delegate { UpdateNavigationRail(); };
             _subnav = Toolbar();
-            _subnav.Height = WorkbenchPixels(45);
-            _subnav.Padding = new Padding(12, 5, 8, 0);
+            _subnav.Height = WorkbenchPixels(37);
+            _subnav.Padding = new Padding(WorkbenchPixels(16), 0, 0, 0);
             _subnav.Name = "engineering-secondary-nav";
             var outer = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg };
             _content = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg };
@@ -240,6 +322,7 @@ namespace DeskBox.UI
             Controls.Add(_rail);
             Controls.Add(_status);
             Controls.Add(header);
+            SizeChanged += delegate { UpdateNavigationRail(); };
             HandleCreated += delegate { layout(); UpdateNavigationRail(); };
             UpdateNavigationRail();
             layout();
@@ -290,6 +373,8 @@ namespace DeskBox.UI
         private void BuildSecondaryNavigation(string page)
         {
             var group = EngineeringNavigation.Secondary.FirstOrDefault(section => section[0] == EngineeringNavigation.ParentOf(page));
+            bool restoreFocus = _subnav.ContainsFocus;
+            Control selected = null;
             _subnav.SuspendLayout();
             while (_subnav.Controls.Count > 0) _subnav.Controls[0].Dispose();
             _subnav.Visible = group != null;
@@ -298,12 +383,19 @@ namespace DeskBox.UI
                 for (int i = 0; i < group.Length; i += 2)
                 {
                     string id = group[i];
-                    var button = Button(group[i + 1], () => Navigate(id), id == page, 124);
+                    var button = Button(group[i + 1], () => Navigate(id), id == page);
                     button.Name = "section-" + id;
+                    button.SectionTab = true;
+                    button.Font = FontOf(9.5f, id == page);
+                    button.TabIndex = i / 2;
+                    button.Margin = new Padding(0, 0, WorkbenchPixels(4), 0);
+                    button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + WorkbenchPixels(24);
                     _subnav.Controls.Add(button);
+                    if (id == page) selected = button;
                 }
             }
             _subnav.ResumeLayout();
+            if (restoreFocus && selected != null) selected.Focus();
         }
 
         public void Navigate(string page)
@@ -355,27 +447,62 @@ namespace DeskBox.UI
             if (PageChanged != null) PageChanged(page);
         }
 
+        private bool NavigationExpanded
+        {
+            get { return _store.Settings.EngineeringNavExpanded ?? ClientSize.Width >= WorkbenchPixels(1170); }
+        }
+
+        private void MoveNavigationFocus(object sender, KeyEventArgs e)
+        {
+            var button = (DarkButton)sender;
+            int index = button.TabIndex;
+            switch (e.KeyCode)
+            {
+                case Keys.Up: index--; break;
+                case Keys.Down: index++; break;
+                case Keys.Home: index = 0; break;
+                case Keys.End: index = ReferencePages.Length - 1; break;
+                default: return;
+            }
+            var target = _nav[ReferencePages[Math.Max(0, Math.Min(ReferencePages.Length - 1, index))]];
+            target.Focus();
+            _rail.ScrollControlIntoView(target);
+            e.SuppressKeyPress = true;
+        }
+
         private void UpdateNavigationRail()
         {
-            if (_layingOutRail) return;
+            if (_layingOutRail || _nav.Count != ReferencePages.Length) return;
             _layingOutRail = true;
             _rail.SuspendLayout();
             try
             {
-                bool compact = !_store.Settings.EngineeringNavExpanded;
-                _rail.Width = WorkbenchPixels(compact ? 62 : 194);
-                _railBody.Height = WorkbenchPixels(8 + 43 * _nav.Count);
-                _rail.AutoScrollMinSize = new Size(0, _railBody.Height);
-                int left = WorkbenchPixels(5);
-                int buttonWidth = Math.Max(1, Math.Min(WorkbenchPixels(compact ? 48 : 174), _railBody.ClientSize.Width - 2 * left));
-                int i = 0;
-                foreach (var button in _nav.Values)
+                bool expanded = NavigationExpanded;
+                _rail.Width = WorkbenchPixels(expanded ? 184 : 92);
+                int inset = WorkbenchPixels(6);
+                int width = Math.Max(1, _rail.ClientSize.Width - 2 * inset);
+                bool showHeadings = expanded && _rail.ClientSize.Height >= WorkbenchPixels(555);
+                int groupHeight = showHeadings ? WorkbenchPixels(26) : WorkbenchPixels(5);
+                int step = Math.Max(WorkbenchPixels(30), Math.Min(WorkbenchPixels(40),
+                    (_rail.ClientSize.Height - 2 * inset - groupHeight * _navGroups.Count) / _nav.Count));
+                int top = inset;
+                foreach (var id in ReferencePages)
                 {
-                    button.CompactNavigation = compact;
-                    button.SetBounds(left, WorkbenchPixels(8 + 43 * i++), buttonWidth, WorkbenchPixels(38));
-                    _railTips.SetToolTip(button, button.Text);
+                    Label group;
+                    if (_navGroups.TryGetValue(id, out group))
+                    {
+                        group.Visible = showHeadings;
+                        group.SetBounds(inset + WorkbenchPixels(11), top, Math.Max(1, width - WorkbenchPixels(11)), groupHeight);
+                        top += groupHeight;
+                    }
+                    var button = _nav[id];
+                    button.CompactNavigation = !expanded;
+                    button.SetBounds(inset, top, width, step - WorkbenchPixels(2));
                     button.Invalidate();
+                    top += step;
                 }
+                _railBody.Height = top + inset;
+                _rail.AutoScrollMinSize = new Size(0, _railBody.Height);
             }
             finally
             {

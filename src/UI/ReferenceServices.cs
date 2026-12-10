@@ -24,17 +24,6 @@ namespace DeskBox.UI
             DarkButton allFiles = null, currentProject = null;
             if(id=="ai")
             {
-                var heading = page.Controls[0];
-                var title = heading.Controls["engineering-page-title"];
-                var hint = heading.Controls.OfType<Label>().Single(label => label != title);
-                Action sizeHeading = () =>
-                {
-                    bool compactHeight = page.ClientSize.Height < WorkbenchPixels(500);
-                    hint.Visible = !compactHeight;
-                    heading.Height = compactHeight ? title.Bottom + WorkbenchPixels(4) : WorkbenchPixels(62);
-                };
-                page.Resize += delegate { sizeHeading(); };
-                sizeHeading();
                 toolbar.WrapContents = true;
                 toolbar.AutoSize = true;
                 toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -103,14 +92,15 @@ namespace DeskBox.UI
             IndexedFolderTree tree = null;
             if(id=="search")
             {
-                var shell=new Panel{Dock=DockStyle.Fill};var preview=new PreviewPanel(_store){Dock=DockStyle.Right,Width=320};var categories=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=190,FlowDirection=FlowDirection.TopDown,WrapContents=false,Padding=new Padding(0,8,10,0),AutoScroll=true};
-                var search=(Views.SearchView)view;
-                foreach(var entry in new[]{new[]{"全部文件","0"},new[]{"Word / 文档","1"},new[]{"Excel / 表格","2"},new[]{"图片","3"},new[]{"PDF","9"}}){int type=int.Parse(entry[1]);categories.Controls.Add(Button(entry[0],()=>search.FilterType(type),false,125));}
-                var folders = new Panel { Dock = DockStyle.Left, Width = 168, Padding = new Padding(0, 0, 8, 0) };
+                var search = (Views.SearchView)view;
+                var shell = new Panel { Dock = DockStyle.Fill, Name = "search-workspace" };
+                var preview = new PreviewPanel(_store) { Dock = DockStyle.Right, Name = "search-preview", Visible = false };
+                var folders = new Panel { Dock = DockStyle.Left, Name = "search-folders",
+                    Padding = new Padding(0, 0, WorkbenchPixels(10), 0) };
                 var heading = TextLabel("文件目录", 10, true);
                 heading.Dock = DockStyle.Top;
-                heading.Height = 27;
-                tree = new IndexedFolderTree(_p) { Dock = DockStyle.Fill };
+                heading.Height = Math.Max(WorkbenchPixels(28), heading.Font.Height + 4);
+                tree = new IndexedFolderTree(_p) { Dock = DockStyle.Fill, AccessibleName = "搜索目录" };
                 tree.ScopeSelected += search.SetProjectScope;
                 search.FolderScopeChanged += path =>
                 {
@@ -121,17 +111,77 @@ namespace DeskBox.UI
                     allFiles.Invalidate();
                     currentProject.Invalidate();
                 };
-                search.Searched += result => preview.ClosePreview();
                 folders.Controls.Add(tree);
-                folders.Controls.Add(categories);
                 folders.Controls.Add(heading);
-                shell.Resize += delegate { preview.Width = Math.Max(180, Math.Min(320, shell.ClientSize.Width / 4)); };
-                string tiaFile = null;
-                var tia = Button("在博图工作台分析", () => { var handler = TiaFileRequested; if (tiaFile != null && handler != null) handler(tiaFile); }, false, 144);
-                tia.Enabled = false; toolbar.Controls.Add(tia);
-                search.Searched += result => { tiaFile = null; tia.Enabled = false; };
-                search.EntrySelected += file => { preview.ShowPreview(file.Path); tiaFile = !file.IsDir && new[] { ".aml", ".xml", ".scl", ".udt", ".db", ".csv" }.Contains(Path.GetExtension(file.Path).ToLowerInvariant()) ? file.Path : null; tia.Enabled = tiaFile != null; };preview.OpenRequested+=OpenPath;preview.RevealRequested+=path=>DeskBox.Native.Win32.RevealPath(path);preview.FavoriteRequested+=path=>_library.AddFavorite(path,"");preview.AiRequested += path => { var handler = FileAiRequested; if (handler != null) handler(path); };
-                shell.Controls.Add(view);shell.Controls.Add(preview);shell.Controls.Add(folders);view.BringToFront();workspace=shell;
+                shell.Controls.Add(view);
+                shell.Controls.Add(preview);
+                shell.Controls.Add(folders);
+                view.BringToFront();
+                workspace = shell;
+
+                string selectedPath = null, shownPath = null, tiaFile = null;
+                bool? showFolders = null, showPreview = null;
+                bool foldersOpen = false, previewOpen = false;
+                Action arrange = null;
+                var directoryButton = Button("文件目录", () =>
+                {
+                    showFolders = !foldersOpen;
+                    if (showFolders == true && shell.Width < WorkbenchPixels(920)) showPreview = false;
+                    arrange();
+                }, false, 96);
+                directoryButton.Name = "search-folders-toggle";
+                var previewButton = Button("文件预览", () =>
+                {
+                    showPreview = !previewOpen;
+                    if (showPreview == true && shell.Width < WorkbenchPixels(920)) showFolders = false;
+                    arrange();
+                }, false, 96);
+                previewButton.Name = "search-preview-toggle";
+                arrange = delegate
+                {
+                    foldersOpen = showFolders ?? shell.Width >= WorkbenchPixels(960);
+                    previewOpen = selectedPath != null && (showPreview ?? shell.Width >= WorkbenchPixels(1120));
+                    if (previewOpen && shell.Width < WorkbenchPixels(920)) foldersOpen = false;
+                    folders.Width = Math.Min(WorkbenchPixels(164), shell.Width / 4);
+                    preview.Width = Math.Min(WorkbenchPixels(286), shell.Width / 3);
+                    folders.Visible = foldersOpen;
+                    preview.Visible = previewOpen;
+                    directoryButton.Text = foldersOpen ? "收起目录" : "文件目录";
+                    previewButton.Text = previewOpen ? "收起预览" : "文件预览";
+                    previewButton.Enabled = selectedPath != null;
+                    if (previewOpen && shownPath != selectedPath)
+                    {
+                        preview.ShowPreview(selectedPath);
+                        shownPath = selectedPath;
+                    }
+                    else if (!previewOpen && shownPath != null)
+                    {
+                        preview.ClosePreview();
+                        shownPath = null;
+                    }
+                };
+                var tia = Button("在博图工作台分析", () =>
+                {
+                    var handler = TiaFileRequested;
+                    if (tiaFile != null && handler != null) handler(tiaFile);
+                }, false, 144);
+                tia.Enabled = false;
+                toolbar.Controls.AddRange(new Control[] { directoryButton, previewButton, tia });
+                shell.SizeChanged += delegate { arrange(); };
+                search.Searched += result => { selectedPath = tiaFile = null; tia.Enabled = false; arrange(); };
+                search.EntrySelected += file =>
+                {
+                    selectedPath = file.Path;
+                    tiaFile = !file.IsDir && new[] { ".aml", ".xml", ".scl", ".udt", ".db", ".csv" }
+                        .Contains(Path.GetExtension(file.Path).ToLowerInvariant()) ? file.Path : null;
+                    tia.Enabled = tiaFile != null;
+                    arrange();
+                };
+                preview.OpenRequested += OpenPath;
+                preview.RevealRequested += DeskBox.Native.Win32.RevealPath;
+                preview.FavoriteRequested += path => _library.AddFavorite(path, "");
+                preview.AiRequested += path => { var handler = FileAiRequested; if (handler != null) handler(path); };
+                arrange();
             }
             AddMain(page, workspace, toolbar);
             _reload[id] = delegate

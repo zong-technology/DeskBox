@@ -341,6 +341,23 @@ public static class V5ContextAcceptance
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
             Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
         form.SwitchView("validation");
+        var validationLedger = (DarkList)Find(workspace, "validation-ledger");
+        WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "1"),
+            "validation landing reads the current project's saved requirement count", true);
+        CaptureWindow(form, Path.Combine(output, "r31-validation-ledger-dpi" + dpi + ".png"));
+        validationLedger.SelectIndex(validationLedger.Rows.FindIndex(row => row.Cells[0] == "需求管理"));
+        UseDialog(Find(workspace, "validation-ledger-open"), "validation-workbench", panel =>
+        {
+            var table = (DataGridView)Find(panel, "validation-records");
+            var section = (ComboBox)Find(panel, "validation-section");
+            WaitFor(() => section.Enabled && table.Rows.Count == 1, "selected ledger opens directly to its records", true);
+            Check(section.Text == "需求管理" && Convert.ToString(table.Rows[0].Cells[0].Value).Contains("URS-UI"),
+                "ledger shortcut opens the saved requirement in the right section");
+        });
+        scopes.SetCurrent(a.Id);
+        WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "0"),
+            "switching projects replaces validation counts", true);
+        scopes.SetCurrent(b.Id);
         UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
         {
             var table = (DataGridView)Find(panel, "validation-records");
@@ -683,6 +700,27 @@ public static class V5ContextAcceptance
             var matches = (List<FileEntry>)Field(search, "_current");
             Check(matches.Count == 1 && matches[0].Path == aFile && search.FolderScope == scopes.Context.Root,
                 "global search finds the real file in the current project");
+            var filters = Find(search, "search-filters-toggle");
+            var type = (DarkSelect)Field(search, "_ext");
+            Check(!type.Visible, "search starts with query and results before optional filters");
+            Press(filters, Keys.Enter);
+            Check(type.Visible, "keyboard opens search filters");
+            Press(filters, Keys.Enter);
+            var preview = (PreviewPanel)Find(workspace, "search-preview");
+            var previewButton = Find(workspace, "search-preview-toggle");
+            Check(!preview.Visible && !previewButton.Enabled, "results take the preview space before selection");
+            var list = (DarkList)Field(search, "_list");
+            list.SelectIndex(0);
+            if (!preview.Visible) Press(previewButton, Keys.Enter);
+            Check(preview.Visible && preview.IsOpen && (string)Field(preview, "_path") == aFile, "file preview opens the selected project source");
+            Press(previewButton, Keys.Enter);
+            Check(!preview.Visible && !preview.IsOpen && list.Visible, "keyboard returns the preview space to the results");
+            var folders = Find(workspace, "search-folders");
+            var directory = Find(workspace, "search-folders-toggle");
+            bool initialFolders = folders.Visible;
+            Press(directory, Keys.Enter);
+            Check(folders.Visible != initialFolders && matches[0].Path == aFile, "directory disclosure keeps the search result");
+            Press(directory, Keys.Enter);
             CaptureWindow(form, Path.Combine(output, "recovery-r1-global-search-dpi" + dpi + ".png"));
         }
         finally
@@ -703,6 +741,13 @@ public static class V5ContextAcceptance
             var header = Find(workspace, "engineering-header");
             var rail = (Panel)Find(workspace, "engineering-navigation");
             Check(!rail.HorizontalScroll.Visible, "primary navigation has no horizontal overflow at " + size);
+            if (!store.Settings.EngineeringNavExpanded.HasValue)
+                Check((rail.Width >= 140 * dpi / 96) == (workspace.ClientSize.Width >= 1170 * dpi / 96),
+                    "primary navigation adapts labels to logical width at " + size);
+            var firstNav = Find(rail, "nav-home");
+            firstNav.Focus();
+            Press(firstNav, Keys.Down);
+            Check(Find(rail, "nav-desktop").Focused, "arrow key moves to the next named destination at " + size);
             Check(header.Height >= (54 * dpi / 96), "header height follows measured DPI at " + size);
             Check(Find(header, "engineering-global-search").Visible != Find(header, "engineering-global-search-open").Visible,
                 "global search remains visible as a field or button at " + size);
@@ -723,6 +768,14 @@ public static class V5ContextAcceptance
                     var title = Find(page, "engineering-page-title");
                     Check(title.Height >= title.Font.Height, "page title room at " + route + " " + size);
                 }
+                if (route == "home")
+                {
+                    var totals = Find(page, "dashboard-totals");
+                    var task = Find(page, "dashboard-task-card");
+                    var scroll = Find(page, "dashboard-content");
+                    Check(totals.Bottom <= task.Top && scroll.RectangleToScreen(scroll.ClientRectangle)
+                        .Contains(task.PointToScreen(new Point(8, 8))), "dashboard work queue starts in the first viewport at " + size);
+                }
                 if (route == "desktop" && !store.Settings.ReferenceDesktopDetails.HasValue)
                 {
                     var grid = (TableLayoutPanel)Field(form, "_referenceDesktopGrid");
@@ -741,6 +794,14 @@ public static class V5ContextAcceptance
                 CaptureWindow(form, name);
             }
         }
+        var toggle = Find(workspace, "engineering-navigation-toggle");
+        var navPanel = Find(workspace, "engineering-navigation");
+        bool wasWide = navPanel.Width >= 140 * dpi / 96;
+        Press(toggle, Keys.Enter);
+        var reopened = new Store();
+        reopened.Init();
+        Check(reopened.Settings.EngineeringNavExpanded == !wasWide && (navPanel.Width >= 140 * dpi / 96) != wasWide,
+            "manual navigation width applies and reloads from preferences");
     }
 
     private static void VerifyRecoveryDesktopUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)

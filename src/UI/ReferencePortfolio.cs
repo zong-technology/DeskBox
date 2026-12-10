@@ -15,7 +15,7 @@ namespace DeskBox.UI
         private Control BuildPortfolio()
         {
             var page = Page("项目管理", "项目总览、里程碑、风险和工程交付物");
-            SetSampleHeading(page, "PROJECT PORTFOLIO", "新建项目", AddProject);
+            SetPageActions(page, Button("新建项目", AddProject, true));
             var toolbar = Toolbar();
             var query = Input("搜索项目、编号、客户或设备", 285);
             query.UseDrawnPlaceholder = true;

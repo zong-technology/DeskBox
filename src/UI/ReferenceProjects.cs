@@ -69,6 +69,11 @@ namespace DeskBox.UI
 
         private void AddEngineeringLaunchers(FlowLayoutPanel toolbar)
         {
+            var label = TextLabel("工程软件", 9.5f, true, _p.TextDim);
+            label.TextAlign = ContentAlignment.MiddleLeft;
+            label.Size = new Size(TextRenderer.MeasureText(label.Text, label.Font).Width + WorkbenchPixels(8), WorkbenchPixels(34));
+            label.Margin = new Padding(0, 0, WorkbenchPixels(4), 0);
+            toolbar.Controls.Add(label);
             foreach (var entry in PrimaryLaunchers)
             {
                 string target = entry[2];

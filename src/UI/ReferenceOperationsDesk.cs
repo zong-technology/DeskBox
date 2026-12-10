@@ -14,7 +14,7 @@ namespace DeskBox.UI
         {
             var page = Page("工程工作区", "当前项目的工程上下文、设备资料与常用操作");
             var overview = Button("项目总览", () => Navigate("home"), false, 116);
-            SetSampleHeading(page, "OPERATIONS DESK", "进入工具矩阵", () => Navigate("engineering"), overview);
+            SetPageActions(page, Button("进入工具矩阵", () => Navigate("engineering"), true), overview);
 
             var host = new Panel { Dock = DockStyle.Fill };
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };

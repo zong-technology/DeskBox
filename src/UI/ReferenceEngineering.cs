@@ -18,23 +18,45 @@ namespace DeskBox.UI
     {
         private Control BuildEngineeringDashboard()
         {
-            var page = Page("工程驾驶舱", "今日工作、工程资料和交付状态");
+            var page = Page("工程驾驶舱", "当前项目的待办、现场问题与交付进度");
             var toolbar = Toolbar();
-            toolbar.Controls.Add(Button("项目中心", () => Navigate("projects"), true, 104));
-            toolbar.Controls.Add(Button("工程启动台", () => Navigate("operations"), false, 124));
-            toolbar.Controls.Add(Button("AI 工程助手", () => Navigate("ai"), false, 123));
             _dashboardNotifications = Button("通知", () => ShowLegacy("notifications"), false, 90);
             _dashboardNotifications.Name = "dashboard-notifications-open";
-            toolbar.Controls.Add(_dashboardNotifications);
+            SetPageActions(page, Button("项目中心", () => Navigate("projects")),
+                Button("AI 工程助手", () => Navigate("ai")), _dashboardNotifications);
             toolbar.AutoScroll = false;
             toolbar.WrapContents = true;
             toolbar.AutoSize = true;
             toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             AddEngineeringLaunchers(toolbar);
+            toolbar.Controls.Add(Button("工程启动台", () => Navigate("operations"), false, 110));
 
             var scroll = new Panel { Name = "dashboard-content", AutoScroll = true };
             var grid = new Panel { Dock = DockStyle.Top };
             scroll.Controls.Add(grid);
+            var totalValues = new Label[3];
+            var totals = new TableLayoutPanel { Name = "dashboard-totals", ColumnCount = 3, RowCount = 1,
+                BackColor = _p.PanelAlt, Margin = Padding.Empty };
+            string[] totalNames = { "到期及近七日待办", "未关闭现场问题", "阶段加权进度" };
+            for (int i = 0; i < totalNames.Length; i++)
+            {
+                totals.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+                var cell = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty,
+                    Padding = new Padding(WorkbenchPixels(12), 0, 0, 0) };
+                var value = TextLabel("—", 17, true);
+                value.Dock = DockStyle.Left;
+                value.AutoSize = true;
+                value.AccessibleName = totalNames[i];
+                value.TextAlign = ContentAlignment.MiddleLeft;
+                var caption = TextLabel(totalNames[i], 9.5f, false, _p.TextDim);
+                caption.Dock = DockStyle.Fill;
+                caption.TextAlign = ContentAlignment.MiddleLeft;
+                caption.Padding = new Padding(WorkbenchPixels(6), 0, 0, 0);
+                cell.Controls.Add(caption);
+                cell.Controls.Add(value);
+                totals.Controls.Add(cell, i, 0);
+                totalValues[i] = value;
+            }
 
             var tasks = BuildDashboardSection("task", "tasks", "今日与近期待办", "查看任务", "tasks",
                 new[] { "任务", "截止", "优先级" }, new[] { 350, 180, 50 });
@@ -68,7 +90,9 @@ namespace DeskBox.UI
 
             var progress = BuildDashboardSummary("工程进度");
             var environment = BuildDashboardSummary("工作建议与服务状态");
-            grid.Controls.AddRange(new Control[] { progress.Item1, environment.Item1, tasks.Panel, issues.Panel, files.Panel, recent.Panel });
+            var cards = new[] { tasks.Panel, issues.Panel, files.Panel, progress.Item1, recent.Panel, environment.Item1 };
+            grid.Controls.Add(totals);
+            grid.Controls.AddRange(cards);
             bool layingOut = false;
             int lastWidth = 0;
             Action layoutCards = () =>
@@ -80,13 +104,14 @@ namespace DeskBox.UI
                 {
                     lastWidth = grid.ClientSize.Width;
                     int gap = WorkbenchPixels(DesignTokens.Space12);
-                    bool twoColumns = lastWidth >= WorkbenchPixels(660);
-                    int leftWidth = twoColumns ? (lastWidth - gap) / 2 : lastWidth;
+                    bool twoColumns = lastWidth >= WorkbenchPixels(690);
+                    int leftWidth = twoColumns ? (lastWidth - gap) * 58 / 100 : lastWidth;
                     int rightWidth = lastWidth - gap - leftWidth;
-                    int left = 0, right = 0;
-                    for (int i = 0; i < grid.Controls.Count; i++)
+                    totals.SetBounds(0, 0, lastWidth, Math.Max(WorkbenchPixels(46), totalValues[0].Font.Height + gap));
+                    int left = totals.Bottom + gap, right = left;
+                    for (int i = 0; i < cards.Length; i++)
                     {
-                        var card = grid.Controls[i];
+                        var card = cards[i];
                         if (twoColumns && i % 2 == 1)
                         {
                             card.SetBounds(leftWidth + gap, right, rightWidth, card.Height);
@@ -103,6 +128,8 @@ namespace DeskBox.UI
                 finally { grid.ResumeLayout(); layingOut = false; }
             };
             grid.SizeChanged += delegate { if (grid.ClientSize.Width != lastWidth) layoutCards(); };
+            foreach (var section in new[] { tasks, issues, files, recent })
+                section.DetailChanged += layoutCards;
 
             _reload["home"] = delegate
             {
@@ -118,6 +145,9 @@ namespace DeskBox.UI
                 var stepData = project == null ? null : project.ValidationSteps;
                 bool hasProgress = project != null && ((stepData != null && stepData.Count > 0)
                     || (project.StageProgress != null && project.StageProgress.Any(stage => stage.Value > 0)));
+                totalValues[0].Text = scope == null ? "—" : pending.Length.ToString();
+                totalValues[1].Text = scope == null ? "—" : openIssues.Length.ToString();
+                totalValues[2].Text = hasProgress ? ValidationProgress.Display(project) : "—";
                 progress.Item2.Text = scope == null ? "请在项目中心选择项目或绑定工程目录。"
                     : "阶段 " + ValueOr(scope.Stage) + "   ·   版本 " + ValueOr(scope.Version)
                        + "\r\n加权进度 " + (hasProgress ? ValidationProgress.Display(project) : "待录入")
@@ -271,6 +301,8 @@ namespace DeskBox.UI
             private readonly DarkButton _open;
             private readonly string _action;
             private readonly int _detailHeight;
+            internal event Action DetailChanged;
+            private bool _loading;
 
             internal DashboardSection(Panel panel, DarkList list, Panel detail, Label hint, Panel header, DarkButton open,
                 string action, int detailHeight)
@@ -283,12 +315,26 @@ namespace DeskBox.UI
                 _open = open;
                 _action = action;
                 _detailHeight = detailHeight;
+                List.SelectionChanged += delegate { if (!_loading) FitDetail(); };
+                List.GotFocus += delegate { if (List.SelectedIndex < 0 && List.RowCount > 0) List.SelectIndex(0); };
+            }
+
+            private void FitDetail()
+            {
+                bool showDetail = List.SelectedRow != null;
+                _detail.Visible = showDetail;
+                int height = Panel.Padding.Vertical + _header.Height + _hint.Height + List.Height
+                    + (showDetail ? _detailHeight + _detail.Padding.Vertical : 0);
+                if (Panel.Height == height) return;
+                Panel.Height = height;
+                if (DetailChanged != null) DetailChanged();
             }
 
             internal void Show(string hint, bool hasProject, List<ListRow> rows)
             {
                 bool showList = rows.Count > 0;
                 Panel.SuspendLayout();
+                _loading = true;
                 try
                 {
                     _hint.Text = hint;
@@ -300,13 +346,12 @@ namespace DeskBox.UI
                     var selected = List.SelectedRow;
                     int selectedIndex = selected == null ? -1 : rows.FindIndex(row => Equals(row.Tag, selected.Tag) && row.Tip == selected.Tip);
                     List.Height = showList ? List.HeaderHeight + List.RowHeight * Math.Min(6, rows.Count) : 0;
-                    Panel.Height = Panel.Padding.Vertical + _header.Height + _hint.Height + List.Height
-                        + (showList ? _detailHeight + _detail.Padding.Vertical : 0);
                     List.SetRows(rows);
-                    List.Visible = _detail.Visible = showList;
-                    if (showList) List.SelectIndex(Math.Max(0, selectedIndex));
+                    List.Visible = showList;
+                    if (selectedIndex >= 0) List.SelectIndex(selectedIndex);
+                    FitDetail();
                 }
-                finally { Panel.ResumeLayout(); }
+                finally { _loading = false; Panel.ResumeLayout(); }
             }
         }
 
@@ -430,53 +475,6 @@ namespace DeskBox.UI
                 dialog.Controls.Add(status);
                 dialog.ShowDialog(this);
             }
-        }
-
-        private Control BuildValidationCenter()
-        {
-            var page = Page("验证中心", "验证业务记录、历史阶段进度与项目资料");
-            var flow = new ValidationFlowControl(_p) { Dock = DockStyle.Fill };
-            var toolbar = Toolbar();
-            var records = Button("打开验证工作台", () => ValidationCenterForm.Open(this, () => _projects.Context, () => _store.Tasks, () => _sync.Incidents), true, 154);
-            records.Name = "validation-workbench-open";
-            var edit = Button("录入验证进度", delegate
-            {
-                var project = CurrentProject();
-                if (project != null) using (var window = new ProjectProgressForm(_projects, project, _p)) window.ShowDialog(this);
-            }, true, 142);
-            var folder = Button("打开验证资料", delegate
-            {
-                var scope = _projects.Context;
-                if (scope == null || !scope.CanAccessPath(scope.ValidationPath))
-                    throw new InvalidOperationException("请先在工程上下文绑定验证目录。");
-                OpenPath(scope.ValidationPath);
-            }, false, 142);
-            toolbar.Controls.Add(records);
-            toolbar.Controls.Add(edit);
-            toolbar.Controls.Add(folder);
-            toolbar.Controls.Add(Button("验证模板", () => ShowLegacy("engineering", control =>
-            {
-                var toolkit = control as EngineeringToolkitView;
-                if (toolkit != null) toolkit.SelectMode(3);
-            }), false, 122));
-            toolbar.Controls.Add(Button("配置资料", () => Navigate("project-context"), false, 112));
-            var detail = TextLabel("", 10, false, _p.TextDim);
-            detail.Dock = DockStyle.Top;
-            detail.Height = 35;
-            var body = new Panel { Dock = DockStyle.Fill };
-            body.Controls.Add(flow);
-            body.Controls.Add(detail);
-            _reload["validation"] = delegate
-            {
-                var project = CurrentProject();
-                records.Enabled = edit.Enabled = folder.Enabled = project != null;
-                detail.Text = project == null ? "选择工程项目查看验证阶段。"
-                    : project.Name + " · " + (project.ValidationSteps == null ? "验证进度待录入" : "阶段加权进度 " + ValidationProgress.Display(project));
-                flow.Visible = project != null && project.ValidationSteps != null;
-                flow.SetProject(project);
-            };
-            AddMain(page, body, toolbar);
-            return page;
         }
 
         private Control BuildDcsStudio()

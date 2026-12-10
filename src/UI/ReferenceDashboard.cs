@@ -18,40 +18,10 @@ namespace DeskBox.UI
             toolbar.AutoSize = true;
             toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             AddEngineeringLaunchers(toolbar);
-            toolbar.Controls.Add(Button("工程驾驶舱", () => Navigate("home"), false, 116));
+            SetPageActions(page, Button("工程驾驶舱", () => Navigate("home")));
             var view = _legacyFactory("desktop");
             if (view != null) AddMain(page, view, toolbar);
             return page;
-        }
-        private void SetSampleHeading(Panel page, string eyebrowText, string actionText, Action action, DarkButton secondary = null)
-        {
-            page.Padding = new Padding(32, 12, 24, 32);
-            var heading = page.Controls[0];
-            var title = (Label)heading.Controls[0];
-            var subtitle = (Label)heading.Controls[1];
-            var eyebrow = TextLabel(eyebrowText, 9, true, _p.Accent);
-            var open = Button(actionText, action, false, 170);
-            heading.Controls.Add(eyebrow);
-            heading.Controls.Add(open);
-            if (secondary != null) heading.Controls.Add(secondary);
-            Action resize = () =>
-            {
-                bool wide = page.ClientSize.Width >= 1450;
-                heading.Height = wide ? 135 : 100;
-                eyebrow.SetBounds(0, 1, 220, 22);
-                title.Font = FontOf(wide ? 25 : 20, true);
-                int titleHeight = title.GetPreferredSize(Size.Empty).Height;
-                title.SetBounds(0, 24, Math.Max(150, heading.Width - 190), titleHeight);
-                subtitle.SetBounds(0, title.Bottom + 2, Math.Max(150, heading.Width - 190), 23);
-                open.SetBounds(Math.Max(0, heading.Width - 170), 32, 170, 36);
-                if (secondary != null)
-                {
-                    secondary.SetBounds(Math.Max(0, open.Left - 126), 32, 116, 36);
-                    title.Width = subtitle.Width = Math.Max(120, secondary.Left - 10);
-                }
-            };
-            heading.Resize += delegate { resize(); };
-            resize();
         }
         private Control BuildHistoryPage()
         {

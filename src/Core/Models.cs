@@ -31,7 +31,7 @@ namespace DeskBox
         public bool NavExpanded = false;
         public bool ReferenceUi = false;
         public int EngineeringMode;
-        public bool EngineeringNavExpanded;
+        public bool? EngineeringNavExpanded;
         public string WallpaperTint = "#0B1220";
         public double TintOpacity = 0.55;
 

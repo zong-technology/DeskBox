@@ -63,30 +63,69 @@ namespace DeskBox.UI.Views
         private FlowLayoutPanel _referenceFilters;
         public override void UseReferenceLayout()
         {
-            base.UseReferenceLayout();if(_referenceFilters!=null)return;
-            var oldToolbar=_query.Parent;_referenceFilters=new FlowLayoutPanel{Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=true,BackColor=Palette.Bg,Padding=new Padding(0,0,0,6)};
-            foreach (var control in new Control[] { _query, _btnSearch, _ext, _size, _time, _sort, _btnNl, _btnRebuild, _btnFavorite, _btnKnowledge, _knowledgeHint })
+            base.UseReferenceLayout();
+            if (_referenceFilters != null) return;
+            var oldToolbar = _query.Parent;
+            _referenceFilters = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, BackColor = Palette.Bg };
+            var toggle = new DarkButton("筛选条件") { Name = "search-filters-toggle", Palette = Palette };
+            var advanced = new Control[] { _ext, _size, _time, _sort, _btnNl, _btnRebuild, _btnFavorite };
+            var order = new Control[] { _query, _btnSearch, _btnKnowledge, toggle }.Concat(advanced).ToArray();
+            int gap = TiaWorkbenchStyle.Pixels(this, 6);
+            int toggleWidth = TextRenderer.MeasureText("收起筛选 · 4", toggle.Font).Width + gap * 3;
+            foreach (var control in order)
             {
-                control.Margin = new Padding(0, 0, 8, 8);
-                control.Height = Math.Max(34, TiaWorkbenchStyle.Pixels(this, 30));
+                control.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                control.Margin = new Padding(0, 0, gap, gap);
+                control.Height = TiaWorkbenchStyle.Pixels(this, 32);
                 var button = control as DarkButton;
-                if (button != null)
-                    button.Width = Math.Max(button.Width, TextRenderer.MeasureText(button.Text, button.Font).Width + TiaWorkbenchStyle.Pixels(this, 18));
+                if (button != null) button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + gap * 3;
                 var select = control as DarkSelect;
                 if (select != null)
-                    select.Width = Math.Max(select.Width, select.Inner.Items.Cast<object>().Max(item =>
-                        TextRenderer.MeasureText(item.ToString(), select.Font).Width) + TiaWorkbenchStyle.Pixels(this, 24));
+                {
+                    var font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
+                    select.Width = select.Inner.Items.Cast<object>().Max(item => TextRenderer.MeasureText(item.ToString(), font).Width)
+                        + TiaWorkbenchStyle.Pixels(this, 34);
+                }
                 _referenceFilters.Controls.Add(control);
             }
-            _status.AutoSize = true;
-            _status.Margin = new Padding(0, 6, 8, 4);
-            _referenceFilters.Controls.Add(_status);
+            toggle.Width = toggleWidth;
+            _referenceFilters.SetFlowBreak(toggle, true);
             _referenceFilters.SetFlowBreak(_btnFavorite, true);
-            _referenceFilters.Resize += delegate
+            _knowledgeHint.AutoEllipsis = true;
+            _knowledgeHint.Height = Math.Max(_knowledgeHint.Font.Height + 4, TiaWorkbenchStyle.Pixels(this, 20));
+            _referenceFilters.Controls.Add(_knowledgeHint);
+            _referenceFilters.SetFlowBreak(_knowledgeHint, true);
+            _status.AutoSize = true;
+            _status.Margin = new Padding(0, 0, gap, gap);
+            _referenceFilters.Controls.Add(_status);
+            bool expanded = false;
+            string defaultHint = _knowledgeHint.Text;
+            Action update = delegate
             {
-                _query.Width = Math.Max(180, Math.Min(440, _referenceFilters.ClientSize.Width - _btnSearch.Width - 22));
-                _knowledgeHint.Width = Math.Max(100, Math.Min(520, _referenceFilters.ClientSize.Width - _btnKnowledge.Width - 22));
+                foreach (var item in advanced) item.Visible = expanded;
+                int active = new[] { _ext, _size, _time, _sort }.Count(select => select.SelectedIndex > 0);
+                toggle.Text = (expanded ? "收起筛选" : "筛选条件") + (active > 0 ? " · " + active : "");
+                _knowledgeHint.Visible = expanded || _knowledgeHint.Text != defaultHint;
             };
+            toggle.Click += delegate { expanded = !expanded; update(); };
+            foreach (var select in advanced.OfType<DarkSelect>()) select.SelectedIndexChanged += delegate { update(); };
+            _knowledgeHint.TextChanged += delegate { update(); };
+            Action arrange = delegate
+            {
+                int width = _referenceFilters.ClientSize.Width;
+                _query.Width = Math.Max(TiaWorkbenchStyle.Pixels(this, 150),
+                    width - _btnSearch.Width - _btnKnowledge.Width - toggle.Width - 4 * gap);
+                _knowledgeHint.Width = Math.Max(1, width - gap * 2);
+                _status.MaximumSize = new Size(Math.Max(1, width - gap), 0);
+            };
+            _referenceFilters.SizeChanged += delegate { arrange(); };
+            _btnKnowledge.TextChanged += delegate
+            {
+                _btnKnowledge.Width = TextRenderer.MeasureText(_btnKnowledge.Text, _btnKnowledge.Font).Width + gap * 3;
+                arrange();
+            };
+            update();
             Body.Controls.Add(_referenceFilters);
             oldToolbar.Dispose();
             _list.BringToFront();

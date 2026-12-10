@@ -73,7 +73,7 @@ namespace DeskBox.UI
         private ValidationRecord SelectedRecord { get { return grid.CurrentRow == null ? null : grid.CurrentRow.Tag as ValidationRecord; } }
 
         internal static void Open(IWin32Window owner, Func<ProjectContext> activeProject,
-            Func<IEnumerable<TaskItem>> tasks = null, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents = null, string incidentId = "")
+            Func<IEnumerable<TaskItem>> tasks = null, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents = null, string incidentId = "", Type initialRecordType = null)
         {
             var project = activeProject();
             if (project == null)
@@ -81,11 +81,11 @@ namespace DeskBox.UI
                 MessageBox.Show(owner, "请先选择工程项目。", "验证工作台", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents, incidentId)) form.ShowDialog(owner);
+            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents, incidentId, initialRecordType)) form.ShowDialog(owner);
         }
 
         private ValidationCenterForm(ProjectContext project, Func<ProjectContext> activeProject,
-            Func<IEnumerable<TaskItem>> tasks, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents, string incidentId)
+            Func<IEnumerable<TaskItem>> tasks, Func<IEnumerable<DeskBox.Sync.IncidentDto>> incidents, string incidentId, Type initialRecordType)
         {
             this.project = project;
             this.activeProject = activeProject;
@@ -122,7 +122,8 @@ namespace DeskBox.UI
             Controls.Add(top);
 
             section.Items.AddRange(Sections);
-            section.SelectedIndex = incidentEvidence ? Array.FindIndex(Sections, item => item.RecordType == typeof(Evidence)) : 0;
+            var initialType = incidentEvidence ? typeof(Evidence) : initialRecordType;
+            section.SelectedIndex = initialType == null ? 0 : Math.Max(0, Array.FindIndex(Sections, item => item.RecordType == initialType));
             section.SelectedIndexChanged += delegate { search.Clear(); RefreshRows(); };
             search.KeyDown += delegate(object sender, KeyEventArgs args)
             {

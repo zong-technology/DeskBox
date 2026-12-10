@@ -14,6 +14,8 @@ namespace DeskBox.UI
         public bool Primary;
         public bool Navigation;
         internal bool CompactNavigation;
+        internal string ShortNavigationText;
+        internal bool SectionTab;
         public string Symbol="";
 
         public DarkButton(string text)
@@ -54,19 +56,35 @@ namespace DeskBox.UI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var p = Palette;
-            if(Navigation)
+            if (Navigation || SectionTab)
             {
-                var bounds=new Rectangle(0,0,Width-1,Height-1);
-                var background=Primary?UiKit.Mix(p.HeaderBg,p.Accent,0.12):_hover?p.Hover:p.HeaderBg;
-                Palette.FillRounded(g,background,bounds,7);
-                if(Primary){using(var stripe=new SolidBrush(p.Accent))g.FillRectangle(stripe,0,8,3,Height-16);}
-                var color=Primary?p.Accent:_hover?p.Text:p.TextDim;
-                var iconBounds = CompactNavigation ? ClientRectangle : new Rectangle(Dpi.D(this,16),0,Dpi.D(this,24),Height);
-                var iconFlags = TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | (CompactNavigation ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left);
-                TextRenderer.DrawText(g,Symbol,UiKit.CachedFont("Segoe MDL2 Assets",DesignTokens.Body,FontStyle.Regular),iconBounds,color,iconFlags);
-                if (!CompactNavigation)
-                    TextRenderer.DrawText(g,Text.Trim(),Font,new Rectangle(51,0,Width-60,Height),color,TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
-                if(Focused)ControlPaint.DrawFocusRectangle(g,new Rectangle(5,5,Width-10,Height-10),color,background);
+                var surface = SectionTab ? p.Bg : p.HeaderBg;
+                var background = _hover || _down ? p.Hover : Primary && Navigation ? UiKit.Mix(surface, p.Accent, 0.15) : surface;
+                g.Clear(surface);
+                Palette.FillRounded(g, background, new Rectangle(0, 0, Width - 1, Height - 1), 6);
+                var ink = Primary || _hover ? p.Text : p.TextDim;
+                var accent = p.IsLight ? UiKit.Mix(p.Accent, p.Text, 0.62) : p.Accent;
+                var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+                var caption = ClientRectangle;
+                if (Navigation)
+                {
+                    int inset = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 7 : 12);
+                    int iconWidth = Views.TiaWorkbenchStyle.Pixels(this, 22);
+                    TextRenderer.DrawText(g, Symbol, UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular),
+                        new Rectangle(inset, 0, iconWidth, Height), Primary ? accent : ink, flags | TextFormatFlags.HorizontalCenter);
+                    caption.X = inset + iconWidth + Views.TiaWorkbenchStyle.Pixels(this, 7);
+                    caption.Width = Math.Max(1, Width - caption.X - inset);
+                }
+                else flags |= TextFormatFlags.HorizontalCenter;
+                TextRenderer.DrawText(g, CompactNavigation ? ShortNavigationText : Text, Font, caption, ink, flags | TextFormatFlags.EndEllipsis);
+                if (Primary)
+                {
+                    int edge = Views.TiaWorkbenchStyle.Pixels(this, 3);
+                    using (var brush = new SolidBrush(accent))
+                        g.FillRectangle(brush, SectionTab ? new Rectangle(4, Height - edge, Math.Max(1, Width - 8), edge)
+                            : new Rectangle(0, Height / 4, edge, Height / 2));
+                }
+                if (Focused) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Math.Max(1, Width - 7), Math.Max(1, Height - 7)), ink, background);
                 return;
             }
             Color bg = Primary ? p.Accent : p.PanelAlt;
