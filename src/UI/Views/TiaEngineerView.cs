@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DeskBox.Ai;
+using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Engineering;
 using DeskBox.Engineering.Tia;
@@ -46,9 +47,10 @@ namespace DeskBox.UI.Views
         private readonly List<DarkButton> actions = new List<DarkButton>();
         private readonly DarkButton cancel, generate;
         private readonly Label modelStatus;
-        private readonly Dictionary<string, string> unsent = new Dictionary<string, string>();
+        private readonly TiaRequirementDrafts requirementDrafts;
         private Dictionary<string, PlcObject> assets = new Dictionary<string, PlcObject>();
-        private string draftEnvironment, submittedRequirement;
+        private bool? draftIsLocal;
+        private string submittedRequirement;
         private PlcSnapshot snapshot, baseline;
         private PlcObject selected;
         private TiaResult inspected;
@@ -69,9 +71,15 @@ namespace DeskBox.UI.Views
         private string liveStatus = "TIA 待检测";
 
         public TiaEngineerView(Store store, ProviderStore providers, WorkspaceStore projects, Action configureModel = null,
-            Action openVoice = null, ProjectContext scope = null) : base(store, "博图 AI 工程师", "只读模式 · TIA Portal、SCL 与离线工程验证")
+            Action openVoice = null, ProjectContext scope = null)
+            : this(store, providers, projects, configureModel, openVoice, scope, new TiaRequirementDrafts()) { }
+
+        internal TiaEngineerView(Store store, ProviderStore providers, WorkspaceStore projects, Action configureModel,
+            Action openVoice, ProjectContext scope, TiaRequirementDrafts requirementDrafts)
+            : base(store, "博图 AI 工程师", "只读模式 · TIA Portal、SCL 与离线工程验证")
         {
             this.providers = providers; this.projects = projects; projectScope = scope;
+            this.requirementDrafts = requirementDrafts;
             Name = "tia-engineer";
             foreach (Control control in new Control[] { mode, cpu, scaleName, catalogQuery, inputStart, outputStart, diagnosticFilter })
                 control.Width = TiaWorkbenchStyle.Pixels(this, control.Width);
@@ -110,7 +118,12 @@ namespace DeskBox.UI.Views
             requirement.AllowDrop = true;
             requirement.EnableAutoDragDrop = false;
             requirement.AccessibleDescription = "输入 PLC 系列、输入输出、约束或测试要求。Shift+Enter 换行。";
-            requirement.TextChanged += delegate { UpdateButtons(); };
+            requirement.TextChanged += delegate
+            {
+                if (draftIsLocal.HasValue && !Disposing && !IsDisposed)
+                    requirementDrafts.Remember(projectScope, draftIsLocal.Value, requirement.Text);
+                UpdateButtons();
+            };
             requirement.KeyDown += delegate(object sender, KeyEventArgs e)
             {
                 if (e.Control && e.KeyCode == Keys.A) { requirement.SelectAll(); e.SuppressKeyPress = true; return; }
@@ -705,25 +718,24 @@ namespace DeskBox.UI.Views
         }
         private void RestoreRequirement()
         {
-            string current = AiEnvironment.Suffix;
-            if (current == draftEnvironment) return;
-            if (draftEnvironment != null) unsent[draftEnvironment] = requirement.Text;
-            draftEnvironment = current;
-            ResetEngineeringConversation();
-            programmingTask = null;
-            latestProgrammingStage = "";
-            UpdateAssistantStage();
-            if (programmingProgress != null) programmingProgress.Text = "在当前环境提交 SCL 需求或打开任务记录。";
-            if (assistantTabs != null) assistantTabs.SelectedIndex = 0;
-            string draft;
-            requirement.Text = unsent.TryGetValue(current, out draft)
-                ? draft : Json.Load(Path.Combine(WorkbenchDataRoot, "tia-requirement" + current + ".json"), "");
+            bool local = AiEnvironment.Local;
+            if (draftIsLocal != local)
+            {
+                draftIsLocal = local;
+                ResetEngineeringConversation();
+                programmingTask = null;
+                latestProgrammingStage = "";
+                UpdateAssistantStage();
+                if (programmingProgress != null) programmingProgress.Text = "在当前环境提交 SCL 需求或打开任务记录。";
+                if (assistantTabs != null) assistantTabs.SelectedIndex = 0;
+            }
+            string draft = requirementDrafts.Read(projectScope, local);
+            if (requirement.Text != draft) requirement.Text = draft;
         }
         private void SaveRequirement()
         {
             RestoreRequirement();
-            var path = Path.Combine(WorkbenchDataRoot, "tia-requirement" + draftEnvironment + ".json");
-            Json.SaveAtomic(path, requirement.Text);
+            requirementDrafts.Save(projectScope, draftIsLocal.Value, requirement.Text);
             assistant.Text = "工程需求草稿已保存在当前 AI 环境的本机资料目录。";
             requirement.Focus();
         }

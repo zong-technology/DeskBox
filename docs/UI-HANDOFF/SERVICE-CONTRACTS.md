@@ -91,3 +91,7 @@
 ## alpha.6.3 项目文件触发
 
 `ConfigureProjectFileTrigger` 写入项目授权，`FileTriggerStatus` 读取启用／监听／暂停状态及错误。 [操作与接口](../V5-ALPHA6-FILE-TRIGGERS.md)
+
+## PLC Studio 未发送需求
+
+`TiaRequirementDrafts.Read / Remember / Save` 接受当前项目与 AI 环境，未绑定项目使用独立的全局范围。两个桌面布局共用主窗口持有的会话实例。编辑和清空只更新内存，明确选择保存时才原子写入既有 `tia-requirement.json` 或 `tia-requirement-local.json`。重启后读取显式保存值，写入失败保留内存编辑并向操作者报告错误。工程绑定、模型批准、运行和工具权限独立管理。[应用服务](../../src/Application/TiaRequirementDrafts.cs)

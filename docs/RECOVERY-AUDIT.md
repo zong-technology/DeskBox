@@ -182,3 +182,7 @@ alpha.6.4 已归档的 Windows 日志有交互断言和界面截图。Windows �
 | DBX-R03 | 便携交付，中 | R1.4 归档只有程序、两份说明和内嵌清单。说明中列出的 `tools/install-document-skills.ps1` 缺失。 | 两个打包入口包含该脚本，并对交付 ZIP 解压启动；依赖安装由使用者按需执行。 |
 
 [实现与验收记录](RECOVERY-ACCEPTANCE.md#recovery-r15)
+
+## R3.1 后的 Alpha 业务修复
+
+DBX-T02 的未提交需求已按当前桌面会话、ProjectId 及 AI 环境隔离。窗体重建时仅恢复对应输入；离开项目继续取消旧工作并丢弃原工程绑定。显式保存使用原有文件名及格式。DBX-T01 的旧工程记录归属及 DBX-T07 的 FHX 编码一致性仍分别跟踪。[实现](../src/Application/TiaRequirementDrafts.cs) · [回归用例](../tools/v5-context-accept.cs)

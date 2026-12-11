@@ -119,6 +119,7 @@ public static class V5ContextAcceptance
         Check(first.CanAccessPath(aFile) && !first.CanAccessPath(bFile), "nested workspace stays isolated");
         Check(!first.IncludesPath(a.Root + "-sibling" + Path.DirectorySeparatorChar + "file.txt"), "path prefix is component bounded");
         Check(!first.IncludesTask(store.Tasks.Single(task => task.Id == "legacy")), "ambiguous historical task is excluded");
+        CheckTiaRequirementDrafts(first);
         projects.Update(b.Id, "DCS engineering B", "DCS", "B customer", "DCS", "");
         first = projects.Context;
         Check(first.IncludesTask(store.Tasks.Single(task => task.Id == "legacy")), "unique historical task still resolves");
@@ -221,6 +222,33 @@ public static class V5ContextAcceptance
         }
     }
 
+    private static void CheckTiaRequirementDrafts(ProjectContext first)
+    {
+        projects.SetCurrent(b.Id);
+        var second = projects.Context;
+        projects.SetCurrent(a.Id);
+        var directory = Directory.CreateDirectory(Path.Combine(AppPaths.DataDir, "project-tia-" + Uri.EscapeDataString(first.Id)));
+        string path = Path.Combine(directory.FullName, "tia-requirement-local.json");
+        File.WriteAllText(path, "  \"previous explicit save\"  ");
+        var original = File.ReadAllBytes(path);
+        var drafts = new TiaRequirementDrafts();
+        Check(drafts.Read(first, true) == "previous explicit save", "PLC session reads the existing project and environment file format");
+        drafts.Remember(first, true, "unsent local");
+        drafts.Remember(first, false, "unsent network");
+        drafts.Remember(null, true, "unbound local");
+        Check(drafts.Read(second, true) == "" && drafts.Read(second, false) == "" && drafts.Read(null, false) == "",
+            "same-name projects, unbound work and AI environments have separate PLC input");
+        Check(drafts.Read(projects.Context, true) == "unsent local" && drafts.Read(first, false) == "unsent network"
+            && drafts.Read(null, true) == "unbound local", "fresh project snapshots restore each PLC input by stable identity");
+        drafts.Remember(first, true, "");
+        Check(drafts.Read(first, true) == "" && File.ReadAllBytes(path).SequenceEqual(original)
+            && new TiaRequirementDrafts().Read(first, false) == "", "clearing input takes precedence over a saved draft without writing it");
+        drafts.Save(first, true, "explicit update");
+        Check(new TiaRequirementDrafts().Read(first, true) == "explicit update" && Json.Load(path, "") == "explicit update",
+            "an explicit PLC save survives a new session in the original file");
+        File.Delete(path);
+    }
+
     private static void CheckUi(string output, uint expectedDpi, string mode)
     {
         Directory.CreateDirectory(output);
@@ -311,9 +339,39 @@ public static class V5ContextAcceptance
         var tia = (TiaEngineerView)Find(workspace, "page-tia");
         tia.LoadExports(new[] { bFile });
         WaitFor(() => Field(tia, "snapshot") != null, "offline TIA export", true);
+        Press(Find(tia, "tia-focus-requirement"), Keys.Enter);
+        ((RichTextBox)Find(tia, "tia-requirement")).SelectedText = "B unsent requirement";
         picker.SelectedIndex = picker.Inner.FindStringExact("Name collision");
         var newTia = (TiaEngineerView)Find(workspace, "page-tia");
         Check(tia.IsDisposed && newTia != tia && Field(newTia, "snapshot") == null, "PLC switch discards previous workbench");
+        var aInput = (RichTextBox)Find(newTia, "tia-requirement");
+        Check(aInput.TextLength == 0, "project A does not show project B's unsent PLC requirement");
+        Press(Find(newTia, "tia-focus-requirement"), Keys.Enter);
+        aInput.SelectedText = "A unsent requirement";
+        picker.SelectedIndex = picker.Inner.FindStringExact("DCS engineering B");
+        var reopenedB = (TiaEngineerView)Find(workspace, "page-tia");
+        var bInput = (RichTextBox)Find(reopenedB, "tia-requirement");
+        Check(bInput.Text == "B unsent requirement" && Field(reopenedB, "snapshot") == null &&
+            Field(reopenedB, "programmingTarget") == null, "returning to B restores text without reusing previously open engineering material");
+        string originalEnvironment = AiEnvironment.Mode;
+        try
+        {
+            form.SwitchView("home");
+            AiEnvironment.Select(originalEnvironment == "local" ? "network" : "local");
+            form.SwitchView("tia");
+            Check(bInput.TextLength == 0, "switching AI environment opens separate PLC input in the same project");
+            bInput.Text = "B alternate environment";
+        }
+        finally { AiEnvironment.Select(originalEnvironment); }
+        form.SwitchView("tia");
+        Check(bInput.Text == "B unsent requirement", "returning to the original AI environment restores its input");
+        picker.SelectedIndex = picker.Inner.FindStringExact("Name collision");
+        newTia = (TiaEngineerView)Find(workspace, "page-tia");
+        aInput = (RichTextBox)Find(newTia, "tia-requirement");
+        Press(Find(newTia, "tia-focus-requirement"), Keys.Enter);
+        Check(aInput.Focused && aInput.Text == "A unsent requirement", "switching back to A restores A's own editable requirement");
+        CaptureWindow(form, Path.Combine(output, "plc-requirement-restore-dpi" + dpi + ".png"));
+        aInput.Clear();
         newTia.LoadExports(new[] { aFile });
         WaitFor(() => Field(newTia, "snapshot") != null, "A export after scope switch", true);
         ((TabControl)Field(newTia, "tabs")).SelectedIndex = 4;

@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- PLC Studio 切换项目、AI 环境或重新进入工作台后可续写各自的未发送需求。清空输入和手动保存保留各自语义。[操作与范围](docs/UI-HANDOFF/USER-FLOWS.md)
+
 - 归档 V5.0 最终双模式、24 页设计范围、运行状态、技术验证和 Windows 验收要求。两张已确认原图登记待补。后续 Alpha 继续业务开发。[设计与实施索引](docs/UI-DESIGN-V5/DESIGN-VISION.md)
 
 - Recovery R3.1 重排十二页共用的工程导航。驾驶舱首屏展示待办与现场问题，知识库按需打开筛选和文件预览。窄窗口默认收起项目风险摘要和 AI 会话历史。验证中心直接列出当前项目的五类台账，双击即可打开对应记录列表。 [改版对照](docs/recovery-evidence/r31-layout-comparison.jpg) · [Windows 验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r31)

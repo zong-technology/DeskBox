@@ -457,7 +457,7 @@ namespace DeskBox.UI.Views
                 ended: error =>
                 {
                     RecordProgrammingError(store, task, error, "检查错误后重试，已写出的成果保留在任务目录。");
-                    if (IsDisposed || conversationScope != scope || draftEnvironment != AiEnvironment.Suffix) return;
+                    if (IsDisposed || conversationScope != scope || draftIsLocal != AiEnvironment.Local) return;
                     bool cancelled = error is OperationCanceledException;
                     AddConversation(cancelled ? "任务已取消" : "任务未完成", cancelled ? "可从「更多操作」重新提交。" : error.Message);
                 });

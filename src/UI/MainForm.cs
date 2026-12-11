@@ -54,6 +54,7 @@ namespace DeskBox.UI
         private NotificationStore _notifications;
         private System.Threading.CancellationTokenSource _calibrationCheck;
         private DeskBox.Engineering.WorkspaceStore _workspaces;
+        private readonly TiaRequirementDrafts _tiaRequirementDrafts = new TiaRequirementDrafts();
         private ProjectContext _projectScope;
         private FolderSession _folderSession;
         private DesktopWatcher _desktopWatcher;
@@ -1149,7 +1150,7 @@ namespace DeskBox.UI
                             SwitchView("settings");
                             if (_settingsCenter != null) _settingsCenter.ShowAiProviders();
                         }
-                    }, ShowTiaVoice, _projectScope);
+                    }, ShowTiaVoice, _projectScope, _tiaRequirementDrafts);
                     case "search": return BuildSearchView();
                     case "library": return BuildLibraryView();
                     case "disk": return BuildDiskView();
