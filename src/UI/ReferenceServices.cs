@@ -24,6 +24,7 @@ namespace DeskBox.UI
             DarkButton allFiles = null, currentProject = null;
             if(id=="ai")
             {
+                toolbar.AutoScroll = false;
                 toolbar.WrapContents = true;
                 toolbar.AutoSize = true;
                 toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;

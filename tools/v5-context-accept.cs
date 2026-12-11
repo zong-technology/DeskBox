@@ -817,6 +817,12 @@ public static class V5ContextAcceptance
                     var stages = Find(page, "portfolio-stages");
                     var catalog = (Panel)stages.Parent;
                     var details = Find(page, "portfolio-details");
+                    var kind = (DarkSelect)Find(page, "portfolio-kind");
+                    var query = (DarkInput)Find(page, "portfolio-search");
+                    var referenceButton = Find(page, "project-work-report-open");
+                    Check(kind.Height == referenceButton.Height && query.Height == referenceButton.Height &&
+                        kind.Width >= TextRenderer.MeasureText(kind.SelectedText, referenceButton.Font).Width + 30 * dpi / 96,
+                        "project filter and query align with actions and leave room for the type name at " + size);
                     Check(details.Visible == (details.Parent.ClientSize.Width * 96L >= 1010L * dpi),
                         "portfolio defaults to the catalog on narrow windows at " + size);
                     Check(stages.Height >= stages.Font.Height * 8 && catalog.AutoScroll,

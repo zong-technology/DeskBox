@@ -19,10 +19,16 @@ namespace DeskBox.UI
             toolbar.WrapContents = toolbar.AutoSize = true;
             toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             toolbar.AutoScroll = false;
-            var query = Input("搜索项目、编号、客户或设备", 285);
+            var query = Input("搜索项目", WorkbenchPixels(174));
+            query.Name = "portfolio-search";
+            query.Height = WorkbenchPixels(34);
+            query.Inner.AccessibleName = "按名称、编号、客户或设备搜索项目";
+            _railTips.SetToolTip(query, query.Inner.AccessibleName);
             query.UseDrawnPlaceholder = true;
             var kindFilter = new DarkSelect(new[] { "全部项目", "PLC", "DCS", "SCADA", "CSV" })
-                { Palette = _p, Width = 118, Height = 34 };
+                { Name = "portfolio-kind", AccessibleName = "项目类型", Palette = _p, Height = query.Height,
+                    Margin = new Padding(0, 0, WorkbenchPixels(6), 0) };
+            kindFilter.Width = TextRenderer.MeasureText("全部项目", FontOf(DesignTokens.Caption)).Width + WorkbenchPixels(36);
             kindFilter.SelectedIndex = 0;
             var view = Button("切换详细表格", () => { }, false, 128);
             toolbar.Controls.AddRange(new Control[] { query, kindFilter, view,
@@ -32,6 +38,7 @@ namespace DeskBox.UI
             toolbar.Controls.Add(report);
 
             var metrics = new TableLayoutPanel { Dock = DockStyle.Top, Height = WorkbenchPixels(68), ColumnCount = 3, RowCount = 1 };
+            metrics.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             var counts = new Label[3];
             var metricDetails = new Label[3];
             var titles = new[] { "进行中", "临近里程碑", "高风险项目" };
@@ -91,7 +98,7 @@ namespace DeskBox.UI
             bool? showDetails = null;
             bool detailsOpen = false;
             Action arrange = null;
-            var inspector = Button("项目详情", () => { showDetails = !detailsOpen; arrange(); });
+            var inspector = Button("风险与交付", () => { showDetails = !detailsOpen; arrange(); });
             inspector.Name = "portfolio-details-toggle";
             SetPageActions(page, Button("新建项目", AddProject, true), inspector);
             arrange = delegate
@@ -100,7 +107,7 @@ namespace DeskBox.UI
                 columns.ColumnStyles[0].Width = detailsOpen ? 64 : 100;
                 columns.ColumnStyles[1].Width = detailsOpen ? 36 : 0;
                 details.Visible = detailsOpen;
-                inspector.Text = detailsOpen ? "收起详情" : "项目详情";
+                inspector.Text = detailsOpen ? "收起摘要" : "风险与交付";
             };
             columns.SizeChanged += delegate { arrange(); };
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };

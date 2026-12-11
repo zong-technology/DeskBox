@@ -37,6 +37,7 @@ namespace DeskBox.UI
             var totalValues = new Label[3];
             var totals = new TableLayoutPanel { Name = "dashboard-totals", ColumnCount = 3, RowCount = 1,
                 BackColor = _p.PanelAlt, Margin = Padding.Empty };
+            totals.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             string[] totalNames = { "到期及近七日待办", "未关闭现场问题", "阶段加权进度" };
             for (int i = 0; i < totalNames.Length; i++)
             {
