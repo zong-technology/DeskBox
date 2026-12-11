@@ -21,3 +21,9 @@
 - 项目资料默认本地。AI/MCP 权限在服务端核验，工具输出与模型请求属于不受信任输入。工程许可、文件访问、外部模型授权和人工审核分别核验。
 - 工业集成默认离线分析和授权只读诊断。生产 PLC/DCS 禁止自动写入、下载、强制、切换运行状态或修改安全联锁。测试执行、证据和审核基于真实记录与授权人员，普通日志与审核记录不得宣称为正式电子签名、受监管审计追踪或已获合规验证。
 - GitHub Cloud 的原生 Windows 候选流程见 [Windows workflow](.github/workflows/windows-hologram.yml) 和[构建说明](docs/LOCAL-RELEASE.md)。每次验收分别记录源码 SHA、Windows 运行、文档提交、包 SHA-256 与环境范围。Linux 交叉构建、原生 Windows、iOS 签名及工业实机结果分别报告。
+
+## V5.0 最终设计与当前阶段
+
+- 两张产品负责人确认的原图分别定义专业工程工作空间与沉浸式 AI 指挥中心，两种模式共用服务、数据及项目上下文。最终方向同时采用两图，变更须经负责人确认；禁止以传统后台、通用卡片仪表盘或常规三栏聊天布局替代。[设计索引](docs/UI-DESIGN-V5/DESIGN-VISION.md) · [原件登记](docs/UI-DESIGN-V5/references/README.md)
+- R3.1 之后依本轮授权继续 Alpha 核心功能开发，沿用 Recovery 的优先级、安全边界和回归证据。WinForms 与现有数据格式继续使用；基础 UI 须支持真实业务操作。历史 R1/R3 视觉评审已有阶段记录，全面 UI 重构安排在 Beta，技术栈迁移须先实测并获得确认。[阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+- 核心业务、项目权限、工具批准和恢复规则放在可独立测试的服务中。UI 重构须保全已交付功能与用户数据，禁止将演示数据、虚假进度或模拟工具结果作为正式功能。每次业务变更同步维护 UI-HANDOFF 对应接口、状态和用例，按任务查阅详细规范。[交接索引](docs/UI-HANDOFF/PRODUCT-OVERVIEW.md) · [架构核查](docs/UI-DESIGN-V5/ARCHITECTURE-REVIEW.md)

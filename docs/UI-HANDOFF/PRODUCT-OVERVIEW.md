@@ -8,6 +8,10 @@ alpha.2 版交接包含桌面文字 Agent、第三方 MCP、本机 TIA MCP 与�
 
 [功能清单](FEATURE-INVENTORY.md) · [导航](NAVIGATION-MAP.md) · [验收](ACCEPTANCE-CRITERIA.md)
 
+## V5.0 最终交接入口
+
+DeskBox V5.0 的最终定位为 Immersive AI Engineering OS（沉浸式 AI 工程操作系统）。模式 A 和 B 分别服务高密度工程工作与多步 AI 执行，共享项目、权限、运行、资料与数据。既有代码和验收在本目录按版本维护；双模式目标、24 页设计及原图状态集中归档。Recovery 历史 A/B 预览保留版本身份。Beta.1 冻结后逐项补齐交接包。[设计索引](../UI-DESIGN-V5/DESIGN-VISION.md) · [页面目标](../UI-DESIGN-V5/PAGE-INVENTORY.md) · [交接清单](../UI-DESIGN-V5/AGENT-HANDOFF.md)
+
 ## Recovery R1 交接
 
 使用已授权的项目工具和持久化回执，保持任务状态、附件来源、项目切换和人工路径一致。全局搜索在紧凑窗口保留按钮与 `Ctrl+Shift+F`。桌面内打开文件及启动工程软件，均可核对实际系统动作。两套高保真方向覆盖十二页和关键紧凑窗口，可单独评审后连接现有服务。 [当前功能](../RECOVERY-R1-CONFORMANCE.md) · [原生与设计证据](../RECOVERY-R1-UI-REVIEW.md) · [源文件与 PDF](../../design/recovery-r1/README.md)
