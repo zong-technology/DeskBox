@@ -265,3 +265,14 @@ Windows 工作流从 `32d959fe8de87ce0afb9de52f5496d09539225fc` 构建 `5.0.0-re
 | `DeskBox-5.0.0-recovery.r1.6-Setup.exe` | `3c9c3e428ad8c372c1dcc47387e22469ed60bc886f55b002f243521cc5d98f53` |
 | `DeskBox-5.0.0-recovery.r1.6-Portable.zip` | `71f28419b33857f9825170837261ce6e71e81290f3a84640134989864f4d067e` |
 | `DeskBox-Windows-Setup` 外层 ZIP | `3557f74514f73a0aff35ec8277a37bf7c59df2dcdde7699b27b101be8f9384c5` |
+
+## Recovery R3.1 候选 SHA-256
+
+原生 Windows 从 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建 `5.0.0-recovery.r3.1`。下载后重新核对了 GitHub 外层摘要、安装器、便携 ZIP、便携包中的程序和独立启动回执。GitHub 归档保留到 2026-12-18 00:59 UTC。 [源码](https://github.com/zong-technology/DeskBox/commit/9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b) · [Windows 验收](https://github.com/zong-technology/DeskBox/actions/runs/48684228003) · [产物](https://github.com/zong-technology/DeskBox/actions/runs/48684228003/artifacts/16474566014)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `65b66093880e8e95f0a3b31676c09548e6c2c86f7c0ff2dbe2ec988ea57ff78b` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `d0491fb862a98202f3ea911094c05e24dff75a0bf1f5ed2294cada44622dc8a9` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `0ce6a9c9d90e421bcbab475cd53399bee624f7e70bbf9694c1ab2943b843b088` |
+| `DeskBox-Windows-Setup` 外层 ZIP | `a135b59c82c883372a8ea7ee503ac189703ec0f1a5b22749efb145466fb06f6d` |

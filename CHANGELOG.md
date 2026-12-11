@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- Recovery R3.1 重排十二页共用的工程导航。驾驶舱首屏展示待办与现场问题，知识库按需打开筛选和文件预览。窄窗口默认收起项目风险摘要和 AI 会话历史。验证中心直接列出当前项目的五类台账，双击即可打开对应记录列表。 [改版对照](docs/recovery-evidence/r31-layout-comparison.jpg) · [Windows 验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r31)
+
 - Recovery R1.6 改进 PLC Studio 的离线审阅。工程树中的 SCL 对象显示自己的诊断，从诊断行可定位到导入时的文件、程序块和原文字符。紧凑窗口可切换正文与引用、收起需求输入并返回代码。 [操作与验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r16)
 
 - Recovery R1.5 智能桌面按窗口实际 DPI 分配文件与项目详情的宽度，恢复手动偏好并完整显示 AI 入口。修复数据目录检测可能删除已有 `.write-probe` 文件的问题。便携包补齐文档依赖脚本，增加针对交付 ZIP 的独立启动验收。 [整改与验证](docs/RECOVERY-ACCEPTANCE.md#recovery-r15)

@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。下表保留恢复前的 Windows 基准，最新 Windows 候选为 R1.6。 [仓库指令](../AGENTS.md) · [当前状态与下载](#recovery-r16)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立，常规新增功能暂停。下表保留恢复前的 Windows 基准，最新 Windows 候选为 R3.1。 [仓库指令](../AGENTS.md) · [当前状态与下载](#recovery-r31)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -16,7 +16,7 @@
 
 [Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/47004815346) · [原生截图和日志](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15672152265) · [功能矩阵](V5-FUNCTION-MATRIX.md)
 
-Windows 云测试使用单屏和合成工程资料。1366×768、1600×900、1920×1080 窗口已采集。2K、4K、200% 缩放、多屏及便携包独立启动仍待实测。 [验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱)
+恢复前的 Windows 云测试使用单屏和合成工程资料，采集了 1366×768、1600×900、1920×1080 三种窗口尺寸的截图。便携包的独立启动已在后续恢复版本验证。2K、4K、200% 缩放和多屏仍待实测。 [验收要求](UI-HANDOFF/ACCEPTANCE-CRITERIA.md#alpha64-ai-输入与工程驾驶舱)
 
 UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设计系统生成、可访问性检索与数据校验。后续 UI 任务依据项目规则使用。 [工具链及安装来源](UI-TOOLCHAIN.md#uiux-pro-max)
 
@@ -40,6 +40,10 @@ Windows 受测源码 `b1d7b3916e26bb9b801c0a86cbfae88f5d90ac05`。智能桌面�
 ### Recovery R1.6
 
 Windows 受测源码为 `32d959fe8de87ce0afb9de52f5496d09539225fc`。绑定离线导出资料后，工程树和诊断均可定位到导入时的 SCL 程序块和原文。小窗口支持正文、引用、代码工具及需求输入的键盘切换。Windows 在 100%、125%、150% 缩放下完成原生界面回归，安装、升级、回退、卸载和便携版独立启动通过。 [下载候选](https://github.com/zong-technology/DeskBox/actions/runs/47502093260/artifacts/15925187958) · [验收与实测截图](RECOVERY-ACCEPTANCE.md#recovery-r16) · [文件哈希](V5-BUILD-PROVENANCE.md#recovery-r16-候选-sha-256)
+
+## Recovery R3.1
+
+受测源码为 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b`。驾驶舱、知识库、项目中心、AI 会话和验证中心按可用空间排列内容，十二个一级页面共用一套导航。在三种窗口尺寸和三档缩放下分别采集了深浅主题的 Windows 截图。 [验收与下载](RECOVERY-ACCEPTANCE.md#recovery-r31) · [文件哈希](V5-BUILD-PROVENANCE.md#recovery-r31-候选-sha-256)
 
 ## alpha.5 仪表资产首批增量
 
@@ -79,6 +83,6 @@ alpha.5.7 增加项目内截图和证据归档。用户可手工截取前台窗�
 
 ## 下一阶段与本文件维护
 
-alpha.6 后续优先完善通用工作流的项目范围和持久化回执，再接入文件事件与工程资料整理。项目工作空间和移动同步按独立运行与故障恢复验收。截图 OCR 和 Word 草稿自动嵌图仍待开发。便携包独立启动、多显示器混合 DPI、2K/4K 和 200% 缩放待目标环境复验。每轮记录受测源码、验收后的文档提交及工作流的对应关系。
+alpha.6 后续优先完善通用工作流的项目范围和持久化回执，再接入文件事件与工程资料整理。项目工作空间和移动同步按独立运行与故障恢复验收。截图 OCR 和 Word 草稿自动嵌图仍待开发。R3.1 已验证便携包独立启动。多显示器混合 DPI、2K/4K 和 200% 缩放待目标环境复验。每轮记录受测源码、验收后的文档提交及工作流的对应关系。
 
 [路线](ROADMAP.md) · [变更记录](../CHANGELOG.md)
