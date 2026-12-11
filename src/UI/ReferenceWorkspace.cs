@@ -164,6 +164,7 @@ namespace DeskBox.UI
         {
             var header = new Panel { Name = "engineering-header", Dock = DockStyle.Top, BackColor = _p.HeaderBg };
             var brand = TextLabel("DeskBox", 13, true);
+            brand.Name = "engineering-brand";
             brand.TextAlign = ContentAlignment.MiddleLeft;
             var expand = Button("\uE700", () => SetNavigationPreference(!NavigationExpanded), false, 38);
             expand.Name = "engineering-navigation-toggle";
@@ -237,7 +238,8 @@ namespace DeskBox.UI
                 int modeWidth = px(narrow ? 116 : 151);
                 expand.SetBounds(px(10), top, px(40), height);
                 brand.Visible = !narrow;
-                brand.SetBounds(expand.Right + gap, top, px(88), height);
+                int brandWidth = Math.Max(px(108), TextRenderer.MeasureText(brand.Text, brand.Font).Width + px(12));
+                brand.SetBounds(expand.Right + gap, top, brandWidth, height);
                 int left = (narrow ? expand.Right : brand.Right) + gap;
                 bool labelFits = width >= px(1090);
                 projectLabel.Visible = labelFits;

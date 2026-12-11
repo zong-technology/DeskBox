@@ -790,6 +790,9 @@ public static class V5ContextAcceptance
             Check(Find(header, "engineering-global-search").Visible != Find(header, "engineering-global-search-open").Visible,
                 "global search remains visible as a field or button at " + size);
             var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
+            var brand = Find(header, "engineering-brand");
+            Check(!brand.Visible || brand.Width >= TextRenderer.MeasureText(brand.Text, brand.Font).Width + 8 * dpi / 96,
+                "header leaves room for the complete product name at " + size);
             Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
                 visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
                 "header contained and no overlaps at " + size);
