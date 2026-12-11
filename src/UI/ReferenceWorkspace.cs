@@ -165,12 +165,7 @@ namespace DeskBox.UI
             var header = new Panel { Name = "engineering-header", Dock = DockStyle.Top, BackColor = _p.HeaderBg };
             var brand = TextLabel("DeskBox", 13, true);
             brand.TextAlign = ContentAlignment.MiddleLeft;
-            var expand = Button("\uE700", delegate
-            {
-                _store.Settings.EngineeringNavExpanded = !NavigationExpanded;
-                _store.SaveSettingsOnly();
-                UpdateNavigationRail();
-            }, false, 38);
+            var expand = Button("\uE700", () => SetNavigationPreference(!NavigationExpanded), false, 38);
             expand.Name = "engineering-navigation-toggle";
             expand.Font = UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular);
             expand.AccessibleName = "展开或收起主导航";
@@ -221,6 +216,7 @@ namespace DeskBox.UI
             commands.AccessibleName = "全局命令 Ctrl+K";
             DarkButton more = null;
             more = Button("工具", () => ShowMore(more), false, 68);
+            more.Name = "engineering-more";
             more.AccessibleName = "常用工具";
             header.Controls.AddRange(new Control[] { expand, brand, projectLabel, _projectPicker, _globalSearch, searchButton, _mode, commands, more });
             Action layout = delegate
@@ -453,6 +449,13 @@ namespace DeskBox.UI
             get { return _store.Settings.EngineeringNavExpanded ?? ClientSize.Width >= WorkbenchPixels(1170); }
         }
 
+        private void SetNavigationPreference(bool? expanded)
+        {
+            _store.Settings.EngineeringNavExpanded = expanded;
+            _store.SaveSettingsOnly();
+            UpdateNavigationRail();
+        }
+
         private void MoveNavigationFocus(object sender, KeyEventArgs e)
         {
             var button = (DarkButton)sender;
@@ -578,6 +581,12 @@ namespace DeskBox.UI
         private void ShowMore(Control anchor)
         {
             var menu = MenuBuilder.Create(_p);
+            menu.Name = "engineering-tools-menu";
+            var autoNavigation = MenuBuilder.Item("导航随窗口宽度调整", () => SetNavigationPreference(null));
+            autoNavigation.Name = "navigation-automatic";
+            autoNavigation.Checked = !_store.Settings.EngineeringNavExpanded.HasValue;
+            menu.Items.Add(autoNavigation);
+            menu.Items.Add(new ToolStripSeparator());
             foreach (var entry in new[] { new[] { "工程软件启动台", "operations" }, new[] { "经典项目总览", "mission" }, new[] { "工程计算", "engineering" },
                 new[] { "任务", "tasks" }, new[] { "工作记录", "history" }, new[] { "天气与时间", "weather" } })
             {

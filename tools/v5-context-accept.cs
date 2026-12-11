@@ -340,10 +340,25 @@ public static class V5ContextAcceptance
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
             Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
+        var projectWithStages = scopes.Current;
+        var savedSteps = ValidationProgress.Create();
+        savedSteps[0].Percent = 65;
+        savedSteps[0].End = "2027-01-15";
+        savedSteps[1].Percent = null;
+        scopes.SaveValidation(projectWithStages.Id, savedSteps, projectWithStages.Start, projectWithStages.Deadline,
+            projectWithStages.Notes, projectWithStages.Root);
         form.SwitchView("validation");
         var validationLedger = (DarkList)Find(workspace, "validation-ledger");
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "1"),
             "validation landing reads the current project's saved requirement count", true);
+        var stageList = (DarkList)Find(workspace, "validation-stages");
+        var flowToggle = Find(workspace, "validation-flow-toggle");
+        Check(stageList.Visible && stageList.RowCount == savedSteps.Count && stageList.Rows[0].Cells[1] == "65%" &&
+            stageList.Rows[0].Cells[2] == savedSteps[0].End && stageList.Rows[1].Cells[1] == "不适用",
+            "validation stage list displays saved progress, due dates and applicability");
+        Press(flowToggle, Keys.Enter);
+        Check(!stageList.Visible && Find(workspace, "validation-flow").Visible, "keyboard opens the recorded project flow");
+        Press(flowToggle, Keys.Enter);
         CaptureWindow(form, Path.Combine(output, "r31-validation-ledger-dpi" + dpi + ".png"));
         validationLedger.SelectIndex(validationLedger.Rows.FindIndex(row => row.Cells[0] == "需求管理"));
         UseDialog(Find(workspace, "validation-ledger-open"), "validation-workbench", panel =>
@@ -358,6 +373,8 @@ public static class V5ContextAcceptance
         scopes.SetCurrent(populatedProject == a.Id ? b.Id : a.Id);
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "0"),
             "switching projects replaces validation counts", true);
+        Check(!stageList.Visible && !flowToggle.Enabled && Find(workspace, "validation-stage-empty").Visible,
+            "empty project replaces the prior validation stages with its entry action");
         scopes.SetCurrent(populatedProject);
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "1"),
             "returning to the populated project restores its own ledger", true);
@@ -832,6 +849,14 @@ public static class V5ContextAcceptance
         reopened.Init();
         Check(reopened.Settings.EngineeringNavExpanded == !wasWide && (navPanel.Width >= 140 * dpi / 96) != wasWide,
             "manual navigation width applies and reloads from preferences");
+        Press(Find(workspace, "engineering-more"), Keys.Enter);
+        var menu = (ContextMenuStrip)ToolStripManager.FindToolStrip("engineering-tools-menu");
+        Check(menu != null && menu.Visible, "tools menu exposes the automatic navigation option");
+        menu.Items["navigation-automatic"].PerformClick();
+        menu.Close();
+        reopened.Load();
+        Check(!reopened.Settings.EngineeringNavExpanded.HasValue && (navPanel.Width >= 140 * dpi / 96) == wasWide,
+            "automatic navigation can be restored and reloaded after an explicit preference");
     }
 
     private static void VerifyRecoveryDesktopUi(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
