@@ -354,10 +354,13 @@ public static class V5ContextAcceptance
             Check(section.Text == "需求管理" && Convert.ToString(table.Rows[0].Cells[0].Value).Contains("URS-UI"),
                 "ledger shortcut opens the saved requirement in the right section");
         });
-        scopes.SetCurrent(a.Id);
+        string populatedProject = scopes.Context.Id;
+        scopes.SetCurrent(populatedProject == a.Id ? b.Id : a.Id);
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "0"),
             "switching projects replaces validation counts", true);
-        scopes.SetCurrent(b.Id);
+        scopes.SetCurrent(populatedProject);
+        WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "1"),
+            "returning to the populated project restores its own ledger", true);
         UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
         {
             var table = (DataGridView)Find(panel, "validation-records");
@@ -744,6 +747,15 @@ public static class V5ContextAcceptance
             if (!store.Settings.EngineeringNavExpanded.HasValue)
                 Check((rail.Width >= 140 * dpi / 96) == (workspace.ClientSize.Width >= 1170 * dpi / 96),
                     "primary navigation adapts labels to logical width at " + size);
+            var destinations = ReferenceWorkspace.ReferencePages.Select(id => (DarkButton)Find(rail, "nav-" + id)).ToArray();
+            if (rail.ClientSize.Height * 96L >= 400L * dpi)
+                Check(!rail.VerticalScroll.Visible && destinations.All(button =>
+                    rail.RectangleToScreen(rail.ClientRectangle).Contains(button.RectangleToScreen(button.ClientRectangle))),
+                    "all twelve destinations fit the navigation viewport at " + size);
+            if (rail.Width < 140 * dpi / 96)
+                Check(destinations.All(button => TextRenderer.MeasureText((string)Field(button, "ShortNavigationText"), button.Font,
+                    Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width + 34 * dpi / 96 <= button.Width),
+                    "two-character navigation labels fit beside their icons at " + size);
             var firstNav = Find(rail, "nav-home");
             firstNav.Focus();
             Press(firstNav, Keys.Down);
@@ -787,13 +799,31 @@ public static class V5ContextAcceptance
                 {
                     var stages = Find(page, "portfolio-stages");
                     var catalog = (Panel)stages.Parent;
+                    var details = Find(page, "portfolio-details");
+                    Check(details.Visible == (details.Parent.ClientSize.Width * 96L >= 1010L * dpi),
+                        "portfolio defaults to the catalog on narrow windows at " + size);
                     Check(stages.Height >= stages.Font.Height * 8 && catalog.AutoScroll,
                         "project phases have real row height with scrolling at " + size);
+                }
+                if (route == "ai")
+                {
+                    var history = Find(page, "ai-history-pane");
+                    Check(history.Visible == (history.Parent.ClientSize.Width * 96L >= 1040L * dpi),
+                        "AI keeps the composer ahead of history on narrow windows at " + size);
                 }
                 string name = Path.Combine(output, size.Width + "x" + size.Height + "-dpi" + dpi + "-" + route + ".png");
                 CaptureWindow(form, name);
             }
         }
+        workspace.Navigate("projects");
+        var portfolio = Find(workspace, "page-projects");
+        var catalogPanel = Find(portfolio, "portfolio-stages").Parent;
+        var detailPanel = Find(portfolio, "portfolio-details");
+        bool initiallyOpen = detailPanel.Visible;
+        int originalWidth = catalogPanel.Width;
+        Press(Find(portfolio, "portfolio-details-toggle"), Keys.Enter);
+        Check(detailPanel.Visible != initiallyOpen && (detailPanel.Visible ? catalogPanel.Width < originalWidth : catalogPanel.Width > originalWidth),
+            "project detail toggle reallocates catalog space");
         var toggle = Find(workspace, "engineering-navigation-toggle");
         var navPanel = Find(workspace, "engineering-navigation");
         bool wasWide = navPanel.Width >= 140 * dpi / 96;
@@ -1001,6 +1031,19 @@ public static class V5ContextAcceptance
             var page = Find(workspace, "page-ai");
             Check(input.Multiline && input.ClientSize.Height >= 3 * input.Font.Height && input.Focused,
                 "starting a conversation puts keyboard focus in an input for at least three lines");
+            var history = Find(page, "ai-history-pane");
+            var historyButton = Find(page, "ai-history-toggle");
+            int editorWidth = composer.Width;
+            bool historyWasOpen = history.Visible;
+            input.Text = "Draft retained while browsing history";
+            Press(historyButton, Keys.Enter);
+            Check(history.Visible != historyWasOpen && (history.Visible ? composer.Width < editorWidth : composer.Width > editorWidth)
+                && input.Text.Contains("Draft retained"), "history disclosure preserves the draft and resizes the conversation");
+            Press(historyButton, Keys.Enter);
+            Check(history.Visible == historyWasOpen && (history.Visible ? history.ContainsFocus : input.Focused),
+                "history keyboard toggle returns focus to the visible working area");
+            input.Clear();
+            input.Focus();
             Check(new Control[] { input, send, attach, model }.All(control => control.Visible) &&
                 page.RectangleToScreen(page.ClientRectangle).Contains(boundary) && areas.All(boundary.Contains) &&
                 areas.SelectMany((area, index) => areas.Skip(index + 1)

@@ -68,11 +68,11 @@ namespace DeskBox.UI
                 var caption = ClientRectangle;
                 if (Navigation)
                 {
-                    int inset = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 7 : 12);
-                    int iconWidth = Views.TiaWorkbenchStyle.Pixels(this, 22);
+                    int inset = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 5 : 12);
+                    int iconWidth = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 19 : 22);
                     TextRenderer.DrawText(g, Symbol, UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular),
                         new Rectangle(inset, 0, iconWidth, Height), Primary ? accent : ink, flags | TextFormatFlags.HorizontalCenter);
-                    caption.X = inset + iconWidth + Views.TiaWorkbenchStyle.Pixels(this, 7);
+                    caption.X = inset + iconWidth + Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 4 : 7);
                     caption.Width = Math.Max(1, Width - caption.X - inset);
                 }
                 else flags |= TextFormatFlags.HorizontalCenter;

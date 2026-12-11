@@ -45,7 +45,8 @@ namespace DeskBox.UI
                     Padding = new Padding(WorkbenchPixels(12), 0, 0, 0) };
                 var value = TextLabel("—", 17, true);
                 value.Dock = DockStyle.Left;
-                value.AutoSize = true;
+                value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4);
+                value.TextChanged += delegate { value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4); };
                 value.AccessibleName = totalNames[i];
                 value.TextAlign = ContentAlignment.MiddleLeft;
                 var caption = TextLabel(totalNames[i], 9.5f, false, _p.TextDim);

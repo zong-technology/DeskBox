@@ -37,6 +37,10 @@ namespace DeskBox.UI
                 toolbar.Controls.Add(newChat);
                 if (chat != null)
                 {
+                    var history = Button("会话历史", chat.ToggleReferenceHistory, false, 104);
+                    history.Name = "ai-history-toggle";
+                    history.AccessibleName = "显示或收起会话历史";
+                    toolbar.Controls.Add(history);
                     DarkButton options = null;
                     options = Button("会话设置", () =>
                     {
@@ -45,12 +49,11 @@ namespace DeskBox.UI
                         options.Invalidate();
                     }, false, 112);
                     options.Name = "ai-session-options";
-                    toolbar.Controls.Add(options);
                     DarkButton layout = null;
                     layout = Button("布局", () => chat.ShowReferenceLayoutMenu(layout), false, 68);
                     layout.Name = "ai-layout-menu";
                     layout.AccessibleName = "显示或收起会话历史和工程上下文";
-                    toolbar.Controls.Add(layout);
+                    SetPageActions(page, options, layout);
                 }
                 toolbar.Controls.Add(Button("全息 AI 通话", () =>
                 {

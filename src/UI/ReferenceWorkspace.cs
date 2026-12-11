@@ -306,6 +306,7 @@ namespace DeskBox.UI
                 _nav[id] = button;
             }
             _railBody.SizeChanged += delegate { UpdateNavigationRail(); };
+            _rail.SizeChanged += delegate { UpdateNavigationRail(); };
             _subnav = Toolbar();
             _subnav.Height = WorkbenchPixels(37);
             _subnav.Padding = new Padding(WorkbenchPixels(16), 0, 0, 0);
@@ -478,11 +479,16 @@ namespace DeskBox.UI
             try
             {
                 bool expanded = NavigationExpanded;
-                _rail.Width = WorkbenchPixels(expanded ? 184 : 92);
                 int inset = WorkbenchPixels(6);
-                int width = Math.Max(1, _rail.ClientSize.Width - 2 * inset);
                 bool showHeadings = expanded && _rail.ClientSize.Height >= WorkbenchPixels(555);
                 int groupHeight = showHeadings ? WorkbenchPixels(26) : WorkbenchPixels(5);
+                int minHeight = WorkbenchPixels(30) * _nav.Count + groupHeight * _navGroups.Count + inset * 2;
+                bool needsScroll = _rail.ClientSize.Height < minHeight;
+                _rail.AutoScrollMinSize = needsScroll ? new Size(0, minHeight) : Size.Empty;
+                _rail.AutoScroll = needsScroll;
+                int railWidth = WorkbenchPixels(expanded ? 184 : 94);
+                _rail.Width = railWidth + (needsScroll ? SystemInformation.VerticalScrollBarWidth : 0);
+                int width = railWidth - 2 * inset;
                 int step = Math.Max(WorkbenchPixels(30), Math.Min(WorkbenchPixels(40),
                     (_rail.ClientSize.Height - 2 * inset - groupHeight * _navGroups.Count) / _nav.Count));
                 int top = inset;
@@ -502,7 +508,6 @@ namespace DeskBox.UI
                     top += step;
                 }
                 _railBody.Height = top + inset;
-                _rail.AutoScrollMinSize = new Size(0, _railBody.Height);
             }
             finally
             {

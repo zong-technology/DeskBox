@@ -128,6 +128,7 @@ namespace DeskBox.UI.Views
             update();
             Body.Controls.Add(_referenceFilters);
             oldToolbar.Dispose();
+            _list.ShowKeyboardFocus = _list.ScaleHeaderWithFont = true;
             _list.BringToFront();
         }
         public void SetProjectScope(string root, string name)

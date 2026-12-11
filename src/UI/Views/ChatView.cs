@@ -51,7 +51,8 @@ namespace DeskBox.UI.Views
         private AgentTask _archivedTask;
         private string _receiptKey, _attachmentNotice;
         private bool _receiptUnavailable;
-        private bool _showHistory = true, _showContext = true;
+        private bool? _showHistory;
+        private bool _showContext = true;
         private int _historyWidth, _contextWidth;
         private Splitter _historyDivider, _contextDivider;
 
@@ -279,6 +280,7 @@ namespace DeskBox.UI.Views
             _sessionHost.Show();
 
             _sessionCaption.Text = "会话历史";
+            _sessionHost.Name = "ai-history-pane";
             _sessionCaption.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.BodySm, FontStyle.Bold);
             _sessionSearch.Inner.AccessibleName = "搜索历史会话";
             _sessionSearch.UseDrawnPlaceholder = true;
@@ -423,13 +425,13 @@ namespace DeskBox.UI.Views
             int width = Body.ClientSize.Width;
             Func<int, int> px = value => TiaWorkbenchStyle.Pixels(this, value);
             bool compactHeight = Body.ClientSize.Height < px(440);
-            bool showHistory = _showHistory && width >= px(570);
-            bool showContext = (_showContext && width >= px(690)) || _paramsOpen;
+            bool showHistory = (_showHistory ?? width >= px(1040)) && !(_paramsOpen && width < px(760));
+            bool showContext = _paramsOpen || (_showContext && width >= px(showHistory ? 760 : 610));
             int maxHistoryWidth = Math.Max(px(132), width - (showContext ? px(535) : px(330)));
             int maxContextWidth = Math.Max(px(145), width - (showHistory ? _sessionHost.Width : 0) - px(340));
             _sessionHost.Width = Math.Min(maxHistoryWidth, _historyWidth > 0 ? _historyWidth : Math.Max(px(132), Math.Min(px(235), width * 17 / 100)));
             _referenceRight.Width = Math.Min(maxContextWidth, _contextWidth > 0 ? _contextWidth :
-                Math.Max(px(_paramsOpen ? 234 : 145), Math.Min(px(265), width * 19 / 100)));
+                Math.Max(px(_paramsOpen ? 234 : 164), Math.Min(px(265), width * (showHistory ? 19 : 26) / 100)));
             _historyDivider.Width = _contextDivider.Width = px(3);
             _sessionHost.Visible = _historyDivider.Visible = showHistory;
             _referenceRight.Visible = _contextDivider.Visible = showContext;
@@ -664,13 +666,26 @@ namespace DeskBox.UI.Views
         {
             if (_referenceContext == null) return;
             var menu = MenuBuilder.Create(Palette);
-            var history = MenuBuilder.Item(_showHistory ? "折叠会话侧栏" : "展开会话侧栏", delegate
-            { _showHistory = !_showHistory; SizeReferencePanels(); FocusInput(); });
+            var history = MenuBuilder.Item(_sessionHost.Visible ? "折叠会话侧栏" : "展开会话侧栏", ToggleReferenceHistory);
             var context = MenuBuilder.Item(_showContext ? "折叠工程上下文" : "展开工程上下文", delegate
             { _showContext = !_showContext; _paramsOpen = false; _params.Hide(); SizeReferencePanels(); RefreshEngineeringContext(); FocusInput(); });
             menu.Items.AddRange(new ToolStripItem[] { history, context });
             menu.Closed += delegate { BeginInvoke(new Action(menu.Dispose)); };
             menu.Show(anchor, new Point(0, anchor.Height));
+        }
+
+        internal void ToggleReferenceHistory()
+        {
+            _showHistory = !_sessionHost.Visible;
+            if (_showHistory == true && Body.ClientSize.Width < TiaWorkbenchStyle.Pixels(this, 760))
+            {
+                _paramsOpen = false;
+                _params.Hide();
+                _receipt.Show();
+            }
+            SizeReferencePanels();
+            if (_sessionHost.Visible) _sessionSearch.Inner.Focus();
+            else FocusInput();
         }
 
         public void ToggleReferenceOptions()

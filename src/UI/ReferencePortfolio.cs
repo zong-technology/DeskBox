@@ -14,9 +14,11 @@ namespace DeskBox.UI
 
         private Control BuildPortfolio()
         {
-            var page = Page("项目管理", "项目总览、里程碑、风险和工程交付物");
-            SetPageActions(page, Button("新建项目", AddProject, true));
+            var page = Page("项目中心", "项目目录、里程碑与交付风险");
             var toolbar = Toolbar();
+            toolbar.WrapContents = toolbar.AutoSize = true;
+            toolbar.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            toolbar.AutoScroll = false;
             var query = Input("搜索项目、编号、客户或设备", 285);
             query.UseDrawnPlaceholder = true;
             var kindFilter = new DarkSelect(new[] { "全部项目", "PLC", "DCS", "SCADA", "CSV" })
@@ -29,22 +31,28 @@ namespace DeskBox.UI
             report.Name = "project-work-report-open";
             toolbar.Controls.Add(report);
 
-            var metrics = new TableLayoutPanel { Dock = DockStyle.Top, Height = 105, ColumnCount = 3, RowCount = 1 };
+            var metrics = new TableLayoutPanel { Dock = DockStyle.Top, Height = WorkbenchPixels(68), ColumnCount = 3, RowCount = 1 };
             var counts = new Label[3];
             var metricDetails = new Label[3];
             var titles = new[] { "进行中", "临近里程碑", "高风险项目" };
-            var colors = new[] { _p.Accent, Color.Goldenrod, Color.Salmon };
             for (int i = 0; i < titles.Length; i++)
             {
                 metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-                var card = new ReferenceCard(_p) { Dock = DockStyle.Fill, Padding = new Padding(12, 6, 10, 4), Margin = new Padding(0, 0, 10, 10) };
-                var heading = PortfolioLabel(titles[i], 10, false, 22);
-                var value = PortfolioLabel("", 20, true, 46);
-                value.ForeColor = colors[i];
-                var description = PortfolioLabel("", 8.5f, false, 18);
-                card.Controls.Add(description);
+                var card = new ReferenceCard(_p) { Dock = DockStyle.Fill, Padding = new Padding(WorkbenchPixels(10), WorkbenchPixels(5), 0, 0),
+                    Margin = new Padding(0, 0, WorkbenchPixels(7), WorkbenchPixels(8)) };
+                var value = TextLabel("", 17, true);
+                value.AccessibleName = titles[i];
+                value.Dock = DockStyle.Left;
+                value.Width = WorkbenchPixels(40);
+                value.TextChanged += delegate { value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4); };
+                value.TextAlign = ContentAlignment.MiddleLeft;
+                var words = new Panel { Dock = DockStyle.Fill, Padding = new Padding(WorkbenchPixels(8), 0, 0, 0) };
+                var heading = PortfolioLabel(titles[i], 10, true, WorkbenchPixels(25));
+                var description = PortfolioLabel("", 9, false, WorkbenchPixels(22));
+                words.Controls.Add(description);
+                words.Controls.Add(heading);
+                card.Controls.Add(words);
                 card.Controls.Add(value);
-                card.Controls.Add(heading);
                 metrics.Controls.Add(card, i, 0);
                 counts[i] = value;
                 metricDetails[i] = description;
@@ -70,9 +78,8 @@ namespace DeskBox.UI
             catalog.Controls.Add(PortfolioLabel("项目组合与工程阶段", 12, true, 30));
             Action sizeCatalog = delegate
             {
-                bool wide = catalog.Width >= 900;
-                table.RowHeight = wide ? 63 : 41;
-                table.Height = 3 * table.RowHeight + (table.ShowHeader ? 26 : 0);
+                table.RowHeight = Math.Max(WorkbenchPixels(33), table.Font.Height + WorkbenchPixels(8));
+                table.Height = Math.Max(1, Math.Min(4, table.RowCount)) * table.RowHeight + table.HeaderHeight;
                 chart.Height = Math.Max(WorkbenchPixels(21), FontOf(9).Height + WorkbenchPixels(4)) * PortfolioStages.Length;
                 catalog.AutoScrollMinSize = new Size(0, catalog.Padding.Vertical + catalog.Controls.Cast<Control>().Sum(control => control.Height));
                 chart.Invalidate();
@@ -80,6 +87,22 @@ namespace DeskBox.UI
             catalog.Resize += delegate { sizeCatalog(); };
 
             var details = PortfolioPanel("项目详情与风险");
+            details.Name = "portfolio-details";
+            bool? showDetails = null;
+            bool detailsOpen = false;
+            Action arrange = null;
+            var inspector = Button("项目详情", () => { showDetails = !detailsOpen; arrange(); });
+            inspector.Name = "portfolio-details-toggle";
+            SetPageActions(page, Button("新建项目", AddProject, true), inspector);
+            arrange = delegate
+            {
+                detailsOpen = showDetails ?? columns.ClientSize.Width >= WorkbenchPixels(1010);
+                columns.ColumnStyles[0].Width = detailsOpen ? 64 : 100;
+                columns.ColumnStyles[1].Width = detailsOpen ? 36 : 0;
+                details.Visible = detailsOpen;
+                inspector.Text = detailsOpen ? "收起详情" : "项目详情";
+            };
+            columns.SizeChanged += delegate { arrange(); };
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             var name = PortfolioLabel("", 12, true, 36);
             var risk = PortfolioLabel("", 11, true, 32);
@@ -148,7 +171,6 @@ namespace DeskBox.UI
                         .IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
                 selected = visible.FirstOrDefault(project => selected != null && project.Id == selected.Id) ?? visible.FirstOrDefault();
                 table.ShowHeader = detailed;
-                sizeCatalog();
                 table.SetColumns(detailed ? new[] { "项目", "类型", "负责人", "项目总体进度", "交付" } : new[] { "项目", "编号 / 类型", "项目总体进度" },
                     detailed ? new[] { 270, 70, 105, 75, 115 } : new[] { 300, 220, 90 });
                 loading = true;
@@ -162,6 +184,7 @@ namespace DeskBox.UI
                     if (selected != null) table.SelectIndex(visible.IndexOf(selected));
                 }
                 finally { loading = false; }
+                sizeCatalog();
                 inspect();
             };
             table.SelectionChanged += delegate
@@ -177,6 +200,7 @@ namespace DeskBox.UI
 
             columns.Controls.Add(catalog, 0, 0);
             columns.Controls.Add(details, 1, 0);
+            arrange();
             var body = new Panel { Dock = DockStyle.Fill };
             body.Controls.Add(columns);
             body.Controls.Add(metrics);
