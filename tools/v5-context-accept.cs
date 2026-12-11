@@ -373,9 +373,18 @@ public static class V5ContextAcceptance
         scopes.SetCurrent(populatedProject == a.Id ? b.Id : a.Id);
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "0"),
             "switching projects replaces validation counts", true);
-        Check(!stageList.Visible && !flowToggle.Enabled && Find(workspace, "validation-stage-empty").Visible,
-            "empty project replaces the prior validation stages with its entry action");
-        scopes.SetCurrent(populatedProject);
+        Check(stageList.Visible && stageList.Rows[0].Cells[1] == scopes.Current.ValidationSteps[0].Percent.Value.ToString("0.#") + "%",
+            "a project without requirement records still displays its own saved stage progress");
+        var emptyValidation = scopes.Add("Uninitialized validation", Directory.CreateDirectory(Path.Combine(root, "Empty validation stages")).FullName, "PLC");
+        try
+        {
+            scopes.SetCurrent(emptyValidation.Id);
+            WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "0"),
+                "new project's empty validation ledger can be read", true);
+            Check(!stageList.Visible && !flowToggle.Enabled && Find(workspace, "validation-stage-empty").Visible,
+                "a project with no saved stages replaces the progress list with its entry action");
+        }
+        finally { scopes.SetCurrent(populatedProject); scopes.Remove(emptyValidation.Id); }
         WaitFor(() => validationLedger.Rows.Any(row => row.Cells[0] == "需求管理" && row.Cells[1] == "1"),
             "returning to the populated project restores its own ledger", true);
         UseDialog(Find(workspace, "validation-workbench-open"), "validation-workbench", panel =>
