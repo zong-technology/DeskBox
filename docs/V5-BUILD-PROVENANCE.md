@@ -276,3 +276,14 @@ Windows 工作流从 `32d959fe8de87ce0afb9de52f5496d09539225fc` 构建 `5.0.0-re
 | `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `d0491fb862a98202f3ea911094c05e24dff75a0bf1f5ed2294cada44622dc8a9` |
 | `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `0ce6a9c9d90e421bcbab475cd53399bee624f7e70bbf9694c1ab2943b843b088` |
 | `DeskBox-Windows-Setup` 外层 ZIP | `a135b59c82c883372a8ea7ee503ac189703ec0f1a5b22749efb145466fb06f6d` |
+
+## Alpha DBX-T02 验收构建
+
+Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df73522b1` 验证 PLC 需求草稿。此次仅作开发分支回归，构建保留 `5.0.0-recovery.r3.1` 版本字段，以源码与运行 ID 区分同名的历史候选。工作流的 publish 选项关闭。重新下载归档后核对 SHA256SUMS、清单中的受测提交，以及便携包内实际程序的字节哈希。[QA 构建归档](https://github.com/zong-technology/DeskBox/actions/runs/48784462134/artifacts/16522469705) · [操作与截图](RECOVERY-ACCEPTANCE.md#alpha-dbx-t02)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `500f88d48dd28048739bd6a42fb51f5b923dc129091379dcf68e06f25d6d51cf` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `ba0164d5dbdad820a58062b5bafc4b407ba980ef5521eafeee7333e8c7200407` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `7bbc1b7a00dc5865b899177ad0121c2e5f01ae07c81367f3b129166a8349fbf2` |
+| `DeskBox-Windows-Setup` 外层 ZIP | `c76b3aa0de2b512a4b6c75fc335c14f4910edcc091a6e88eaaf7dcca32299354` |

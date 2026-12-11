@@ -1,6 +1,6 @@
 # DeskBox 产品恢复路线
 
-DeskBox 面向自动化、系统和制药设备工程师，核心是可独立工作的 Windows 智能桌面和 AI 工程工作台。使用真实工程文件、当前项目和已授权工具完成日常操作。恢复分支的每个候选独立构建和回退。R3.1 后按产品负责人指令继续 Alpha 核心功能；以下 R0–R4 保留原恢复阶段的任务与证据。最终视觉已确认为共存的两种工作模式，Beta.1 冻结及选型、Beta.2 统一 UI、RC 实机验收依 V5.0 路线执行。[最终视觉基准](UI-DESIGN-V5/VISUAL-BASELINE.md) · [实施路线](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+DeskBox 面向自动化、系统和制药设备工程师，核心是可独立工作的 Windows 智能桌面和 AI 工程工作台。使用真实工程文件、当前项目和已授权工具完成日常操作。恢复分支的每个候选独立构建和回退。R3.1 后按产品负责人指令继续 Alpha 核心功能。以下 R0–R4 保留原恢复阶段的任务与证据。最终视觉已确认为共存的两种工作模式，Beta.1 冻结及选型、Beta.2 统一 UI、RC 实机验收依 V5.0 路线执行。[最终视觉基准](UI-DESIGN-V5/VISUAL-BASELINE.md) · [实施路线](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
 
 | 优先级 | 范围 | 恢复判据 |
 | --- | --- | --- |

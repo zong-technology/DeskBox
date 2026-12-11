@@ -22,9 +22,9 @@ UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设
 
 ## V5.0 设计归档与 Alpha 续作
 
-2026-12-11 核对远端开发提交 `46cbbdc`。产品负责人已确定专业工程工作空间与沉浸式 AI 指挥中心两种模式，原始 PNG 分别登记待补。架构核查记录了项目切换时 PLC 输入的生命周期、DCS 预览解码、命令路由和 Win32/DPI 等迁移障碍。当前按 Alpha 功能优先推进；Beta.1 冻结与实测选型，Beta.2 分批重构，RC 以原生证据验收。[设计索引](UI-DESIGN-V5/DESIGN-VISION.md) · [核查结果](UI-DESIGN-V5/ARCHITECTURE-REVIEW.md) · [交接](UI-DESIGN-V5/AGENT-HANDOFF.md)
+2026-12-11 核对远端开发提交 `46cbbdc`。产品负责人已确定专业工程工作空间与沉浸式 AI 指挥中心两种模式，原始 PNG 分别登记待补。架构核查记录了项目切换时 PLC 输入的生命周期、DCS 预览解码、命令路由和 Win32/DPI 等迁移障碍。当前按 Alpha 功能优先推进。Beta.1 冻结与实测选型，Beta.2 分批重构，RC 以原生证据验收。[设计索引](UI-DESIGN-V5/DESIGN-VISION.md) · [核查结果](UI-DESIGN-V5/ARCHITECTURE-REVIEW.md) · [交接](UI-DESIGN-V5/AGENT-HANDOFF.md)
 
-本轮 Alpha 增量处理 DBX-T02。PLC Studio 的未发送需求由当前桌面会话按项目 ID 与 AI 环境保存，项目切换重建视图后可继续编辑。显式保存沿用已有 JSON；工程绑定与批准随原有项目切换流程失效。[用户操作](UI-HANDOFF/USER-FLOWS.md) · [回归入口](../tools/v5-context-accept.cs)
+本轮 Alpha 增量处理 DBX-T02。PLC Studio 的未发送需求由当前桌面会话按项目 ID 与 AI 环境保存，项目切换重建视图后可继续编辑。显式保存沿用已有 JSON。工程绑定与批准随原有项目切换流程失效。[用户操作](UI-HANDOFF/USER-FLOWS.md) · [Windows 操作与截图](RECOVERY-ACCEPTANCE.md#alpha-dbx-t02)
 
 ## Recovery R0
 

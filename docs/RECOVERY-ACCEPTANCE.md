@@ -183,3 +183,23 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 实测操作包括保存导航偏好、恢复自动宽度、预览文件、保留 AI 输入草稿、查看项目详情、切换项目台账和阶段流程图。首次实测发现窄窗口的导航文字会被截断，随后调整了短标签宽度和滚动条占位。项目切换测试使用了三个工程，分别覆盖已有需求记录、需求为空但已有阶段进度、尚未录入阶段的情况。
 
 原生程序通过 138 项检查。另有 85 项检查覆盖安装、升级、回退和卸载。交付的便携 ZIP 解压后独立启动两次并正常退出。本批使用单屏 Windows 和合成工程数据。2K、4K、200% 缩放及跨显示器移动窗口仍待实机验证。候选安装器未签名。 [首次实测](https://github.com/zong-technology/DeskBox/actions/runs/48549181038) · [通过的 Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/48684228003) · [原图与日志](https://github.com/zong-technology/DeskBox/actions/runs/48684228003/artifacts/16474815829) · [安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/48684228003/artifacts/16474566014) · [哈希](V5-BUILD-PROVENANCE.md#recovery-r31-候选-sha-256)
+
+## Alpha DBX-T02
+
+受测源码 `1eee70bccb2a44be93883c0caa68239df73522b1`。本轮在隔离目录创建合成工程，使用实际 Windows 主窗口的项目选择器、PLC Studio 输入框和 AI 环境切换验证草稿。Linux 上使用 DeskBox.Build.csproj 交叉构建 .NET Framework 4.8 主程序，0 错误，5 个警告与基线相同。[Windows 运行](https://github.com/zong-technology/DeskBox/actions/runs/48784462134)
+
+| 操作 | 实际结果 |
+| --- | --- |
+| 在 B 打开离线资料并输入需求，切换到 A，在 A 输入不同的需求 | A 的输入框最初为空。返回 B 时仅出现 B 的文字，先前的工程快照和编程绑定均为空。 |
+| 在 B 切换本地与网络 AI 环境并分别输入，返回原环境，再返回 A | 两个环境各自保留输入。A 的需求恢复到可继续编辑的输入框。 |
+| 用同名项目、未绑定范围及旧格式文件检验应用服务 | 三个范围分别读取。清空草稿后旧文件字节一致，明确保存后新会话读取更新值。 |
+
+| 实测 Windows DPI | 工程上下文与 UI 回归 | 操作记录 |
+| --- | --- | --- |
+| 96 / 100% | 250 项通过，0 失败 | `context-accept-96.log` |
+| 120 / 125% | 252 项通过，0 失败 | `context-accept-120.log` |
+| 144 / 150% | 252 项通过，0 失败 | `context-accept-144.log` |
+
+三个日志均有以上草稿及项目隔离断言。已从 Windows 产物核对 150% 截图原件，窗口尺寸为 1920×1008，SHA-256 为 `0224815a5796a33107cb56c6f821756e2b537a6640f3814f23c2b923f537058b`。下方输入框显示恢复的 A 项文字，工程保持未加载、未绑定。该截图是 Alpha 功能证据，最终设计原图仍待补件。[原生截图](recovery-evidence/alpha-plc-requirement-restore-dpi144.png) · [三档原图与完整日志](https://github.com/zong-technology/DeskBox/actions/runs/48784462134/artifacts/16522815882) · [最终设计验收范围](UI-DESIGN-V5/UI-ACCEPTANCE-CRITERIA.md)
+
+本次 Windows 原生流水线已通过。安装、升级、回退和卸载 85 项通过，备份恢复 18 项通过。单显示器运行器在 200% 缩放报告不支持，175%、多屏及完整 Beta/RC 矩阵仍待相应环境验收。[安装回归](https://github.com/zong-technology/DeskBox/actions/runs/48784462134/artifacts/16522394934) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t02-验收构建)

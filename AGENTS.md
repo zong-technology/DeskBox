@@ -24,6 +24,6 @@
 
 ## V5.0 最终设计与当前阶段
 
-- 两张产品负责人确认的原图分别定义专业工程工作空间与沉浸式 AI 指挥中心，两种模式共用服务、数据及项目上下文。最终方向同时采用两图，变更须经负责人确认；禁止以传统后台、通用卡片仪表盘或常规三栏聊天布局替代。[设计索引](docs/UI-DESIGN-V5/DESIGN-VISION.md) · [原件登记](docs/UI-DESIGN-V5/references/README.md)
-- R3.1 之后依本轮授权继续 Alpha 核心功能开发，沿用 Recovery 的优先级、安全边界和回归证据。WinForms 与现有数据格式继续使用；基础 UI 须支持真实业务操作。历史 R1/R3 视觉评审已有阶段记录，全面 UI 重构安排在 Beta，技术栈迁移须先实测并获得确认。[阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+- 两张产品负责人确认的原图分别定义专业工程工作空间与沉浸式 AI 指挥中心，两种模式共用服务、数据及项目上下文。最终方向同时采用两图，变更须经负责人确认。禁止以传统后台、通用卡片仪表盘或常规三栏聊天布局替代。[设计索引](docs/UI-DESIGN-V5/DESIGN-VISION.md) · [原件登记](docs/UI-DESIGN-V5/references/README.md)
+- R3.1 之后依本轮授权继续 Alpha 核心功能开发，沿用 Recovery 的优先级、安全边界和回归证据。WinForms 与现有数据格式继续使用。基础 UI 须支持真实业务操作。历史 R1/R3 视觉评审已有阶段记录，全面 UI 重构安排在 Beta，技术栈迁移须先实测并获得确认。[阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
 - 核心业务、项目权限、工具批准和恢复规则放在可独立测试的服务中。UI 重构须保全已交付功能与用户数据，禁止将演示数据、虚假进度或模拟工具结果作为正式功能。每次业务变更同步维护 UI-HANDOFF 对应接口、状态和用例，按任务查阅详细规范。[交接索引](docs/UI-HANDOFF/PRODUCT-OVERVIEW.md) · [架构核查](docs/UI-DESIGN-V5/ARCHITECTURE-REVIEW.md)

@@ -1,6 +1,6 @@
 # DeskBox V5 分阶段开发
 
-Alpha 各阶段保留既有交付记录。R3.1 后继续在有效 Recovery 分支推进核心功能，基础界面随功能回归；Beta/RC 按最终双模式设计交付。[Recovery 路线](RECOVERY-ROADMAP.md) · [V5.0 实施路线](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+Alpha 各阶段保留既有交付记录。R3.1 后继续在有效 Recovery 分支推进核心功能，基础界面随功能回归。Beta/RC 按最终双模式设计交付。[Recovery 路线](RECOVERY-ROADMAP.md) · [V5.0 实施路线](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
 
 | 版本 | 工程范围 | 进入后续阶段的依据 |
 | --- | --- | --- |
