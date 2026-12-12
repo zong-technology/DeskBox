@@ -121,9 +121,12 @@ public static class DeskBoxInstallCapture {
     private static void SelectTab(IntPtr window, string id, string label) {
         var tab = Find(window, id, label);
         object pattern;
-        if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern)) ((SelectionItemPattern)pattern).Select();
-        else Click(tab);
-        Thread.Sleep(160);
+        if (tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out pattern)) {
+            var item = (SelectionItemPattern)pattern;
+            item.Select();
+            Thread.Sleep(160);
+            if (!item.Current.IsSelected) throw new InvalidOperationException("Installed tab did not activate: " + id);
+        } else Click(tab);
     }
     private static void EnterFileNames(IntPtr dialog, string input) {
         var fileName = AutomationElement.FromHandle(dialog).FindFirst(TreeScope.Descendants, new AndCondition(

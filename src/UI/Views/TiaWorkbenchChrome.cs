@@ -38,6 +38,7 @@ namespace DeskBox.UI.Views
 
     internal sealed class TiaWorkbenchTabs : TabControl
     {
+        private const int TcmSetCurFocus = 0x1300 + 48;
         internal Palette Colors = Palette.For("cyber", null);
 
         internal TiaWorkbenchTabs()
@@ -49,6 +50,26 @@ namespace DeskBox.UI.Views
             SizeMode = TabSizeMode.Fixed;
             Padding = new Point(0, 0);
             SelectedIndexChanged += delegate { Invalidate(); };
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            // UI Automation selects a native tab via TCM_SETCURFOCUS. TCS_BUTTONS
+            // only moves focus, so activate the corresponding WinForms page too.
+            if (m.Msg != TcmSetCurFocus || IsDisposed) return;
+            int index = m.WParam.ToInt32();
+            if (index >= 0 && index < TabCount && index != SelectedIndex) SelectedIndex = index;
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Handled || e.Modifiers != Keys.None || TabCount == 0) return;
+            if (e.KeyCode != Keys.Left && e.KeyCode != Keys.Right) return;
+            int step = e.KeyCode == Keys.Left ? -1 : 1;
+            SelectedIndex = (SelectedIndex + step + TabCount) % TabCount;
+            e.SuppressKeyPress = true;
         }
 
         internal void FitLabels()

@@ -1051,10 +1051,21 @@ public static class V5ContextAcceptance
                     !item.RectangleToScreen(item.ClientRectangle).IntersectsWith(input.RectangleToScreen(input.ClientRectangle))),
                     "PLC send, stop and additional actions fit their rows and stay outside the input at " + size);
                 if (size.Width == 1920) CaptureWindow(form, Path.Combine(output, "plc-legacy-tabs-dpi" + dpi + ".png"));
-                tabs.SelectedIndex = 5;
+                const uint TcmSetCurFocus = 0x1300 + 48;
+                SendMessage(tabs.Handle, TcmSetCurFocus, (IntPtr)5, IntPtr.Zero);
                 Pump();
-                Check(boxes.SequenceEqual(Enumerable.Range(0, tabs.TabCount).Select(tabs.GetTabRect)),
-                    "selecting engineering comparison preserves PLC tab positions at " + size);
+                Check(tabs.SelectedIndex == 5 && tabs.TabPages[5].Visible && !tabs.TabPages[0].Visible &&
+                    boxes.SequenceEqual(Enumerable.Range(0, tabs.TabCount).Select(tabs.GetTabRect)),
+                    "native focus selects engineering comparison without moving PLC tabs at " + size);
+                tabs.Focus();
+                Press(tabs, Keys.Right);
+                Pump();
+                Check(tabs.SelectedIndex == 6 && tabs.TabPages[6].Visible && !tabs.TabPages[5].Visible,
+                    "right arrow opens the visible validation page at " + size);
+                Press(tabs, Keys.Left);
+                Pump();
+                Check(tabs.SelectedIndex == 5 && tabs.TabPages[5].Visible && !tabs.TabPages[6].Visible,
+                    "left arrow returns to the comparison page at " + size);
                 tabs.SelectedIndex = 0;
             }
         }
