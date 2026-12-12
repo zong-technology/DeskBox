@@ -272,3 +272,20 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 原生程序 138 项、安装升级与回退 85 项通过。便携版独立启动、正常退出两次，测试配置保留。已核对安装和便携包校验值及启动回执。[构建来源](V5-BUILD-PROVENANCE.md#alpha-plc-硬件与拓扑验收构建)
 
 本轮为单屏 Windows Server 2025，实际显示器 1920×1080。2K、4K 请求返回 -2，200% 缩放不可用。175%、多屏和 Windows 10/11 工程电脑未覆盖。采用隔离的离线导出文件，未连接生产设备，未进行持证 TIA V20 实机验收。
+
+## Alpha Agent 执行回执
+
+2026-12-12，[Windows 运行 49042342479](https://github.com/zong-technology/DeskBox/actions/runs/49042342479) 对 `85f0a356c9b290ad51bbf871ec507fc3e82f10ef` 进行验收。工程场景在 96、120、144 DPI 分别通过 458、460、459 项，各 0 失败。其中逐档核对 48 项会话操作和 9 张新截图。十二个一级页面的深浅主题每种分别通过 96、97、98 项。[共 435 张原生截图和日志](https://github.com/zong-technology/DeskBox/actions/runs/49042342479/artifacts/16645627171) · [操作脚本](../tools/v5-context-accept.cs) · [构建来源](V5-BUILD-PROVENANCE.md#alpha-agent-执行回执验收构建)
+
+| 场景 | 验证结果 | Windows 运行截图 |
+| --- | --- | --- |
+| 停止本地计算 | 在本地计算步骤落盘后暂停测试线程。查看历史运行不能停止当前任务。刷新保留历史选中项。选回活动任务并用键盘停止，列表、详情和会话先显示请求，解除暂停后收到同一任务的取消终态。 | [运行中 · 125%](recovery-evidence/alpha-agent-live-dpi120.png) · [请求取消 · 150%](recovery-evidence/alpha-agent-stop-pending-dpi144.png) · [取消终态 · 150%](recovery-evidence/alpha-agent-stop-receipt-dpi144.png) |
+| 长名称和工具正文 | 滚动读到长模型名末字。按回车展开本机读取的隔离文本，翻页后按 End 可见第 180 行、末尾标记和下一条消息。会话保存长度仍有上限，超过时说明节选。 | [800×768 · 150%](recovery-evidence/alpha-agent-model-compact-dpi144.png) · [回执末行 · 150%](recovery-evidence/alpha-agent-long-receipt-dpi144.png) |
+| 会话设置 | 在 800、1366、1920 像素宽度检查按钮与提示的文字尺寸、相交区域、完整输入区在各级父容器中的可见范围。可滚至安全提示最后一行。 | [小窗口 · 150%](recovery-evidence/alpha-agent-options-800-dpi144.png) · [提示末尾 · 150%](recovery-evidence/alpha-agent-guidance-dpi144.png) · [宽窗口 · 125%](recovery-evidence/alpha-agent-options-1920-dpi120.png) |
+| 历史与草稿 | 打开历史自动收起窄窗设置，搜索文字与光标可见。草稿、回复末行和署名完整可读。返回设置后插入 OQ 提示，保留未选中文字并返回编辑框。 | [历史侧栏 · 150%](recovery-evidence/alpha-agent-history-compact-dpi144.png) |
+
+[首轮](https://github.com/zong-technology/DeskBox/actions/runs/49012565833)断言通过，复查截图发现停止请求未及时刷新列表行，窄窗底栏也有截断。[96 DPI 复测](https://github.com/zong-technology/DeskBox/actions/runs/49013369493)发现子控件触发重排后标签宽度被重置。[150% 复测](https://github.com/zong-technology/DeskBox/actions/runs/49014245775)发现设置挤占快捷键区域，125% 原图可见底部按钮被裁。改由父容器决定高度并按字体分配宽度。[下一轮](https://github.com/zong-technology/DeskBox/actions/runs/49015191955)确认按钮完整，150% 加侧栏后正文只剩 75–77 像素。最终在短窗优先保留完整回复末行、署名和至少两行输入，翻页保留上下文。超出视窗的长内容需滚动阅读。
+
+[无界面回归](../tools/v5-runtime-accept.cs)在回环 HTTP/SSE 和独立 stdio 测试服务上通过 97 项，包括拒绝、授权、部分失败、取消、MCP 回执和项目隔离。未使用外部模型、第三方生产服务或真实设备。原生程序通过 138 项，安装、升级和回退通过 85 项，解压便携包两次启动并正常退出，测试配置保留。
+
+环境为 Windows Server 2025 单屏 1920×1080。2K、4K 显示请求返回 -2，200% 不可用。175%、跨屏与 Windows 10/11 工程电脑尚待复测。以上均为 Alpha 运行记录，两张已确认设计图的[原件登记](UI-DESIGN-V5/references/README.md)单独维护。

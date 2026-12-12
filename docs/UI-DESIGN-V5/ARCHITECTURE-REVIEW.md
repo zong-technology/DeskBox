@@ -32,3 +32,5 @@ DBX-T01 的旧档案查找、项目匹配、指纹复核与人工归属放在 [T
 DBX-T05 将旧路线统一到现场工程目录。离线计算仍复用 [EngineeringTools](../../src/Engineering/EngineeringTools.cs)。分类选择、按项目暂存输入、验证预览编辑与布局仍由 WinForms 管理，关闭桌面后临时值失效。Beta 迁移时要让新的工作区模型接管未提交输入，明确选中分类、字段标识、内容修改状态与项目 ID，避免依赖控件创建顺序。
 
 [PLC 工作区标签](../../src/UI/Views/TiaWorkbenchChrome.cs)使用原生多行标签和自绘标题。Windows 在按钮样式下区分焦点与选中页。迁移时要同步键盘、辅助功能、可见正文和当前工程对象。用[安装版本操作](../../tools/DeskBoxInstallCapture.cs)核对页面切换及后续操作，单独设置控件的索引无法覆盖这条路径。
+
+DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunStatus.cs)从窗口文字中独立出来。[ChatService](../../src/Ai/ChatService.cs)校验历史读取范围和取消目标。执行记录与会话共用[状态文字和步骤格式](../../src/UI/AgentTaskText.cs)。[网关](../../src/Application/McpGateway.cs)的远端结果不确定性可以随步骤落盘。窗口仍负责跨线程刷新、焦点和可用空间。更换 UI 时按[已有信号](AI-INTERACTION.md)复用服务，补齐真实语音及规划事件后再呈现对应状态。

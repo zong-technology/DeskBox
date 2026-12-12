@@ -36,6 +36,8 @@ DBX-T05 已统一现场工程工具目录，保留量程、仪表、PLC / Modbus
 
 PLC Studio 已补充硬件与网络拓扑的自适应布局。机架按模块名留出空间，清单按当前资料测量列宽。工作区较窄时画布、清单和详情上下排列，选中连接后的端点操作保留在滚动区外。受测源码 `dcf490a` 的三档工程操作回归分别通过 409、411、410 项。1600×900 的实际点击及跳转已通过，安装回退和便携版已复测。[QA 构建](V5-BUILD-PROVENANCE.md#alpha-plc-硬件与拓扑验收构建) · [查看完整名称和路径](UI-HANDOFF/USER-FLOWS.md#plc-studio-硬件与拓扑) · [原生截图及实测范围](RECOVERY-ACCEPTANCE.md#alpha-plc-硬件与拓扑)
 
+Alpha 已补充 DBX-A02 执行回执。会话与执行记录区分取消请求、终态和远端结果未知。长工具回执支持键盘展开与翻页，短窗口优先留出完整回复末行和可编辑草稿。受测源码 `85f0a35` 在 96、120、144 DPI 下分别通过 458、460、459 项工程回归，回环 Agent / MCP 通过 97 项。[操作](UI-HANDOFF/USER-FLOWS.md#核对和停止-agent-任务) · [Windows 证据](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执) · [QA 包与校验](V5-BUILD-PROVENANCE.md#alpha-agent-执行回执验收构建)
+
 ## Recovery R0
 
 - 审查 V2.1、可取得的 V3 与 V4.0–V4.3 源码和证据、V5 alpha.1–6.4。共登记 28 项，高 15 项、中 13 项。 [审查](RECOVERY-AUDIT.md) · [新旧功能](RECOVERY-FUNCTION-MATRIX.md)

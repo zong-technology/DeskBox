@@ -6,6 +6,9 @@
 | --- | --- | --- |
 | `ChatService.SetProjectContext(ProjectContext)` | 已选中的工程快照 | 选中该工程最近会话。权限或范围变化时取消旧运行，清除会话临时文件和目录授权。 |
 | `ChatService.Send(string)`、`Regenerate()`、`Cancel()` | 当前会话消息或活动操作 | 会话通过 Changed、MessageDelta、StatusChanged 反馈。忙时拒绝第二个文本请求。 |
+| `ChatService.LatestProjectTask`、`ActiveTask`、`ReadAgentTask`、`ListAgentTasks` | 运行快照、指定回执或当前项目历史 | LatestProjectTask 受当前工程和环境限制。ActiveTask 再限定到选中会话。单条读取校验会话，跨项目或环境查询返回空值或空列表。 |
+| `ChatService.CanCancelAgentTask`、`TryCancelAgentTask` | 选中的 AgentTask | 服务再次核对工程、AI 环境、会话、活动任务 ID 和状态。仅向对应操作发取消请求。返回 true 表示请求已发出，最终结果仍以任务回执为准。 |
+| [AgentRunStatus.Phase](../../src/Application/AgentRunStatus.cs) | AgentTask 和该次运行的取消请求标志 | 按已落盘的任务及最近步骤判断可见阶段。已知终态优先。无可确认步骤时沿用运行中或未知，禁止从对话文字推断。 |
 | `AgentRuntime.Run(AgentRunRequest, CancellationToken, …)` | Text、SessionId、Project、Provider、Model、ToolRounds、可选 BuildPrompt / CreateToolContext / ConfirmTool | AgentTask、步骤记录、状态与文本回调。未传工具上下文时仅有直接文本及受限的本地工具。BuildPrompt 会在每轮模型请求前重建。持久化失败向调用方抛出。 |
 | `AgentRuntime.ProbeModel(AiProvider, CancellationToken)` | 模型服务商快照与取消令牌 | ModelProbe。以一个短流式请求检测文本增量和终止帧。未检测能力保持未知。 |
 | `AgentTaskStore.List(projectId, environment, limit)` | 工程 ID 或空字符串、`network` / `local`、1–100 条 | 最近 AgentTask。读原文件失败时读上一快照，恢复待运行记录为中断。 |
@@ -51,7 +54,7 @@
 | `CommunicationService.Compare / Locate / Export / DecodeFloat / Restore` | 比较两个同项目版本 ID，按点位 ID 定位校验来源。导出只创建新文件。解码使用手工输入，恢复应用到当前项目并保留损坏原件。 [通信字段与状态](../V5-ALPHA5-COMMUNICATION.md) |
 | `HistorianService.Preview / Analyze / InspectConfiguration` | 当前项目目录内的文件、分隔符、表头、编码、显式字段和时区。输出含 SHA-256 的原始行、质量统计、诊断、实际趋势样本或 UFL 声明，均响应取消。 |
 | `HistorianService.Locate / Export` | 来源定位校验项目归属和哈希。报告原子创建，保留时间和列映射，已有文件触发错误。 [统计及错误范围](../V5-ALPHA5-HISTORIAN.md) |
-| `KnowledgeSearchService.Search(project, root, query, limit, cancellation)` / `Search(..., cursor, cancellation)` | 已选工程上下文、工程内根目录、1–256 字符查询、1–300 命中上限、不透明可选续页令牌及取消令牌 | 本机解析器返回绑定 ProjectId 的 `KnowledgeSearchOutcome`：本批扫描数、`Incomplete`、`HitsTruncated`、`NextCursor`、命中、来源定位、摘录、SHA-256 和逐文件错误。每批最多扫描100份文档、每份最多3个定位，工作台请求300位置以保全该批结果。若命中截断则不提供续页游标；应增大上限从头重查。应用层令牌绑定项目、根目录、查询及嵌套项目范围，UI 原样传回；迟到批次仍需由 UI 核对 `SameScope`。不调用模型、不写业务数据。 |
+| `KnowledgeSearchService.Search(project, root, query, limit, cancellation)` / `Search(..., cursor, cancellation)` | 接收工程上下文、工程内根目录、1–256 字符查询、1–300 命中上限、可选续页令牌及取消令牌。本地解析器返回绑定 ProjectId 的 `KnowledgeSearchOutcome`，含本批扫描数、`Incomplete`、`HitsTruncated`、`NextCursor`、命中、来源定位、摘录、SHA-256 和逐文件错误。每批最多扫描 100 份文档，每份最多 3 个定位。工作台请求 300 个位置以保全该批结果。若命中截断则不提供续页游标，应增大上限从头重查。令牌绑定项目、根目录、查询及嵌套项目范围，UI 原样传回。迟到的批次仍需核对 `SameScope`。检索不调用模型、不写业务数据。 |
 | `ValidationService.CaptureSource(project, path, location, version, token, type)` | 从工程授权路径获取 SHA-256、相对路径、版本和位置。 |
 | `ValidationService.RecordExecution` | 记录人工测试执行或复验，验证用例及步骤版本，保留旧执行。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |

@@ -33,6 +33,20 @@ AI 运行数应来自有权查看的活动任务。项目里程碑、验证覆�
 
 Alpha 的 `AgentTask.State` 已有 `running`、`awaiting_approval`、`succeeded`、`failed`、`cancelled`、`partial`。读取异常中止的旧运行可得到 `interrupted`。部分失败、中断、远端执行结果未知须独立显示，保留成功与失败步骤各自的回执。能力未探测时标为未知。服务恢复后重新读取任务状态，用户主动重试前重新核验授权。[Runtime](../../src/Application/AgentRuntime.cs) · [记录读取](../../src/Data/AgentTaskStore.cs) · [现有事件](../UI-HANDOFF/EVENTS.md)
 
+## Alpha 已接入的信号
+
+[AgentRunStatus](../../src/Application/AgentRunStatus.cs) 给现有工程会话和执行记录提供同一套运行阶段判断。下表是当前数据能支持的范围。Beta 需要的更细粒度信号仍须由各自服务提供。
+
+| 当前记录 | 可以呈现的内容 |
+| --- | --- |
+| `attachment.read`、`local.search` 正在进行 | 附件读取或文件名检索。附件的当前位置按输入顺序推进，成功数由读取结果决定。 |
+| `model.stream`、`tool.call` 正在进行 | 显示模型请求或正在处理工具请求。模型请求不能证明已经开始规划、分析。工具请求也不能证明已获批准或已送达。 |
+| `local.tool`、`awaiting_approval` | 分别显示本地工具步骤和等待人工决定。 |
+| 取消请求、已保存的终态 | 请求阶段禁用重复停止，收到终态再更新结论。已记录的完成、失败、部分完成、取消和中断均优先于取消请求。 |
+| `AgentStep.ReceiptId`、`McpOutcomeUnknown` | 按 ID 关联真实网关回执。若远端结果未知，需核对服务端，禁止自动重发。旧记录缺少该标志时保留原始依据。 |
+
+未取得运行快照时保持未知或显示读取状态。语音输入、离线、需求解析、任务规划和结果分析各自需要真实事件。现有会话视图与执行记录的联动范围见[事件](../UI-HANDOFF/EVENTS.md)和[用户流程](../UI-HANDOFF/USER-FLOWS.md#核对和停止-agent-任务)。
+
 ## 权限与工业边界
 
 - 从当前项目、对象、文件或选区提交时，服务重新核验项目隔离、文件范围、工具授权与人工决定。项目或 AI 环境变更后取消旧请求，阻止迟到结果写入新视图。语音或拖入资料不授予额外权限。
