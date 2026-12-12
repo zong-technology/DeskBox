@@ -26,6 +26,7 @@ namespace DeskBox.UI.Views
             AccessibleName = "网络拓扑画布";
             Dock = DockStyle.Fill;
             AutoScroll = true;
+            SizeChanged += delegate { if (nodes.Count != 0) PositionNodes(); };
             drawing.Paint += DrawConnections;
             empty.Text = "未读取到可绘制的连接";
             Controls.Add(drawing);
@@ -77,10 +78,13 @@ namespace DeskBox.UI.Views
 
         private void PositionNodes()
         {
-            const int columns = 3;
             int stepX = TiaWorkbenchStyle.Pixels(this, 162) * percent / 100;
             int stepY = TiaWorkbenchStyle.Pixels(this, 90) * percent / 100;
             int pad = TiaWorkbenchStyle.Pixels(this, 14);
+            foreach (var node in nodes.Values)
+                stepX = Math.Max(stepX, TextRenderer.MeasureText(node.Text, node.Font, Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + 2 * pad);
+            int columns = Math.Max(1, Math.Min(3, (Width - pad - SystemInformation.VerticalScrollBarWidth) / stepX));
             int index = 0;
             drawing.SuspendLayout();
             foreach (var node in nodes.Values)

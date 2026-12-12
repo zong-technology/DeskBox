@@ -19,6 +19,7 @@ namespace DeskBox.UI.Views
         private TableLayoutPanel referenceSplit;
         private bool shortWindow, projectActionsExpanded, readingReferences, composingRequirement, editorToolsOpen;
         private event Action<bool> ShortLayoutChanged;
+        private event Action HardwareLoaded;
         private int selectedOutput;
         private DarkButton[] outputTabs;
         private RichTextBox history, validationSummary, blockDetails;
@@ -538,16 +539,41 @@ namespace DeskBox.UI.Views
             history.AppendText(DateTime.Now.ToString("HH:mm:ss") + "   " + action + Environment.NewLine);
         }
 
+        // Measure the bounded inventory once per import. Resizing only stretches
+        // the last column and never drops the part of a path that identifies it.
+        private static int MeasureAssetColumns(ListView list)
+        {
+            int gap = TiaWorkbenchStyle.Pixels(list, 14);
+            const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+            for (int i = 0; i < list.Columns.Count; i++)
+            {
+                var column = list.Columns[i];
+                int width = list.Items.Cast<ListViewItem>().Select(row => row.SubItems[i].Text)
+                    .Concat(new[] { column.Text }).Distinct(StringComparer.Ordinal)
+                    .Max(text => TextRenderer.MeasureText(text, list.Font, Size.Empty, flags).Width) + gap;
+                if (i == list.Columns.Count - 1) return width;
+                column.Width = width;
+            }
+            return 0;
+        }
+
         private void StyleDetails(ListView list, bool fitLast = true)
         {
             var finalColumn = list.Columns[list.Columns.Count - 1];
             int minimumWidth = finalColumn.Width;
-            if (fitLast) list.ClientSizeChanged += delegate
+            Action fit = delegate
             {
                 int otherColumns = list.Columns.Cast<ColumnHeader>().Take(list.Columns.Count - 1).Sum(column => column.Width);
                 int width = Math.Max(minimumWidth, list.ClientSize.Width - otherColumns - SystemInformation.VerticalScrollBarWidth);
                 if (finalColumn.Width != width) finalColumn.Width = width;
             };
+            if (fitLast) list.ClientSizeChanged += delegate { fit(); };
+            if (list == hardwareInventory || list == networkLinks)
+                HardwareLoaded += delegate
+                {
+                    minimumWidth = MeasureAssetColumns(list);
+                    fit();
+                };
             list.OwnerDraw = true;
             if (fitLast) list.Font = UiKit.CachedFont("Microsoft YaHei UI", 10.5f, FontStyle.Regular);
             list.DrawColumnHeader += delegate(object sender, DrawListViewColumnHeaderEventArgs e)

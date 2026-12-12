@@ -341,7 +341,17 @@ namespace DeskBox.UI.Views
             panel.Controls.Add(WithHeading("硬件清单", hardwareInventory), 0, 1);
             panel.Controls.Add(WithHeading("设备属性", hardware), 1, 1);
             hardware.Text = "加载含硬件数据的工程或 CAx AML 后，可选择槽位与模块查看属性。";
-            return panel;
+            return ScrollAssetPanel(panel);
+        }
+
+        private Control ScrollAssetPanel(TableLayoutPanel panel)
+        {
+            // Keep the lower list or endpoint details reachable below the rack
+            // even when the output pane leaves less than one row of space.
+            var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true,
+                AutoScrollMinSize = new Size(0, TiaWorkbenchStyle.Pixels(this, 290)) };
+            viewport.Controls.Add(panel);
+            return viewport;
         }
 
         private Control WithHeading(string title, Control content, bool hideHeadingWhenShort = false)
@@ -417,8 +427,8 @@ namespace DeskBox.UI.Views
             var canvas = new Panel { Dock = DockStyle.Fill };
             canvas.Controls.AddRange(new Control[] { topologyCanvas, zoom });
             var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
             panel.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
             panel.Controls.Add(canvas, 0, 0);
@@ -430,7 +440,7 @@ namespace DeskBox.UI.Views
             panel.Controls.Add(details, 0, 1);
             panel.SetColumnSpan(details, 2);
             topology.Text = "载入包含端点和连线的 CAx AML，可在画布或清单中定位设备。";
-            return panel;
+            return ScrollAssetPanel(panel);
         }
 
         private void ShowNetworkEndpoint(DarkButton button, PlcObject endpoint)
@@ -442,7 +452,7 @@ namespace DeskBox.UI.Views
             button.Tag = owner;
             button.Visible = endpoint != null;
             button.Enabled = owner != null;
-            button.Text = endpoint == null ? "" : endpoint.Scope + " / " + endpoint.Name;
+            button.Text = endpoint == null ? "" : endpoint.Name;
             button.AccessibleDescription = owner == null ? "未找到端点所属硬件。" : "定位 " + owner.Name + " · " + endpoint.Source;
         }
         private Control BuildReferencePanel()
@@ -527,6 +537,7 @@ namespace DeskBox.UI.Views
                     { Tag = Tuple.Create(link, a, b) });
             }
             networkLinks.EndUpdate();
+            HardwareLoaded();
             topologyCanvas.LoadNetwork(assets, value.TopologyLinks);
             topology.Text = (value.TopologyLinks.Count == 0 ? "当前资料未提供可解析的端点连接。可加载含拓扑的 Siemens CAx AML。" :
                 "已解析 " + value.TopologyLinks.Count + " 条连接。选择一条查看端点与来源，列表最多显示前 2000 条。") +

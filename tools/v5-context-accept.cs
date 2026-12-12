@@ -503,6 +503,7 @@ public static class V5ContextAcceptance
             Check(list.Items[0].SubItems[1].Text == "A_Review", "PLC structured view links current export and preserves block name");
             CaptureWindow(panel, Path.Combine(output, "plc-export-source-dpi" + dpi + ".png"));
         });
+        VerifyPlcAssetText(form, newTia, output, dpi);
         VerifyBoundPlcWorkspace(form, newTia, output, dpi);
         new TagCenter().Save(scopes.Context, new EngineeringTag
             { TagName = "A-MANUAL", SystemId = "PLC-A", DataType = "Bool" }, 0, CancellationToken.None);
@@ -1139,6 +1140,73 @@ public static class V5ContextAcceptance
         if (expand) { Press(more, Keys.Enter); Pump(); }
         Check(requirement.Text == before && Field(view, "savedJob") == null && Field(view, "programmingTarget") == null,
             "read-only legacy TIA review does not replace current input, approve a job or restore a target");
+    }
+
+    private static void VerifyPlcAssetText(MainForm form, TiaEngineerView view, string output, uint dpi)
+    {
+        var previous = form.Bounds;
+        string source = Path.Combine(a.Root, "导出测试_机架与端点.aml");
+        const string module = "Unpositioned module 末位";
+        const string port = "CommunicationPort_末位";
+        const string role = "<SupportedRoleClass RefRoleClassPath='AutomationProjectConfigurationRoleClassLib/";
+        File.WriteAllText(source, "<CAEXFile><InstanceHierarchy><InternalElement Name='测试机架'>" + role + "Device'/>" +
+            "<InternalElement Name='" + module + "'>" + role + "DeviceItem'/>" +
+            "<InternalElement ID='a' Name='" + port + "'>" + role + "CommunicationPort'/><ExternalInterface Name='P'/></InternalElement>" +
+            "</InternalElement></InternalElement><InternalElement ID='b' Name='Port B'>" + role +
+            "CommunicationPort'/><ExternalInterface Name='P'/></InternalElement>" +
+            "<InternalLink RefPartnerSideA='a:P' RefPartnerSideB='b:P'/></InstanceHierarchy></CAEXFile>");
+        var hardware = (ListView)Field(view, "hardwareInventory");
+        var network = (ListView)Field(view, "networkLinks");
+        var tabs = (TabControl)Field(view, "tabs");
+        try
+        {
+            view.LoadExports(new[] { source });
+            WaitFor(() => network.Items.Count == 1 && Field(view, "operation") == null, "offline rack and endpoint sample", true);
+            foreach (var size in new[] { new Size(1920, 1008), new Size(1366, 768) })
+            {
+                form.Bounds = new Rectangle(Point.Empty, size);
+                tabs.SelectedIndex = 2;
+                Pump();
+                var slot = Descendants((Control)Field(view, "rack")).OfType<Button>().Single();
+                Check(slot.Text.EndsWith(module) && !slot.AutoEllipsis && slot.Width >= TextRenderer.MeasureText(module, slot.Font).Width &&
+                    slot.Height >= 2 * slot.Font.Height, "rack slot fits the complete imported module name at " + size);
+                slot.PerformClick();
+                Pump();
+                Check(hardware.SelectedItems.Count == 1 && hardware.SelectedItems[0].Text == module &&
+                    ((RichTextBox)Field(view, "hardware")).Text.Contains(Path.GetFileName(source)),
+                    "rack selection keeps the full name and source details at " + size);
+                CheckAssetColumns(hardware, size);
+                CaptureWindow(form, Path.Combine(output, "plc-rack-" + size.Width + "-dpi" + dpi + ".png"));
+                tabs.SelectedIndex = 3;
+                Pump();
+                CheckAssetColumns(network, size);
+                var nodes = Descendants(Find(view, "tia-topology-canvas")).OfType<DarkButton>().ToArray();
+                Check(nodes.Length == 2 && nodes.All(node => node.Width >= TextRenderer.MeasureText(node.Text, node.Font).Width) &&
+                    !nodes[0].Bounds.IntersectsWith(nodes[1].Bounds), "topology nodes fit endpoint names without overlap at " + size);
+                network.Items[0].Selected = true;
+                Pump();
+                Check(network.Items[0].SubItems[1].Text.EndsWith(port) &&
+                    ((RichTextBox)Field(view, "topology")).Text.Contains(module + " / " + port),
+                    "selecting a connection shows the complete endpoint path at " + size);
+                CaptureWindow(form, Path.Combine(output, "plc-topology-" + size.Width + "-dpi" + dpi + ".png"));
+            }
+        }
+        catch
+        {
+            CaptureWindow(form, Path.Combine(output, "plc-assets-failure-dpi" + dpi + ".png"));
+            throw;
+        }
+        finally { form.Bounds = previous; Pump(); }
+    }
+
+    private static void CheckAssetColumns(ListView list, Size size)
+    {
+        Check(list.Visible && list.ClientSize.Height >= list.Font.Height * 2 &&
+            list.Columns.Cast<ColumnHeader>().All(column =>
+                list.Items.Cast<ListViewItem>().Select(item => item.SubItems[column.Index].Text)
+                .Concat(new[] { column.Text }).All(text => column.Width >= 8 +
+                    TextRenderer.MeasureText(text, list.Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width)),
+            list.AccessibleName + " shows complete column headings and values at " + size);
     }
 
     private static void VerifyBoundPlcWorkspace(MainForm form, TiaEngineerView view, string output, uint dpi)

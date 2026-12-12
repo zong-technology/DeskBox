@@ -83,9 +83,10 @@ namespace DeskBox.UI.Views
                 foreach (var item in slots)
                 {
                     var title = item.Slot.Length == 0 ? "未记录槽位" : "槽位 " + item.Slot;
-                    var card = new Button { Text = title + "\r\n" + item.Name, Width = TiaWorkbenchStyle.Pixels(this, 112), Height = TiaWorkbenchStyle.Pixels(this, 62),
+                    var card = new Button { Text = title + "\r\n" + item.Name, AutoSize = true,
+                        MinimumSize = new Size(TiaWorkbenchStyle.Pixels(this, 112), TiaWorkbenchStyle.Pixels(this, 62)),
                         Margin = new Padding(0, 2, 5, 0), FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false, UseMnemonic = false,
-                        AutoEllipsis = true, AccessibleName = title + " · " + item.Name, AccessibleDescription = item.Source, Tag = item };
+                        AccessibleName = title + " · " + item.Name, AccessibleDescription = item.Source, Tag = item };
                     card.Click += delegate { NotifySelection(item); };
                     modules.Controls.Add(card);
                 }
