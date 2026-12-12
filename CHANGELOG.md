@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- PLC Studio 根据导出资料里的模块名称和端点路径调整机架按钮、清单列宽和拓扑节点。较短的窗口可滚动到设备清单和端点详情。[操作说明](docs/UI-HANDOFF/USER-FLOWS.md#plc-studio-硬件与拓扑)
+
 - PLC Studio 的七个标签按文字宽度换行，选中后保留原位置。左右键和 Windows 辅助功能可切换页面。需求区的发送、停止和更多操作各自留出完整空间。[验收记录](docs/RECOVERY-ACCEPTANCE.md#alpha-dbx-t05)
 
 - “现场工程 → 工程工具”统一了量程、仪表、PLC / Modbus、通信诊断和验证模板的入口。小窗口按宽度换行，调整尺寸保留输入，切换项目隔离临时计算值和验证文档。[操作说明](docs/UI-HANDOFF/USER-FLOWS.md#现场工程工具)

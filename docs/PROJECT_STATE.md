@@ -32,6 +32,8 @@ DBX-T01 已在 PLC Studio 提供“旧版记录”。原始需求文本保留在
 
 DBX-T05 已统一现场工程工具目录，保留量程、仪表、PLC / Modbus、通信诊断、验证记录和软件启动入口。调整窗口保留输入，未导出内容在本次会话中按项目隔离。PLC Studio 的七个标签可分行显示，支持左右键和 Windows 辅助功能切页。受测源码 `88ac978` 在 96、120、144 DPI 下分别通过 387、389、388 项工程回归。安装版核对了六页实际内容。沿用版本字段 `5.0.0-recovery.r3.1`，仅生成 QA 包。[操作](UI-HANDOFF/USER-FLOWS.md#现场工程工具) · [截图及范围](RECOVERY-ACCEPTANCE.md#alpha-dbx-t05) · [构建](V5-BUILD-PROVENANCE.md#alpha-dbx-t05-验收构建)
 
+PLC Studio 已补充硬件与网络拓扑的自适应布局。机架按模块名留出空间，清单按当前资料测量列宽。工作区较窄时画布、清单和详情上下排列，选中连接后的端点操作保留在滚动区外。受测源码 `dcf490a` 的三档工程操作回归分别通过 409、411、410 项。1600×900 的实际点击及跳转已通过，安装回退和便携版已复测。[QA 构建](V5-BUILD-PROVENANCE.md#alpha-plc-硬件与拓扑验收构建) · [查看完整名称和路径](UI-HANDOFF/USER-FLOWS.md#plc-studio-硬件与拓扑) · [原生截图及实测范围](RECOVERY-ACCEPTANCE.md#alpha-plc-硬件与拓扑)
+
 ## Recovery R0
 
 - 审查 V2.1、可取得的 V3 与 V4.0–V4.3 源码和证据、V5 alpha.1–6.4。共登记 28 项，高 15 项、中 13 项。 [审查](RECOVERY-AUDIT.md) · [新旧功能](RECOVERY-FUNCTION-MATRIX.md)

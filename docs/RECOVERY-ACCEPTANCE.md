@@ -251,6 +251,24 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 
 三次未通过的运行保留在记录中。[首次](https://github.com/zong-technology/DeskBox/actions/runs/48992145595)在 Enter 抬起前释放了导航按钮，改为复用同组控件。[第二次](https://github.com/zong-technology/DeskBox/actions/runs/48992601093)在窗口缩小时保留了旧滚动宽度，改为按可见区域重新计算。[第三次](https://github.com/zong-technology/DeskBox/actions/runs/48993241386)发现多行标签只移动原生焦点，安装版仍停在“程序分析”。补上焦点到选中页的同步，并分别在[操作回归](../tools/v5-context-accept.cs)和[安装版回归](../tools/DeskBoxInstallCapture.cs)检查选中状态。
 
-最终安装版加载标记为测试资料的五份导出，逐页核对程序分析、硬件组态、网络拓扑、变量管理、工程对比和测试验证。六张 1920×1080 截图分别显示对应内容。静态检查、等待批准的行差异和未运行的仿真分别展示。仍可见机架模块名和表格长路径被省略，另行跟进。原生程序 138 项、安装与升级回退 85 项通过。便携版两次独立启动、正常退出并保留原有配置。[安装操作及截图](https://github.com/zong-technology/DeskBox/actions/runs/48994246005/artifacts/16624877968) · [安装器和便携包校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t05-验收构建)
+最终安装版加载标记为测试资料的五份导出，逐页核对程序分析、硬件组态、网络拓扑、变量管理、工程对比和测试验证。六张 1920×1080 截图分别显示对应内容。静态检查、等待批准的行差异和未运行的仿真分别展示。该版本仍可见机架模块名和表格长路径被省略，[后续复测](#alpha-plc-硬件与拓扑)记录了修复情况。原生程序 138 项、安装与升级回退 85 项通过。便携版两次独立启动、正常退出并保留原有配置。[安装操作及截图](https://github.com/zong-technology/DeskBox/actions/runs/48994246005/artifacts/16624877968) · [安装器和便携包校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t05-验收构建)
 
 本次使用单屏 Windows Server 2025，实际屏幕 1920×1080。2K、4K 请求均返回 -2，200% 缩放不可用。175%、多屏、Windows 10/11 工程机、持证 TIA V20 和真实工程升级待验。仅使用隔离数据和离线导出，未执行现场网络诊断、连接生产设备或批准工程变更。
+
+## Alpha PLC 硬件与拓扑
+
+2026-12-12 在 [Windows 运行 49009880538](https://github.com/zong-technology/DeskBox/actions/runs/49009880538) 核对 `dcf490a9d502b0e1ec0cf4476a92e54a0cdae644`。工程上下文和交互在 96、120、144 DPI 分别通过 409、411、410 项，各 0 失败。每档包括 22 项硬件与拓扑检查，以及 8 张机架、拓扑和滚动后详情的原始截图。十二个一级页面分深色和浅色主题复测，每种主题在三档分别通过 96、97、98 项。[完整的 408 张截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/49009880538/artifacts/16631663719) · [原生交互用例](../tools/v5-context-accept.cs)
+
+| 场景 | 操作结果 | Windows 原始截图 |
+| --- | --- | --- |
+| 机架和清单 | 导入隔离的 CAx AML。未登记槽位的模块名称保留中文末字。选中后清单和设备属性指向同一模块。滚动到来源文件名最后一个字符，核对它在正文和外层可见区域以内。 | [1366×768 · 125%](recovery-evidence/alpha-plc-rack-1366-dpi120.png) · [属性 · 150%](recovery-evidence/alpha-plc-rack-details-1366-dpi144.png) |
+| 宽工作区 | 画布与清单并排显示，清单按实际标题和每列内容分配宽度。超宽表格和工程树可水平滚动，完整端点路径也可在详情中阅读。 | [1920×1008 · 100%](recovery-evidence/alpha-plc-topology-1920-dpi96.png) |
+| 窄工作区 | 画布、清单、详情上下排列。选中连接后，长节点名仍在画布和外层可见区内，两个端点按钮互不遮挡。滚动到完整端点路径的最后一个字符，两个按钮的屏幕位置不变。 | [1366×768 · 150%](recovery-evidence/alpha-plc-topology-1366-dpi144.png) · [滚动后 · 150%](recovery-evidence/alpha-plc-topology-details-1366-dpi144.png) |
+
+[首轮](https://github.com/zong-technology/DeskBox/actions/runs/48995765560)通过控件边界检查。复看原图发现窄画布仍会裁去部分节点，补充按视窗宽度分行、上下布局和可见区检查。[第二轮](https://github.com/zong-technology/DeskBox/actions/runs/48996576514)在 1600×900 用鼠标点击端点 A，命中了下方的输出框。定位操作随后移到滚动区外，原有[鼠标命中及跳转用例](../tools/tia-engineer-accept.cs)保留。
+
+最终复测在 1600×900 用鼠标点选端点 A，成功定位到导出记录中的所属硬件。返回拓扑后连接选择仍在。无归属的子网端点保留来源并禁用跳转。1920×1080 的安装版重新载入五份隔离测试文件，原来显示省略号的模块名称、所属设备和端点路径均已展开。来源列很长时仍需水平滚动或选中后看详情。[安装版机架](recovery-evidence/alpha-installed-tia-hardware.png) · [安装版拓扑](recovery-evidence/alpha-installed-tia-topology.png) · [鼠标交互日志](https://github.com/zong-technology/DeskBox/actions/runs/49009880538/job/150746190539)
+
+原生程序 138 项、安装升级与回退 85 项通过。便携版独立启动、正常退出两次，测试配置保留。已核对安装和便携包校验值及启动回执。[构建来源](V5-BUILD-PROVENANCE.md#alpha-plc-硬件与拓扑验收构建)
+
+本轮为单屏 Windows Server 2025，实际显示器 1920×1080。2K、4K 请求返回 -2，200% 缩放不可用。175%、多屏和 Windows 10/11 工程电脑未覆盖。采用隔离的离线导出文件，未连接生产设备，未进行持证 TIA V20 实机验收。
