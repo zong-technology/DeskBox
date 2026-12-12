@@ -624,7 +624,7 @@ public static class V5ContextAcceptance
             WaitFor(() => source.Text.Contains("原文换行校验结束"), "manual DCS encoding reloads original text", true);
             string decoded = source.Text;
             Check(!files.Visible && source.Visible && source.WordWrap && source.ReadOnly && back.Visible &&
-                caption.Text.StartsWith(name) && caption.Text.Contains("gb18030") && caption.Text.Contains("1–5"),
+                caption.Text.StartsWith(name) && caption.Text.IndexOf("GB18030", StringComparison.OrdinalIgnoreCase) >= 0 && caption.Text.Contains("1–5"),
                 "compact source displays real encoding, complete filename and physical line range");
             Check(source.GetPositionFromCharIndex(decoded.IndexOf("原文换行校验结束", StringComparison.Ordinal)).Y >
                 source.GetPositionFromCharIndex(0).Y && source.Top >= caption.Bottom &&
