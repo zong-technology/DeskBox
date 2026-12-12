@@ -4,8 +4,6 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using DeskBox.Core;
 using DeskBox.Engineering;
@@ -476,111 +474,6 @@ namespace DeskBox.UI
                 dialog.Controls.Add(footer);
                 dialog.Controls.Add(status);
                 dialog.ShowDialog(this);
-            }
-        }
-
-        private Control BuildDcsStudio()
-        {
-            var page = Page("DCS Studio", "DeltaV 项目导出资料 · 本地只读预览");
-            var toolbar = Toolbar();
-            toolbar.Controls.Add(Button("设置资料目录", () => Navigate("project-context"), true, 142));
-            toolbar.Controls.Add(Button("启动 DeltaV", () => LaunchEngineeringTool("DeltaV"), false, 130));
-            toolbar.Controls.Add(Button("刷新索引", () => FileIndex.Instance.Rebuild(), false, 114));
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 61));
-            var documentList = List(new[] { "导出资料", "修改时间" }, new[] { 240, 160 });
-            documentList.Name = "dcs-project-files";
-            var analyze = Button("解析与比较…", () =>
-            {
-                var selectedRow = documentList.SelectedRow;
-                var chosen = selectedRow == null ? null : selectedRow.Tag as string;
-                if (chosen != null && !string.Equals(Path.GetExtension(chosen), ".fhx", StringComparison.OrdinalIgnoreCase)) chosen = null;
-                EngineeringDataForm.Open(FindForm(), () => _projects.Context, chosen, "DCS Studio");
-            }, true, 139);
-            analyze.Name = "dcs-structured-analysis";
-            toolbar.Controls.Add(analyze);
-            var historian = Button("PI/UFL 分析…", () =>
-            {
-                var selected = documentList.SelectedRow;
-                var file = selected == null ? null : selected.Tag as string;
-                if (file != null && !new[] { ".csv", ".tsv", ".dat", ".ufl", ".ini" }.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase))
-                    file = null;
-                EngineeringDataForm.Open(FindForm(), () => _projects.Context, file, "PI/UFL");
-            }, false, 135);
-            historian.Name = "dcs-historian-open";
-            toolbar.Controls.Add(historian);
-            var preview = new RichTextBox { Dock = DockStyle.Fill, BackColor = _p.CardBg, ForeColor = _p.Text,
-                ReadOnly = true, DetectUrls = false, WordWrap = false, BorderStyle = BorderStyle.None, Font = FontOf(10), Name = "dcs-export-preview" };
-            Label listHint, previewHint;
-            grid.Controls.Add(OperationsPanel("项目导出文件", "", documentList, out listHint), 0, 0);
-            grid.Controls.Add(OperationsPanel("原文预览", "", preview, out previewHint), 1, 0);
-            int revision = 0;
-            string displayedPath = null;
-            string previousProject = null;
-            FileEntry[] displayedFiles = new FileEntry[0];
-            documentList.RowActivated += async delegate
-            {
-                var row = documentList.SelectedRow;
-                var scope = _projects.Context;
-                var path = row == null ? null : row.Tag as string;
-                if (scope == null || !scope.CanAccessPath(path)) return;
-                int current = ++revision;
-                displayedPath = path;
-                previewHint.Text = Path.GetFileName(path);
-                preview.Clear();
-                try
-                {
-                    string text = await Task.Run(() => ReadDcsText(path));
-                    if (current == revision && !preview.IsDisposed && scope.SameScope(_projects.Context)) preview.Text = text;
-                }
-                catch (Exception error)
-                {
-                    if (current == revision && !preview.IsDisposed) preview.Text = "读取失败：" + error.Message;
-                }
-            };
-            _reload["dcs"] = delegate
-            {
-                var scope = _projects.Context;
-                var root = scope == null ? null : string.IsNullOrEmpty(scope.DcsPath) ? scope.Root : scope.DcsPath;
-                var entries = ScopedFiles(scope, root, new[] { ".fhx", ".csv", ".tsv", ".txt", ".log", ".xml", ".dat", ".ufl", ".ini" }, 250);
-                string projectId = scope == null ? "" : scope.Id;
-                var fileBefore = displayedFiles.FirstOrDefault(file => file.Path == displayedPath);
-                var fileNow = entries.FirstOrDefault(file => file.Path == displayedPath);
-                if (previousProject != projectId || displayedPath == null || fileNow == null || fileBefore == null || fileNow.Mtime != fileBefore.Mtime)
-                {
-                    revision++;
-                    preview.Clear();
-                    displayedPath = null;
-                    previewHint.Text = "选择导出文件并按 Enter 查看前 64 Ki 字符";
-                }
-                bool needsRows = previousProject != projectId ||
-                    !entries.Select(file => Tuple.Create(file.Path, file.Mtime)).SequenceEqual(
-                        displayedFiles.Select(file => Tuple.Create(file.Path, file.Mtime)));
-                previousProject = projectId;
-                displayedFiles = entries;
-                listHint.Text = scope == null ? "请选择工程项目" : entries.Length == 0
-                    ? "没有可读取的导出文件 · 核对资料目录与索引" : entries.Length + " 个文件 · 双击或按 Enter 预览";
-                if (needsRows)
-                {
-                    documentList.SetRows(entries.Select(file => new ListRow
-                        { Cells = new[] { file.Name, TimeText(file.Mtime) }, Tag = file.Path, Tip = file.Path }).ToList());
-                    if (displayedPath != null) documentList.SelectIndex(Array.FindIndex(entries, file => file.Path == displayedPath));
-                }
-            };
-            AddMain(page, grid, toolbar);
-            return page;
-        }
-
-        private static string ReadDcsText(string path)
-        {
-            const int limit = 64 * 1024;
-            using (var reader = new StreamReader(path, new UTF8Encoding(false, true), true))
-            {
-                var buffer = new char[limit];
-                int count = reader.ReadBlock(buffer, 0, buffer.Length);
-                if (Array.IndexOf(buffer, '\0', 0, count) >= 0) throw new InvalidDataException("文件包含二进制数据，请导出为带 BOM 的 Unicode 文本或 UTF-8。");
-                return new string(buffer, 0, count) + (reader.Peek() < 0 ? "" : "\r\n\r\n仅显示文件开头 64 Ki 字符。");
             }
         }
     }

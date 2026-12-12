@@ -46,7 +46,7 @@ namespace DeskBox.UI
             historianPath.Text = initial ?? "";
             historianSeparator.Items.AddRange(new object[] { "逗号", "制表符", "分号", "竖线" });
             historianSeparator.SelectedIndex = ".tsv".Equals(Path.GetExtension(initial ?? ""), StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-            historianEncoding.Items.AddRange(new object[] { "auto", "utf-8", "utf-16", "utf-16BE", "gb18030", "windows-1252" });
+            historianEncoding.Items.AddRange(EngineeringDocuments.TextEncodings.ToArray());
             historianEncoding.SelectedIndex = 0;
             historianView.Items.AddRange(new object[] { "原始行", "质量统计", "诊断", "趋势", "趋势样本", "UFL 定义" });
             historianView.SelectedIndex = 0;

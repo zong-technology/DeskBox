@@ -19,7 +19,7 @@ namespace DeskBox.UI
         private readonly Func<ProjectContext> active;
         private readonly TagCenter tags = new TagCenter();
         private readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill };
-        private readonly Label status = new Label { Dock = DockStyle.Bottom, Height = 32, Padding = new Padding(6), UseMnemonic = false };
+        private readonly Label status = new Label { Name = "engineering-data-status", Dock = DockStyle.Bottom, Padding = new Padding(6), UseMnemonic = false };
         private readonly Button stop = new Button { Text = "取消当前任务", AutoSize = true, Enabled = false, Name = "engineering-data-cancel" };
         private readonly ListView tagList = Grid("工程 Tag", "系统", "位号", "设备", "数据类型", "地址", "单位", "版本");
         private readonly ListView records = Grid("工程资料", "对象/状态", "名称", "父对象/系统", "原文位置");
@@ -28,30 +28,37 @@ namespace DeskBox.UI
         private readonly TextBox documentFilter = Input("资料对象过滤", 134), sheet = Input("XLSX 工作表（可空）", 110);
         private readonly TextBox system = Input("默认系统 ID", 100), version = Input("资料版本", 93);
         private readonly ComboBox encoding = new ComboBox { Width = 120, DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "文本编码" };
-        private readonly Label location = new Label { Dock = DockStyle.Top, Height = 22, AutoEllipsis = true, UseMnemonic = false };
+        private readonly Label location = new Label { Name = "engineering-document-location", Dock = DockStyle.Top, UseMnemonic = false };
         private readonly Button commitLink, commitReplace, saveReport, restore;
         private readonly System.Windows.Forms.Timer scopeTimer = new System.Windows.Forms.Timer { Interval = 180 };
         private CancellationTokenSource work;
         private EngineeringDocument document;
         private EngineeringDiff report;
         private TagImportPreview preview;
-        private string path, sort = "name";
+        private string path, appliedEncoding, sort = "name";
         private bool descending;
         private int offset;
         private const int PageSize = 100;
 
-        internal static void Open(IWin32Window owner, Func<ProjectContext> context, string firstPath = null, string category = null)
+        internal static string Open(IWin32Window owner, Func<ProjectContext> context, string firstPath = null, string category = null,
+            string initialEncoding = "auto")
         {
             var scope = context();
             if (scope == null)
             {
                 MessageBox.Show(owner, "请先选择工程项目。", "统一工程数据", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                return initialEncoding;
             }
-            using (var form = new EngineeringDataForm(scope, context, firstPath, category)) form.ShowDialog(owner);
+            using (var form = new EngineeringDataForm(scope, context, firstPath, category, initialEncoding))
+            {
+                form.ShowDialog(owner);
+                return form.document != null && form.path == firstPath && scope.SameScope(context())
+                    ? form.appliedEncoding : initialEncoding;
+            }
         }
 
-        internal EngineeringDataForm(ProjectContext scope, Func<ProjectContext> current, string initial, string category)
+        internal EngineeringDataForm(ProjectContext scope, Func<ProjectContext> current, string initial, string category,
+            string initialEncoding = "auto")
         {
             project = scope;
             active = current;
@@ -71,6 +78,8 @@ namespace DeskBox.UI
             Controls.Add(tabs);
             Controls.Add(status);
             Controls.Add(global);
+            UiKit.FitWrappedLabel(status);
+            UiKit.FitWrappedLabel(location);
 
             var ledger = new TabPage("Tag 台账");
             var tagActions = Bar();
@@ -111,8 +120,9 @@ namespace DeskBox.UI
             saveReport = ActionButton(fileActions, "导出差异 JSON", ExportReport);
             saveReport.Enabled = false;
             var inputs = Bar();
-            encoding.Items.AddRange(new object[] { "auto", "utf-8", "utf-16", "utf-16BE", "gb18030", "windows-1252" });
-            encoding.SelectedIndex = 0;
+            encoding.Items.AddRange(EngineeringDocuments.TextEncodings.ToArray());
+            encoding.SelectedItem = initialEncoding;
+            if (encoding.SelectedIndex < 0) encoding.SelectedIndex = 0;
             system.Text = category == "PLC Studio" ? "PLC" : category == "DCS Studio" ? "DeltaV" : "";
             version.Text = scope.Version;
             inputs.Controls.AddRange(new Control[] { Caption("工作表"), sheet, Caption("编码"), encoding, Caption("默认系统"), system, Caption("来源版本"), version });
@@ -309,7 +319,8 @@ namespace DeskBox.UI
             Run("读取资料与来源", t => EngineeringDocuments.Read(project, file, rev, t, textEncoding, worksheet), data =>
             {
                 document = data;
-                location.Text = data.Source.Document + " · " + data.Source.Sha256;
+                appliedEncoding = textEncoding;
+                location.Text = data.Source.Document + Environment.NewLine + "SHA-256 " + data.Source.Sha256;
                 ShowRecords();
                 documentDetails.Text = "对象 " + data.Records.Count + " · 未识别 " + data.Records.Count(row => !row.Recognized) + "\r\n"
                     + "编码 " + data.Source.Encoding + " · 版本 " + data.Source.Version + "\r\n" + Issues(data.Issues);

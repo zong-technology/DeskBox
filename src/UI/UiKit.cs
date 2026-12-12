@@ -359,6 +359,22 @@ namespace DeskBox.UI
 
     public static class UiKit
     {
+        internal static void FitWrappedLabel(Label label)
+        {
+            label.AutoEllipsis = false;
+            Action fit = delegate
+            {
+                if (label.ClientSize.Width <= label.Padding.Horizontal + label.Font.Height) return;
+                int height = label.GetPreferredSize(new Size(label.ClientSize.Width, 0)).Height;
+                height = Math.Max(height, label.Font.Height + label.Padding.Vertical) + 2;
+                if (label.Height != height) label.Height = height;
+            };
+            label.TextChanged += delegate { fit(); };
+            label.SizeChanged += delegate { fit(); };
+            label.FontChanged += delegate { fit(); };
+            fit();
+        }
+
         private static readonly Dictionary<string,Font> FontCache=new Dictionary<string,Font>();
         // Borrowed fonts live for the application lifetime; callers must not dispose them.
         public static Font CachedFont(string family,float size,FontStyle style)

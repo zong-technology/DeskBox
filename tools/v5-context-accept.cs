@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using DeskBox;
@@ -75,10 +76,14 @@ public static class V5ContextAcceptance
         Directory.CreateDirectory(second);
         aFile = Path.Combine(first, "A_Review.scl");
         bFile = Path.Combine(second, "B_Review.scl");
-        dcsFile = Path.Combine(second, "DCS_Export.fhx");
+        dcsFile = Path.Combine(second, "离线验收_公用工程循环水系统_循环泵出口压力与回水流量_联锁及测点清单_第二次校核_工程资料导出.fhx");
         File.WriteAllText(aFile, "FUNCTION_BLOCK A_Review\r\nBEGIN\r\nEND_FUNCTION_BLOCK\r\n");
         File.WriteAllText(bFile, "FUNCTION_BLOCK B_Review\r\nBEGIN\r\nEND_FUNCTION_BLOCK\r\n");
-        File.WriteAllText(dcsFile, "/* Offline FHX format acceptance fixture */\r\nMODULE_INSTANCE NAME=\"B_Review\"\r\n{\r\n  TAG NAME=\"Flow.PV\" SYSTEM_ID=DeltaV DATA_TYPE=REAL {}\r\n}\r\n");
+        File.WriteAllText(dcsFile, "/* 离线验收样本。以下说明用于复核一行较长的交接记录：" +
+            "循环泵出口压力和回水流量应逐项核对来源文件、工程单位、对象层级以及资料版本；" +
+            "工作窗口收窄或放大文字时，操作人员仍应能连续阅读整段说明，定位测点，再返回文件列表。" +
+            "原文换行校验结束。 */\r\nMODULE_INSTANCE NAME=\"B_Review\"\r\n{\r\n" +
+            "  TAG NAME=\"Flow.PV\" SYSTEM_ID=DeltaV DATA_TYPE=REAL {}\r\n}\r\n", Encoding.GetEncoding(54936));
         store = new Store();
         store.Init();
         store.Settings.ReferenceUi = true;
@@ -313,27 +318,7 @@ public static class V5ContextAcceptance
         VerifyKnowledgePagination(search, knowledge, output, dpi);
         search.SetProjectScope(a.Root, "foreign folder");
         Check(search.FolderScope == b.Root && ((DarkList)Field(search, "_list")).Rows.All(row => ((FileEntry)row.Tag).Path != aFile), "search cannot keep scope from A");
-        form.SwitchView("dcs");
-        var docs = (DarkList)Find(workspace, "dcs-project-files");
-        Check(docs.RowCount == 1 && (string)docs.Rows[0].Tag == dcsFile, "DCS list uses configured real source");
-        docs.SelectIndex(0);
-        Press(docs, Keys.Enter);
-        var preview = (RichTextBox)Find(workspace, "dcs-export-preview");
-        WaitFor(() => preview.Text.Contains("MODULE_INSTANCE") || preview.Text.Contains("读取失败"), "DCS text preview", true);
-        Check(preview.Text.Contains("MODULE_INSTANCE"), "actual FHX text visible: " + (preview.Text.Contains("MODULE_INSTANCE") ? "loaded" : preview.Text));
-        CaptureWindow(form, Path.Combine(output, "dcs-preview-dpi" + dpi + ".png"));
-        UseDialog(Find(workspace, "dcs-structured-analysis"), "engineering-data-dialog", panel =>
-        {
-            var list = (ListView)Find(panel, "engineering-document-list");
-            WaitFor(() => list.Items.Count == 2, "DCS structured parser visible", true);
-            Check(list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "B_Review") &&
-                list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "Flow.PV"), "DCS hierarchy and real tag render");
-            var import = Descendants(panel).OfType<Button>().Single(button => button.Text == "映射并预览 Tag…");
-            import.PerformClick();
-            WaitFor(() => list.Items.Count == 1 && list.Items[0].SubItems[1].Text == "Flow.PV", "DCS Tag preview visible", true);
-            Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
-            CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
-        });
+        VerifyDcsPreviewUi(form, workspace, picker, output, dpi);
         CheckHistorianUi(workspace, scopes.Context, output, dpi);
         form.SwitchView("tia");
         var tia = (TiaEngineerView)Find(workspace, "page-tia");
@@ -610,6 +595,110 @@ public static class V5ContextAcceptance
             store.Settings.AiFileAccess = previous;
             chat.RefreshPermissions();
         }
+    }
+
+    private static void VerifyDcsPreviewUi(MainForm form, ReferenceWorkspace workspace, DarkSelect picker, string output, uint dpi)
+    {
+        var original = form.Bounds;
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 900, 700);
+            form.SwitchView("dcs");
+            Pump();
+            var files = (DataGridView)Find(workspace, "dcs-project-files");
+            var source = (RichTextBox)Find(workspace, "dcs-export-preview");
+            var caption = (Label)Find(workspace, "dcs-preview-source");
+            var charset = (DarkSelect)Find(workspace, "dcs-text-encoding");
+            var toolbar = (FlowLayoutPanel)Find(workspace, "dcs-actions");
+            var back = Find(workspace, "dcs-return-files");
+            string name = Path.GetFileName(dcsFile);
+            Check(files.Visible && !source.Visible && files.Rows.Count == 1 && (string)files.Rows[0].Tag == dcsFile &&
+                (string)files.Rows[0].Cells[0].Value == name, "compact DCS file list shows the configured project export");
+            files.CurrentCell = files.Rows[0].Cells[0];
+            files.Focus();
+            CheckDcsLayout(toolbar, files);
+            CaptureWindow(form, Path.Combine(output, "dcs-files-compact-dpi" + dpi + ".png"));
+            Press(files, Keys.Enter);
+            WaitFor(() => source.Text.Contains("读取失败"), "DCS reports incompatible automatic decoding", true);
+            charset.SelectedIndex = charset.Inner.FindStringExact("gb18030");
+            WaitFor(() => source.Text.Contains("原文换行校验结束"), "manual DCS encoding reloads original text", true);
+            string decoded = source.Text;
+            Check(!files.Visible && source.Visible && source.WordWrap && source.ReadOnly && back.Visible &&
+                caption.Text.StartsWith(name) && caption.Text.Contains("gb18030") && caption.Text.Contains("1–5"),
+                "compact source displays real encoding, complete filename and physical line range");
+            Check(source.GetPositionFromCharIndex(decoded.IndexOf("原文换行校验结束", StringComparison.Ordinal)).Y >
+                source.GetPositionFromCharIndex(0).Y && source.Top >= caption.Bottom &&
+                caption.Height >= caption.GetPreferredSize(new Size(caption.Width, 0)).Height, "long source line and caption wrap above the reader");
+            CheckDcsLayout(toolbar, files);
+            CaptureWindow(form, Path.Combine(output, "dcs-source-compact-dpi" + dpi + ".png"));
+            Press(back, Keys.Enter);
+            Check(files.Visible && files.Focused && files.CurrentRow.Tag as string == dcsFile, "keyboard returns to the same source row");
+            Press(files, Keys.Enter);
+            WaitFor(() => source.Text == decoded, "reopen selected source", true);
+            foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080) })
+            {
+                form.Bounds = new Rectangle(Point.Empty, size);
+                Pump();
+                var panes = Find(workspace, "dcs-panes");
+                bool sideBySide = panes.ClientSize.Width * 96L >= 840L * dpi;
+                Check(source.Visible && files.Visible == sideBySide && back.Visible != sideBySide &&
+                    source.Text == decoded && source.Top >= caption.Bottom, "resizing preserves open DCS text at " + size);
+                CheckDcsLayout(toolbar, files);
+                CaptureWindow(form, Path.Combine(output, "dcs-source-" + size.Width + "x" + size.Height + "-dpi" + dpi + ".png"));
+            }
+            Check(files.Visible && source.Visible, "wide DCS view shows list and source together");
+            var analyze = Find(workspace, "dcs-structured-analysis");
+            UseDialog(analyze, "engineering-data-dialog", panel =>
+            {
+                panel.Width = Math.Min(760, panel.Width);
+                var list = (ListView)Find(panel, "engineering-document-list");
+                WaitFor(() => list.Items.Count == 2, "DCS structured parser visible", true);
+                var choice = Descendants(panel).OfType<ComboBox>().Single(box => box.AccessibleName == "文本编码");
+                var location = (Label)Find(panel, "engineering-document-location");
+                Check(choice.Text == "gb18030" && location.Text.Contains(name) && location.Text.Contains("SHA-256 ") &&
+                    location.Height >= location.GetPreferredSize(new Size(location.Width, 0)).Height &&
+                    list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "B_Review") &&
+                    list.Items.Cast<ListViewItem>().Any(item => item.SubItems[1].Text == "Flow.PV"),
+                    "structured view inherits source encoding and shows the full source identity and both FHX objects");
+                var import = Descendants(panel).OfType<Button>().Single(button => button.Text == "映射并预览 Tag…");
+                import.PerformClick();
+                WaitFor(() => list.Items.Count == 1 && list.Items[0].SubItems[1].Text == "Flow.PV", "DCS Tag preview visible", true);
+                Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
+                CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
+                choice.SelectedItem = "windows-1252";
+            });
+            Check(charset.SelectedText == "gb18030", "unapplied dialog encoding does not replace the working preview selection");
+            charset.SelectedIndex = 0;
+            WaitFor(() => source.Text.Contains("读取失败"), "explicit return to automatic decoding", true);
+            UseDialog(analyze, "engineering-data-dialog", panel =>
+            {
+                var status = (Label)Find(panel, "engineering-data-status");
+                WaitFor(() => status.Text.Contains("失败"), "structured decoding error shown", true);
+                Descendants(panel).OfType<ComboBox>().Single(box => box.AccessibleName == "文本编码").SelectedItem = "gb18030";
+                Descendants(panel).OfType<Button>().Single(button => button.Text == "加载／重读").PerformClick();
+                WaitFor(() => ((ListView)Find(panel, "engineering-document-list")).Items.Count == 2, "retry structured read", true);
+            });
+            WaitFor(() => charset.SelectedText == "gb18030" && source.Text == decoded, "successful dialog encoding flows back to raw preview", true);
+            picker.SelectedIndex = picker.Inner.FindStringExact("Name collision");
+            Check(source.TextLength == 0 && charset.SelectedText == "auto" && !caption.Text.Contains(name),
+                "switching project clears prior DCS content, encoding and source identity");
+            picker.SelectedIndex = picker.Inner.FindStringExact("DCS engineering B");
+        }
+        finally { form.Bounds = original; }
+    }
+
+    private static void CheckDcsLayout(FlowLayoutPanel toolbar, DataGridView files)
+    {
+        var controls = toolbar.Controls.Cast<Control>().Where(item => item.Visible).ToArray();
+        Check(controls.All(item => toolbar.ClientRectangle.Contains(item.Bounds)) &&
+            controls.All(first => controls.All(other => first == other || !first.Bounds.IntersectsWith(other.Bounds))) &&
+            controls.OfType<DarkButton>().All(button => button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+            "DCS toolbar fits all visible actions without overlap");
+        if (!files.Visible) return;
+        var row = files.Rows[0];
+        Check(row.Height >= row.GetPreferredHeight(0, DataGridViewAutoSizeRowMode.AllCellsExceptHeader, true) &&
+            files.Columns[1].Width >= TextRenderer.MeasureText(Convert.ToString(row.Cells[1].Value), files.Font).Width,
+            "DCS row fits wrapped filename and full modification time");
     }
 
     private static void VerifyBoundPlcWorkspace(MainForm form, TiaEngineerView view, string output, uint dpi)

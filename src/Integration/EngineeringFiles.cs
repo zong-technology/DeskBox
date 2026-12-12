@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -11,6 +12,9 @@ namespace DeskBox.Integration
 {
     internal static class EngineeringFiles
     {
+        internal static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> TextEncodings =
+            Array.AsReadOnly(new[] { "auto", "utf-8", "utf-16", "utf-16BE", "gb18030", "windows-1252" });
+
         internal static string Require(ProjectContext project, string path)
         {
             if (project == null) throw new UnauthorizedAccessException("请先选择工程项目。");
@@ -63,21 +67,25 @@ namespace DeskBox.Integration
             catch { stream.Dispose(); throw; }
         }
 
-        internal static StreamReader Text(Stream stream, string selected, EngineeringSource source)
+        internal static StreamReader Text(Stream stream, string selected, EngineeringSource source, bool preview = false)
         {
             var prefix = new byte[512];
             int count = stream.Read(prefix, 0, prefix.Length), bom = 0;
             Encoding encoding;
             if (count >= 4 && ((prefix[0] == 255 && prefix[1] == 254 && prefix[2] == 0 && prefix[3] == 0) ||
                 (prefix[0] == 0 && prefix[1] == 0 && prefix[2] == 254 && prefix[3] == 255)))
-                throw new InvalidDataException("不支持 UTF-32 资料。");
-            if (count >= 3 && prefix[0] == 239 && prefix[1] == 187 && prefix[2] == 191) { encoding = new UTF8Encoding(false, true); bom = 3; }
+            {
+                // The original raw preview accepts UTF-32 BOMs. Structured imports keep their existing format boundary.
+                if (!preview) throw new InvalidDataException("不支持 UTF-32 资料。");
+                encoding = new UTF32Encoding(prefix[0] == 0, false, true);
+                bom = 4;
+            }
+            else if (count >= 3 && prefix[0] == 239 && prefix[1] == 187 && prefix[2] == 191) { encoding = new UTF8Encoding(false, true); bom = 3; }
             else if (count >= 2 && prefix[0] == 255 && prefix[1] == 254) { encoding = new UnicodeEncoding(false, false, true); bom = 2; }
             else if (count >= 2 && prefix[0] == 254 && prefix[1] == 255) { encoding = new UnicodeEncoding(true, false, true); bom = 2; }
             else if (!string.IsNullOrWhiteSpace(selected) && selected != "auto")
             {
-                if (selected != "gb18030" && selected != "windows-1252" && selected != "utf-8"
-                    && selected != "utf-16" && selected != "utf-16BE")
+                if (!TextEncodings.Contains(selected, StringComparer.OrdinalIgnoreCase))
                     throw new ArgumentException("资料编码选项无效。");
                 encoding = Encoding.GetEncoding(selected, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
             }

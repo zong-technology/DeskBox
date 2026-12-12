@@ -20,6 +20,42 @@ namespace DeskBox.AppServices
         private static readonly Dictionary<string, string> Cache = new Dictionary<string, string>();
         private static readonly Queue<string> Cached = new Queue<string>();
 
+        public static IReadOnlyList<string> TextEncodings { get { return EngineeringFiles.TextEncodings; } }
+
+        public static EngineeringTextPreview PreviewText(ProjectContext project, string path, string encoding, CancellationToken token)
+        {
+            const int limit = 64 * 1024;
+            token.ThrowIfCancellationRequested();
+            var full = EngineeringFiles.Require(project, path);
+            var source = new EngineeringSource();
+            try
+            {
+                // A preview only reads the beginning, even for a large historian export.
+                using (var stream = File.OpenRead(full))
+                using (var reader = EngineeringFiles.Text(stream, encoding, source, preview: true))
+                {
+                    var buffer = new char[limit + 1];
+                    int read = reader.ReadBlock(buffer, 0, buffer.Length);
+                    token.ThrowIfCancellationRequested();
+                    int length = Math.Min(read, limit);
+                    bool truncated = read > limit;
+                    if (truncated && (char.IsHighSurrogate(buffer[length - 1]) ||
+                        (buffer[length - 1] == '\r' && buffer[length] == '\n'))) length--;
+                    if (Array.IndexOf(buffer, '\0', 0, length) >= 0)
+                        throw new InvalidDataException("文件包含二进制数据，请选择文本导出资料。");
+                    int lines = length == 0 ? 0 : 1;
+                    for (int i = 1; i < length; i++)
+                        if (buffer[i - 1] == '\n' || (buffer[i - 1] == '\r' && buffer[i] != '\n')) lines++;
+                    return new EngineeringTextPreview { Text = new string(buffer, 0, length), Encoding = source.Encoding,
+                        LastLine = lines, Truncated = truncated };
+                }
+            }
+            catch (DecoderFallbackException error)
+            {
+                throw new InvalidDataException("原文无法按当前编码解码。请按导出文件的编码重新选择。", error);
+            }
+        }
+
         public static EngineeringDocument Read(ProjectContext project, string path, string version, CancellationToken token,
             string encoding = "auto", string worksheet = "")
         {

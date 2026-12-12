@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- DCS Studio 可按实际编码预览和解析同一份项目资料。窄窗口可用键盘在文件列表和原文之间切换，长文件名与原文自动换行，标题显示实际编码和源行范围。[操作说明](docs/UI-HANDOFF/USER-FLOWS.md#工程资料与统一-tag)
+
 - PLC Studio 切换项目、AI 环境或重新进入工作台后可续写各自的未发送需求。清空输入和手动保存保留各自语义。[操作与范围](docs/UI-HANDOFF/USER-FLOWS.md)
 
 - 归档 V5.0 最终双模式、24 页设计范围、运行状态、技术验证和 Windows 验收要求。两张已确认原图登记待补。后续 Alpha 继续业务开发。[设计与实施索引](docs/UI-DESIGN-V5/DESIGN-VISION.md)

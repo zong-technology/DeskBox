@@ -25,6 +25,7 @@
 | 服务入口 | 输入 | 输出和校验 |
 | --- | --- | --- |
 | `EngineeringDocuments.Read(project, path, version, token, encoding, worksheet)` | 项目快照，文件，版本，可选编码、工作表 | EngineeringDocument，源哈希、对象、字段、位置及诊断。仅本地当前工程路径。 |
+| `EngineeringDocuments.PreviewText(project, path, encoding, token)` | 当前项目内的文本导出，编码选项取自 `EngineeringDocuments.TextEncodings` | EngineeringTextPreview 返回原文前缀、实际编码、末行号和截断标记。最多 65,536 个 UTF-16 代码单元，保留完整字符和 CRLF。空文件末行号为 0。 |
 | `EngineeringDocuments.Excerpt(project, source, firstLine, maxLines, token)` | 当前项目、原始来源和行号 | 有界带行号的原文。读取前重新验证哈希。XLSX 返回工作表/行定位给导入流程。 |
 | `EngineeringDocuments.Headers(project,path,worksheet,encoding,token)` | 授权工作簿／CSV／TSV | 列标题。可用 `TagCenter.DefaultMapping` 得到默认索引。 |
 | `EngineeringDocuments.Compare(project,beforePath,afterPath,token,…)` | 两份授权资料，版本、工作表、映射 | EngineeringDiff。保留源哈希、差异计数和字段位置。阻塞诊断时返回诊断状态。 |

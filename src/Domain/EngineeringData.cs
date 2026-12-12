@@ -9,6 +9,13 @@ namespace DeskBox.Domain
         public long Bytes;
     }
 
+    public sealed class EngineeringTextPreview
+    {
+        public string Text, Encoding;
+        public int LastLine;
+        public bool Truncated;
+    }
+
     public sealed class EngineeringIssue
     {
         public string Location = "", Message = "";

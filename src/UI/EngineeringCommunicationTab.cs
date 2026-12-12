@@ -48,7 +48,7 @@ namespace DeskBox.UI
             communicationFilter.Name = "communication-filter";
             communicationRows.Columns[3].Width = 230;
             communicationDetails.WordWrap = true;
-            communicationEncoding.Items.AddRange(new object[] { "auto", "utf-8", "utf-16", "utf-16BE", "gb18030", "windows-1252" });
+            communicationEncoding.Items.AddRange(EngineeringDocuments.TextEncodings.ToArray());
             communicationEncoding.SelectedIndex = 0;
 
             var source = Bar();

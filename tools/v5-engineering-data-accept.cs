@@ -34,6 +34,7 @@ public static class EngineeringDataAcceptance
             projects.SetCurrent(pb.Id);
             b = projects.Context;
             TestFhx();
+            TestTextPreview();
             TestPlc();
             TestTags();
             TestCommunications();
@@ -115,6 +116,55 @@ AREA NAME=""Line 1"" {
         for (int i = 0; i < 12000; i++) many.AppendLine("MODULE_INSTANCE NAME=\"UNIT_" + i + "\" SYSTEM=\"Archive\" { VALUE { CV=12 } }");
         var large = Write(a, "large.fhx", many.ToString());
         Check(EngineeringDocuments.Read(a, large, "bulk", None).Records.Count == 24000, "stream parser processes 24000 nested objects");
+    }
+
+    private static void TestTextPreview()
+    {
+        var gb = Encoding.GetEncoding(54936);
+        foreach (var codec in new Encoding[] { new UTF8Encoding(false), new UTF8Encoding(true),
+            new UnicodeEncoding(false, true), new UnicodeEncoding(true, true),
+            new UnicodeEncoding(false, false), new UnicodeEncoding(true, false), gb, Encoding.GetEncoding(1252) })
+        {
+            string name = codec.CodePage == 1252 ? "Café débit" : "循环泵流量";
+            string body = "/* Offline fixture */\r\nMODULE_INSTANCE NAME=\"" + name + "\" {}\r\n";
+            string selected = codec.GetPreamble().Length > 0 ? "windows-1252" :
+                codec.CodePage == 1252 || codec.CodePage == gb.CodePage ? codec.WebName : "auto";
+            string path = Write(a, "preview.fhx", body, codec);
+            var preview = EngineeringDocuments.PreviewText(a, path, selected, None);
+            var parsed = EngineeringDocuments.Read(a, path, "", None, selected);
+            var record = parsed.Records.Single();
+            Check(preview.Text == body && !preview.Truncated && preview.LastLine == 2 &&
+                preview.Encoding == codec.WebName && preview.Encoding == parsed.Source.Encoding && record.Name == name &&
+                EngineeringDocuments.Excerpt(a, parsed.Source, record.StartLine, 1, None).Contains(name),
+                "raw preview, structured object and source excerpt agree for " + codec.WebName + " / BOM bytes " + codec.GetPreamble().Length);
+        }
+        string legacy = Write(a, "legacy.fhx", "MODULE_INSTANCE NAME=\"循环泵\" {}", gb);
+        Throws<InvalidDataException>(() => EngineeringDocuments.PreviewText(a, legacy, "auto", None), "automatic decoding reports an invalid legacy source");
+        Throws<UnauthorizedAccessException>(() => EngineeringDocuments.PreviewText(b, legacy, "gb18030", None), "raw preview rejects a foreign project file");
+        Throws<OperationCanceledException>(() => EngineeringDocuments.PreviewText(a, legacy, "auto", new CancellationToken(true)), "raw preview honors cancellation");
+        var binary = Write(a, "binary.dat", "prefix of a binary file\0tail");
+        Throws<InvalidDataException>(() => EngineeringDocuments.PreviewText(a, binary, "utf-8", None), "binary NUL is not presented as source text");
+        string utf32 = Write(a, "old-preview.fhx", "MODULE_INSTANCE NAME=\"待复核\" {}", new UTF32Encoding(true, true));
+        Check(EngineeringDocuments.PreviewText(a, utf32, "auto", None).Text.Contains("待复核"), "existing BOM-marked UTF-32 raw preview");
+        Throws<InvalidDataException>(() => EngineeringDocuments.Read(a, utf32, "", None), "structured parser preserves its UTF-32 format boundary");
+
+        const int limit = 64 * 1024;
+        string prefix = new string('a', limit - 1);
+        foreach (string suffix in new[] { "", "x", "xy", "\r\ntail", "\U0001F600tail" })
+        {
+            string body = prefix + suffix;
+            string file = Write(a, "prefix.txt", body);
+            var read = EngineeringDocuments.PreviewText(a, file, "auto", None);
+            string expected = suffix == "xy" ? prefix + "x" : body.Length > limit ? prefix : body;
+            Check(read.Text == expected && read.Truncated == (body.Length > limit) && read.LastLine == 1,
+                "64 Ki character boundary preserves complete Unicode and line endings / suffix length " + suffix.Length);
+        }
+        foreach (string source in new[] { "", "a\r\nb\rc\n", "a\rb\nc" })
+        {
+            string file = Write(a, "lines.txt", source);
+            var preview = EngineeringDocuments.PreviewText(a, file, "auto", None);
+            Check(preview.Text == source && preview.LastLine == (source.Length == 0 ? 0 : 3), "physical source line count for " + source.Length + " characters");
+        }
     }
 
     private static void TestPlc()
