@@ -1200,8 +1200,19 @@ public static class V5ContextAcceptance
                 Check(network.Items[0].SubItems[1].Text.EndsWith(port) &&
                     ((RichTextBox)Field(view, "topology")).Text.Contains(module + " / " + port),
                     "selecting a connection shows the complete endpoint path at " + size);
+                var endpoints = new[] { (DarkButton)Field(view, "networkFrom"), (DarkButton)Field(view, "networkTo") };
+                var positions = endpoints.Select(item => item.RectangleToScreen(item.ClientRectangle)).ToArray();
+                var visible = viewport.RectangleToScreen(viewport.ClientRectangle);
+                var page = tabs.SelectedTab.RectangleToScreen(tabs.SelectedTab.ClientRectangle);
+                Check(endpoints[0].Enabled && !endpoints[1].Enabled && endpoints.All(item => item.Visible &&
+                    item.Width >= TextRenderer.MeasureText(item.Text, item.Font).Width && item.Height >= item.Font.Height) &&
+                    positions.All(rect => page.Contains(rect) && !visible.IntersectsWith(rect)) &&
+                    !positions[0].IntersectsWith(positions[1]) && visible.Contains(first.RectangleToScreen(first.ClientRectangle)),
+                    "endpoint actions fit outside the scroll area without obscuring the long node at " + size);
                 CaptureWindow(form, Path.Combine(output, "plc-topology-" + size.Width + "-dpi" + dpi + ".png"));
                 ReadAssetDetail(viewport, (RichTextBox)Field(view, "topology"), port, size);
+                Check(positions.SequenceEqual(endpoints.Select(item => item.RectangleToScreen(item.ClientRectangle))),
+                    "endpoint actions stay in place when scrolling to the path ending at " + size);
                 CaptureWindow(form, Path.Combine(output, "plc-topology-details-" + size.Width + "-dpi" + dpi + ".png"));
             }
         }

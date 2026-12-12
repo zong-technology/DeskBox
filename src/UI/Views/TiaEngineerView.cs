@@ -384,9 +384,11 @@ namespace DeskBox.UI.Views
             networkLinks.Columns.Add("端点 A", 230);
             networkLinks.Columns.Add("端点 B", 230);
             networkLinks.Columns.Add("来源", 125);
-            var diagram = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
+            var diagram = new TableLayoutPanel { Dock = DockStyle.Bottom, ColumnCount = 3, RowCount = 1,
+                Visible = false, Height = TiaWorkbenchStyle.Pixels(this, 32) };
+            diagram.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             diagram.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            diagram.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, TiaWorkbenchStyle.Pixels(this, 65)));
+            diagram.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, TiaWorkbenchStyle.Pixels(this, 32)));
             diagram.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             var connection = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
             diagram.Controls.Add(networkFrom, 0, 0);
@@ -398,10 +400,14 @@ namespace DeskBox.UI.Views
                     var owner = ((Control)sender).Tag as PlcObject;
                     if (owner != null) ShowObject(owner);
                 };
+            Tuple<PlcTopologyLink, PlcObject, PlcObject> pair = null;
+            networkFrom.SizeChanged += delegate { if (pair != null) FitEndpointName(networkFrom, pair.Item2); };
+            networkTo.SizeChanged += delegate { if (pair != null) FitEndpointName(networkTo, pair.Item3); };
             networkLinks.SelectedIndexChanged += delegate
             {
-                var pair = networkLinks.SelectedItems.Count == 1
+                pair = networkLinks.SelectedItems.Count == 1
                     ? networkLinks.SelectedItems[0].Tag as Tuple<PlcTopologyLink, PlcObject, PlcObject> : null;
+                diagram.Visible = pair != null;
                 connection.Text = pair == null ? "" : "⟷";
                 ShowNetworkEndpoint(networkFrom, pair == null ? null : pair.Item2);
                 ShowNetworkEndpoint(networkTo, pair == null ? null : pair.Item3);
@@ -414,8 +420,8 @@ namespace DeskBox.UI.Views
             {
                 var row = networkLinks.Items.Cast<ListViewItem>().FirstOrDefault(candidate =>
                 {
-                    var pair = (Tuple<PlcTopologyLink, PlcObject, PlcObject>)candidate.Tag;
-                    return pair.Item2 == endpoint || pair.Item3 == endpoint;
+                    var link = (Tuple<PlcTopologyLink, PlcObject, PlcObject>)candidate.Tag;
+                    return link.Item2 == endpoint || link.Item3 == endpoint;
                 });
                 if (row == null) return;
                 row.Selected = true;
@@ -436,9 +442,6 @@ namespace DeskBox.UI.Views
             panel.Controls.Add(canvas, 0, 0);
             panel.Controls.Add(links, 1, 0);
             var details = WithHeading("连接与端点详情", topology);
-            diagram.Dock = DockStyle.Bottom;
-            diagram.Height = TiaWorkbenchStyle.Pixels(this, 34);
-            details.Controls.Add(diagram);
             panel.Controls.Add(details, 0, 2);
             panel.SetColumnSpan(details, 2);
             topology.Text = "载入包含端点和连线的 CAx AML，可在画布或清单中定位设备。";
@@ -460,7 +463,20 @@ namespace DeskBox.UI.Views
             };
             viewport.SizeChanged += fit;
             fit(viewport, EventArgs.Empty);
-            return viewport;
+            // Keep navigation out of the scrolling document, including when
+            // the output pane leaves room for only the top of the diagram.
+            var body = new Panel { Dock = DockStyle.Fill };
+            body.Controls.AddRange(new Control[] { viewport, diagram });
+            return body;
+        }
+
+        private void FitEndpointName(DarkButton button, PlcObject endpoint)
+        {
+            string name = endpoint == null ? "" : endpoint.Name;
+            int width = TextRenderer.MeasureText(name, button.Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            button.Text = width + 8 <= button.ClientSize.Width ? name : (button == networkFrom ? "端点 A" : "端点 B");
+            workbenchTips.SetToolTip(button, name);
         }
 
         private void ShowNetworkEndpoint(DarkButton button, PlcObject endpoint)
@@ -472,7 +488,7 @@ namespace DeskBox.UI.Views
             button.Tag = owner;
             button.Visible = endpoint != null;
             button.Enabled = owner != null;
-            button.Text = endpoint == null ? "" : endpoint.Name;
+            FitEndpointName(button, endpoint);
             button.AccessibleDescription = owner == null ? "未找到端点所属硬件。" : "定位 " + owner.Name + " · " + endpoint.Source;
         }
         private Control BuildReferencePanel()

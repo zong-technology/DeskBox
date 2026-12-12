@@ -82,7 +82,7 @@ namespace DeskBox.UI.Views
             int stepY = TiaWorkbenchStyle.Pixels(this, 90) * percent / 100;
             int pad = TiaWorkbenchStyle.Pixels(this, 14);
             int available = Width - SystemInformation.VerticalScrollBarWidth;
-            int x = pad, y = pad, column = 0, right = 0;
+            int x = pad, y = TiaWorkbenchStyle.Pixels(this, 5), column = 0, right = 0;
             drawing.SuspendLayout();
             foreach (var node in nodes.Values)
             {
