@@ -287,3 +287,15 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `ba0164d5dbdad820a58062b5bafc4b407ba980ef5521eafeee7333e8c7200407` |
 | `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `7bbc1b7a00dc5865b899177ad0121c2e5f01ae07c81367f3b129166a8349fbf2` |
 | `DeskBox-Windows-Setup` 外层 ZIP | `c76b3aa0de2b512a4b6c75fc335c14f4910edcc091a6e88eaaf7dcca32299354` |
+
+## Alpha DBX-T07 验收构建
+
+受测提交 `1f4e929acafd2eb2ee46440bd08295a5fbb4e37f`，Windows 运行 `48963747081`。开发分支沿用版本字段 `5.0.0-recovery.r3.1`，本轮仅生成 QA 包。下载后核对 GitHub 归档摘要、`BUILD-MANIFEST.json`、`SHA256SUMS.txt` 和独立启动回执，逐项重算哈希。便携包内的程序与受测程序一致，两次启动正常退出，原有设置和探测文件均保留。[QA 安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/48963747081/artifacts/16612138625) · [操作与原图](RECOVERY-ACCEPTANCE.md#alpha-dbx-t07)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `96bd0ce0992cfbb09d848c2462784154850f46e926dfb5ffedbeda75acca4adb` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `f9139cdef6c1b9b48ce5de8b79c89afc75e4301e7f4615d58e0ae3cfc4e03e1f` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `bf1e1e8ac411f7508a92fa2d427a81d343b2be5b6dbf22f92d756103a27e0245` |
+| `DeskBox-Windows-Setup` 外层 ZIP | `28a052c0d86eb3e59380dc20aad9a02846be3465c9630cbc5fad71bdaac946dc` |
+| `DeskBox-V5-Engineering-UI` 截图与日志 ZIP | `2312f592e819f9c3b3da92a17fb5054cbde79c8739eac8530ab88217b6439a23` |

@@ -26,7 +26,7 @@ UI/UX Pro Max v2.15.0 已纳入仓库项目技能。已验证 Codex 发现、设
 
 Alpha 已处理 DBX-T02。PLC Studio 的未发送需求由当前桌面会话按项目 ID 与 AI 环境保存，项目切换重建视图后可继续编辑。显式保存沿用已有 JSON。工程绑定与批准随原有项目切换流程失效。[用户操作](UI-HANDOFF/USER-FLOWS.md) · [Windows 操作与截图](RECOVERY-ACCEPTANCE.md#alpha-dbx-t02)
 
-本轮处理 DBX-T07。DCS Studio 的原文预览和结构化解析沿用同一编码。小窗口可以在文件列表和完整宽度的原文之间切换，大窗口可并排核对。文件名、来源信息、长行和操作按钮随可用空间换行。[工作流](UI-HANDOFF/USER-FLOWS.md#工程资料与统一-tag) · [服务与限制](V5-DELTA-V-FHX-COMPATIBILITY.md)
+本轮处理 DBX-T07。DCS Studio 的原文预览和结构化解析沿用同一编码。小窗口可以在文件列表和完整宽度的原文之间切换，大窗口可并排核对。文件名、来源详情、长行和操作按钮随可用空间换行。顶栏按文字宽度预留空间，侧栏按字体和可用高度分配行距。[操作](UI-HANDOFF/USER-FLOWS.md#工程资料与统一-tag) · [兼容范围](V5-DELTA-V-FHX-COMPATIBILITY.md) · [Windows 回归与原图](RECOVERY-ACCEPTANCE.md#alpha-dbx-t07)
 
 ## Recovery R0
 

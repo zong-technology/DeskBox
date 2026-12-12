@@ -203,3 +203,29 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 三个日志均有以上草稿及项目隔离断言。已从 Windows 产物核对 150% 截图原件，窗口尺寸为 1920×1008，SHA-256 为 `0224815a5796a33107cb56c6f821756e2b537a6640f3814f23c2b923f537058b`。下方输入框显示恢复的 A 项文字，工程保持未加载、未绑定。该截图是 Alpha 功能证据，最终设计原图仍待补件。[原生截图](recovery-evidence/alpha-plc-requirement-restore-dpi144.png) · [三档原图与完整日志](https://github.com/zong-technology/DeskBox/actions/runs/48784462134/artifacts/16522815882) · [最终设计验收范围](UI-DESIGN-V5/UI-ACCEPTANCE-CRITERIA.md)
 
 本次 Windows 原生流水线已通过。安装、升级、回退和卸载 85 项通过，备份恢复 18 项通过。单显示器运行器在 200% 缩放报告不支持，175%、多屏及完整 Beta/RC 矩阵仍待相应环境验收。[安装回归](https://github.com/zong-technology/DeskBox/actions/runs/48784462134/artifacts/16522394934) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t02-验收构建)
+
+## Alpha DBX-T07
+
+2026-12-12 在单屏 Windows Server 2025 运行器验证源码 `1f4e929acafd2eb2ee46440bd08295a5fbb4e37f`。测试使用临时工程及合成 FHX 文件。Linux 交叉构建 .NET Framework 4.8 主程序和两个验收程序通过，主程序保留 5 个原有警告。[原生运行](https://github.com/zong-technology/DeskBox/actions/runs/48963747081) · [截图与完整日志](https://github.com/zong-technology/DeskBox/actions/runs/48963747081/artifacts/16611679759)
+
+| Windows 实际 DPI | 工程上下文与 UI 回归 | 深色 / 浅色一级页面回归 |
+| --- | --- | --- |
+| 96 / 100% | 288 项通过，0 失败 | 各 96 项通过 |
+| 120 / 125% | 290 项通过，0 失败 | 各 97 项通过 |
+| 144 / 150% | 289 项通过，0 失败 | 各 98 项通过 |
+
+每档缩放分别核对 DCS 资料在 900×700、800×700、1366×768、1600×900、1920×1080 五种窗口中的实际边界和截图尺寸。深浅主题的一级页面回归使用后三种尺寸。以下为从同一 Windows 归档直接复制的 PNG。
+
+| 操作与观察 | 原生截图 |
+| --- | --- |
+| 在 900×700 选择长中文文件名。名称按列宽换行，扩展名及修改时间完整显示。 | [文件列表 · 150%](recovery-evidence/alpha-dcs-files-compact-dpi144.png) |
+| 按 Enter 打开导出资料。自动解码失败后选 GB18030，原文恢复中文且源行范围仍为第 1–5 行。返回列表时焦点回到原行。 | [原文 · 125%](recovery-evidence/alpha-dcs-source-compact-dpi120.png) |
+| 缩窄到 800×700，顶栏分行，12 个导航入口在状态栏上方完整显示。将光标移到末尾并滚动，末字符进入可见区域。 | [窄窗口 · 150%](recovery-evidence/alpha-dcs-source-800x700-dpi144.png) |
+| 放大窗口，文件列表和同一份原文并排显示。各尺寸均检查顶栏和操作按钮边界、工作模式文字宽度与导航行高。 | [并排核对 · 150%](recovery-evidence/alpha-dcs-source-1600x900-dpi144.png) |
+| 进入“解析与比较”，核对模块与测点后预览 Tag 映射。760 像素宽的窗口内，来源文件和 SHA-256 分行显示，末位可见。成功重读会同步原文编码，未应用的选择不生效。切换项目后清空旧原文、来源和编码选择。 | [Tag 预览 · 150%](recovery-evidence/alpha-dcs-structured-tag-preview-dpi144.png) |
+
+首轮 UI 断言按小写编码名匹配，Windows 返回 `GB18030`。修正大小写比较后，复看截图又发现来源详情需横向滚动、125% 顶栏工作模式被省略、150% 窄窗底部导航只显示半行。三处均已修复并补充对应的原生断言。[首次运行](https://github.com/zong-technology/DeskBox/actions/runs/48929280635) · [验收用例](../tools/v5-context-accept.cs)
+
+工程数据专项 96 项通过，覆盖 UTF-8、UTF-16 LE/BE 有无 BOM、GB18030、Windows-1252 的原文、解析与摘录对照，以及预览限额、换行、取消、越权和错误处理。原生程序 138 项、安装与升级回退 85 项通过，便携版独立启动及正常退出两次。[工程数据用例](../tools/v5-engineering-data-accept.cs) · [安装回归](https://github.com/zong-technology/DeskBox/actions/runs/48963747081/artifacts/16612178391) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t07-验收构建)
+
+运行器的实际屏幕为 1920×1080，2K 和 4K 请求均返回 -2，200% 缩放超出可选范围。175%、多屏、Windows 10/11 工程机以及带厂商版本标识的获授权 DeltaV 样本仍待验证。
