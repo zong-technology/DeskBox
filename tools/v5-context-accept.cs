@@ -488,6 +488,7 @@ public static class V5ContextAcceptance
         Press(Find(newTia, "tia-focus-requirement"), Keys.Enter);
         Check(aInput.Focused && aInput.Text == "A unsent requirement", "switching back to A restores A's own editable requirement");
         CaptureWindow(form, Path.Combine(output, "plc-requirement-restore-dpi" + dpi + ".png"));
+        VerifyPlcTabs(form, newTia, output, dpi);
         VerifyLegacyTiaUi(newTia, output, dpi);
         aInput.Clear();
         newTia.LoadExports(new[] { aFile });
@@ -885,9 +886,12 @@ public static class V5ContextAcceptance
 
     private static void CheckToolRows(EngineeringToolkitView tools, string size)
     {
-        var scroll = (Panel)Field(tools, "_page");
-        var cards = scroll.Controls.OfType<Panel>().ToArray();
-        Check(cards.Length >= 2 && !scroll.HorizontalScroll.Visible &&
+        var scroll = (Panel)Find(tools, "engineering-tool-viewport");
+        var surface = (Panel)Field(tools, "_page");
+        var cards = surface.Controls.OfType<Panel>().ToArray();
+        Console.WriteLine("Tool viewport " + scroll.ClientSize + ", surface " + surface.Bounds +
+            ", scrollbars H=" + scroll.HorizontalScroll.Visible + " V=" + scroll.VerticalScroll.Visible);
+        Check(cards.Length >= 2 && !scroll.HorizontalScroll.Visible && cards.All(card => surface.ClientRectangle.Contains(card.Bounds)) &&
             cards.All(card => cards.All(other => card == other || !card.Bounds.IntersectsWith(other.Bounds))),
             "tool panels reflow vertically without overlap or horizontal overflow at " + size);
         foreach (var card in cards)
@@ -995,7 +999,8 @@ public static class V5ContextAcceptance
             Check(workspace.CurrentPage == "engineering" && range.Visible && current.Text == "16" &&
                 Find(range, "instrument-result").Text == "75", "calculator alias reuses range inputs and result");
             var rangePanels = range.Controls.Cast<Control>().ToArray();
-            Check(rangePanels.Length == 2 && rangePanels[0].Bottom <= rangePanels[1].Top &&
+            Check(!((Panel)range.Parent).HorizontalScroll.Visible && rangePanels.Length == 2 &&
+                rangePanels[0].Bottom <= rangePanels[1].Top && rangePanels.All(panel => range.ClientRectangle.Contains(panel.Bounds)) &&
                 Descendants(range).OfType<DarkButton>().All(button => button.Parent.ClientRectangle.Contains(button.Bounds) &&
                     button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
                 "compact range inputs and result are stacked with complete buttons");
@@ -1020,6 +1025,50 @@ public static class V5ContextAcceptance
             throw;
         }
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
+    }
+
+    private static void VerifyPlcTabs(MainForm form, TiaEngineerView view, string output, uint dpi)
+    {
+        var previous = form.Bounds;
+        var tabs = (TabControl)Find(view, "tia-work-tabs");
+        var input = Find(view, "tia-requirement");
+        try
+        {
+            foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1008) })
+            {
+                form.Bounds = new Rectangle(Point.Empty, size);
+                Press(Find(view, "tia-focus-requirement"), Keys.Enter);
+                Pump();
+                var boxes = Enumerable.Range(0, tabs.TabCount).Select(tabs.GetTabRect).ToArray();
+                Check(tabs.TabCount == 7 && boxes.Select((rect, i) =>
+                    tabs.ClientRectangle.Contains(rect) && rect.Width >= TextRenderer.MeasureText(tabs.TabPages[i].Text,
+                        tabs.Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width &&
+                    rect.Height >= tabs.Font.Height && boxes.Where((other, j) => i != j).All(other => !other.IntersectsWith(rect))).All(ok => ok),
+                    "all seven PLC tab titles fit in the work area without overlapping at " + size);
+                var buttons = new[] { "tia-send-requirement", "tia-cancel-task", "tia-composer-more" }.Select(name => Find(view, name)).ToArray();
+                Check(input.Visible && buttons.All(item => item.Visible && item.Parent.ClientRectangle.Contains(item.Bounds) &&
+                    item.Width >= TextRenderer.MeasureText(item.Text, item.Font).Width && item.Height >= item.Font.Height &&
+                    !item.RectangleToScreen(item.ClientRectangle).IntersectsWith(input.RectangleToScreen(input.ClientRectangle))),
+                    "PLC send, stop and additional actions fit their rows and stay outside the input at " + size);
+                if (size.Width == 1920) CaptureWindow(form, Path.Combine(output, "plc-legacy-tabs-dpi" + dpi + ".png"));
+                tabs.SelectedIndex = 5;
+                Pump();
+                Check(boxes.SequenceEqual(Enumerable.Range(0, tabs.TabCount).Select(tabs.GetTabRect)),
+                    "selecting engineering comparison preserves PLC tab positions at " + size);
+                tabs.SelectedIndex = 0;
+            }
+        }
+        catch
+        {
+            CaptureWindow(form, Path.Combine(output, "plc-legacy-tabs-failure-dpi" + dpi + ".png"));
+            throw;
+        }
+        finally
+        {
+            form.Bounds = previous;
+            Press(Find(view, "tia-focus-requirement"), Keys.Enter);
+            Pump();
+        }
     }
 
     private static void VerifyLegacyTiaUi(TiaEngineerView view, string output, uint dpi)
@@ -1059,6 +1108,12 @@ public static class V5ContextAcceptance
             string digest = details.Text.Substring(details.Text.LastIndexOf("SHA-256", StringComparison.Ordinal) + 7).Trim();
             Check(digest.Length == 64 && digest.All(Uri.IsHexDigit), "full unabridged SHA-256 is available in the wrapped evidence");
             CaptureWindow(panel, Path.Combine(output, "plc-legacy-preview-dpi" + dpi + ".png"));
+            int last = details.TextLength - 1;
+            details.Select(last, 1);
+            details.ScrollToCaret();
+            Pump();
+            Check(details.ClientRectangle.Contains(details.GetPositionFromCharIndex(last)),
+                "scrolling within the legacy evidence reveals the last hash digit");
             Press(open, Keys.Enter);
             WaitFor(() => refresh.Enabled && details.Text.Contains("历史 A"), "confirm legacy task attribution", true);
             Check(details.Text.Contains("已确认归属") && details.Text.Contains("旧版只读草稿") && details.Text.Contains(digest) &&

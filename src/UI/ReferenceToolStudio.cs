@@ -104,7 +104,9 @@ namespace DeskBox.UI
 
         private Control BuildRangeWorkspace(out Action run, out Action syncProject)
         {
-            var columns = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Name = "engineering-range" };
+            var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Name = "engineering-range-viewport" };
+            var columns = new Panel { Dock = DockStyle.Top, Name = "engineering-range" };
+            viewport.Controls.Add(columns);
             var input = new Panel { Dock = DockStyle.Fill };
             var ma = InstrumentField("输入电流 / mA", "12");
             var low = InstrumentField("工程量下限", "0");
@@ -234,29 +236,29 @@ namespace DeskBox.UI
                 arranging = true;
                 try
                 {
-                    var offset = columns.AutoScrollPosition;
                     int gap = WorkbenchPixels(10);
-                    int width = Math.Max(1, columns.Width - SystemInformation.VerticalScrollBarWidth);
+                    int width = Math.Max(1, viewport.Width - SystemInformation.VerticalScrollBarWidth);
                     bool stack = width < WorkbenchPixels(730);
                     int first = stack ? width : (width - gap) / 2;
                     left.Width = first;
                     right.Width = stack ? width : width - gap - first;
                     int a = input.Top + submit.Bottom + left.Padding.Bottom;
                     int b = resultBody.Top + slider.Bottom + right.Padding.Bottom + 3 * history.RowHeight;
-                    int height = Math.Max(Math.Max(a, b), columns.ClientSize.Height);
-                    left.SetBounds(offset.X, offset.Y, first, stack ? a : height);
-                    right.SetBounds(stack ? offset.X : left.Right + gap, stack ? left.Bottom + gap : offset.Y,
+                    int height = Math.Max(Math.Max(a, b), viewport.ClientSize.Height);
+                    left.SetBounds(0, 0, first, stack ? a : height);
+                    right.SetBounds(stack ? 0 : left.Right + gap, stack ? left.Bottom + gap : 0,
                         right.Width, stack ? b : height);
+                    columns.Height = right.Bottom;
                 }
                 finally { arranging = false; }
             };
-            columns.SizeChanged += delegate { fit(); };
+            viewport.SizeChanged += delegate { fit(); };
             submit.SizeChanged += delegate { fit(); };
             summary.SizeChanged += delegate { fit(); };
             result.SizeChanged += delegate { fit(); };
             syncProject();
             fit();
-            return columns;
+            return viewport;
         }
 
         private DarkInput InstrumentField(string label, string value)

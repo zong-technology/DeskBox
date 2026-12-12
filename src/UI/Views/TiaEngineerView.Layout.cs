@@ -206,6 +206,7 @@ namespace DeskBox.UI.Views
             var actionsPanel = new Panel { Dock = DockStyle.Right, Width = TiaWorkbenchStyle.Pixels(this, 192), Padding = new Padding(gap, 0, 0, 0) };
             var secondary = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = row, ColumnCount = 2, RowCount = 1,
                 Margin = Padding.Empty };
+            secondary.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             secondary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 53));
             secondary.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 47));
             var more = new DarkButton("更多操作") { AccessibleName = "更多需求操作", Font = generate.Font };

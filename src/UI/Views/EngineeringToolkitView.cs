@@ -18,6 +18,7 @@ namespace DeskBox.UI.Views
         private DarkSelect _mode;
         public Func<ProjectContext> CurrentProject;
         private Panel _page;
+        private Panel _toolViewport;
         private Label _status;
         private bool _referenceLayout,_building;
         public void SelectMode(int index){_mode.SelectedIndex=Math.Max(0,Math.Min(3,index));}
@@ -35,7 +36,13 @@ namespace DeskBox.UI.Views
             UiKit.FitWrappedLabel(_status);
             _status.TextChanged += delegate { _status.Visible = _status.Text.Length != 0; };
             Body.Controls.Add(_status);
-            _page.BringToFront();
+            // Only the content height contributes to scrolling. A docked surface follows the current viewport width.
+            _toolViewport = new Panel { Name = "engineering-tool-viewport", Dock = DockStyle.Fill, AutoScroll = true };
+            _page.AutoScroll = false;
+            _page.Dock = DockStyle.Top;
+            _toolViewport.Controls.Add(_page);
+            Body.Controls.Add(_toolViewport);
+            _toolViewport.BringToFront();
             BuildPage();
         }
 
@@ -70,7 +77,7 @@ namespace DeskBox.UI.Views
                 KeepInputs();
                 _toolRows.Clear();
                 _status.Text = _referenceLayout ? "" : "所有计算均在本地完成";
-                _page.AutoScrollPosition = Point.Empty;
+                (_toolViewport ?? _page).AutoScrollPosition = Point.Empty;
                 while (_page.Controls.Count > 0) _page.Controls[0].Dispose();
                 switch (_mode.SelectedIndex)
                 {

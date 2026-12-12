@@ -110,20 +110,20 @@ namespace DeskBox.UI.Views
             _page.SuspendLayout();
             try
             {
-                var offset = _page.AutoScrollPosition;
                 int gap = Px(10);
-                int width = Math.Max(1, _page.Width - SystemInformation.VerticalScrollBarWidth);
+                int width = Math.Max(1, _toolViewport.Width - SystemInformation.VerticalScrollBarWidth);
                 var cards = _page.Controls.OfType<Panel>().Where(_toolRows.ContainsKey).ToArray();
                 bool pair = cards.Length > 1 && width >= Px(900);
                 int first = pair ? (width - gap) / 2 : width;
-                int y = offset.Y;
+                int y = 0;
                 for (int i = 0; i < cards.Length; i++)
                 {
                     bool beside = pair && i == 1;
-                    int x = beside ? offset.X + first + gap : offset.X;
+                    int x = beside ? first + gap : 0;
                     int cardWidth = beside ? width - first - gap : i == 0 ? first : width;
-                    y = Math.Max(y, FitToolCard(cards[i], x, beside ? offset.Y : y, cardWidth) + gap);
+                    y = Math.Max(y, FitToolCard(cards[i], x, beside ? 0 : y, cardWidth) + gap);
                 }
+                _page.Height = y;
             }
             finally { _page.ResumeLayout(true); _arrangingTools = false; }
         }
@@ -155,15 +155,16 @@ namespace DeskBox.UI.Views
             _inputKey = ToolInputKey();
             string[] values;
             if (!_inputs.TryGetValue(_inputKey, out values)) return;
-            int i = 0;
-            foreach (var item in EditableFields())
+            var fields = EditableFields().ToArray();
+            if (fields.Length != values.Length) return;
+            // A preset change can fill an adjacent field. Restore the user's own text last.
+            for (int i = 0; i < fields.Length; i++)
             {
-                if (i == values.Length) break;
-                var select = item as DarkSelect;
+                var select = fields[i] as DarkSelect;
                 if (select != null) select.SelectedIndex = select.Inner.FindStringExact(values[i]);
-                else item.Text = values[i];
-                i++;
             }
+            for (int i = 0; i < fields.Length; i++)
+                if (!(fields[i] is DarkSelect)) fields[i].Text = values[i];
         }
     }
 }

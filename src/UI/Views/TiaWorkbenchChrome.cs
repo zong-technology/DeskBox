@@ -43,6 +43,9 @@ namespace DeskBox.UI.Views
         internal TiaWorkbenchTabs()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            // Native single-row scroll arrows sit on top of the owner-drawn text. Button rows retain their order on selection.
+            Multiline = true;
+            Appearance = TabAppearance.Buttons;
             SizeMode = TabSizeMode.Fixed;
             Padding = new Point(0, 0);
             SelectedIndexChanged += delegate { Invalidate(); };
@@ -50,12 +53,12 @@ namespace DeskBox.UI.Views
 
         internal void FitLabels()
         {
-            int width = TiaWorkbenchStyle.Pixels(this, 74);
+            int width = TiaWorkbenchStyle.Pixels(this, 68);
             foreach (TabPage page in TabPages)
             {
                 int measured = TextRenderer.MeasureText(page.Text, Font, Size.Empty,
                     TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix).Width;
-                width = Math.Max(width, measured + TiaWorkbenchStyle.Pixels(this, 20));
+                width = Math.Max(width, measured + TiaWorkbenchStyle.Pixels(this, 12));
             }
             ItemSize = new Size(width, TiaWorkbenchStyle.Pixels(this, 29));
         }
@@ -73,7 +76,8 @@ namespace DeskBox.UI.Views
                     using (var pen = new Pen(Colors.Accent, TiaWorkbenchStyle.Pixels(this, 2)))
                         e.Graphics.DrawLine(pen, box.Left + 1, box.Bottom - 2, box.Right - 2, box.Bottom - 2);
                 TextRenderer.DrawText(e.Graphics, TabPages[index].Text, Font, box, active ? Colors.Text : Colors.TextDim,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                 if (active && Focused && ShowFocusCues) ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(box, -3, -3));
             }
         }
