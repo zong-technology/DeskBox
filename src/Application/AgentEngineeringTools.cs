@@ -115,7 +115,6 @@ namespace DeskBox.AppServices
                 }
                 McpInputSchema.Require(selected.InputSchema, structured);
                 token.ThrowIfCancellationRequested();
-                if (status != null) status("等待人工确认 · " + selected.Name);
                 bool approved = confirm != null && confirm(selected.Name,
                     "本机只读 MCP · " + selected.ServerName + " · " + selected.Name + "\r\n本次提交参数\r\n" + args);
                 token.ThrowIfCancellationRequested();
@@ -125,6 +124,7 @@ namespace DeskBox.AppServices
                 var output = result.Receipt.State == "succeeded"
                     ? ToolResult.Success(receipt + result.Output) : ToolResult.Fail(receipt + result.Error + "\r\n" + result.Output);
                 output.ReceiptId = result.Receipt.Id;
+                output.McpOutcomeUnknown = result.Receipt.OutcomeUnknown();
                 return output;
             }
             catch (OperationCanceledException) { throw; }

@@ -678,6 +678,7 @@ public static class V5ContextAcceptance
             Check(log.ClientSize.Height > panel.ClientSize.Height / 2, "execution record has room to display steps");
             CaptureWindow(panel, Path.Combine(output, "agent-task-record-dpi" + dpi + ".png"));
         });
+        VerifyLiveAgentHistory(form, workspace, chat, output, dpi);
         VerifyAiAttachmentUi(form, workspace, chat, output, dpi);
         form.SwitchView("mcp");
         var mcp = Find(workspace, "page-mcp");
@@ -696,6 +697,108 @@ public static class V5ContextAcceptance
         VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
         VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
         if (captureRoutes) VerifyPrimaryRoutes(form, workspace, output, dpi);
+    }
+
+    private static void VerifyLiveAgentHistory(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)
+    {
+        var status = (TextBox)Find(workspace, "ai-conversation-status");
+        var model = (TextBox)Find(workspace, "ai-current-model");
+        var receipt = Find(workspace, "ai-current-receipt");
+        var stop = Find(workspace, "ai-reply-stop");
+        var previous = chat.ActiveTask.Id;
+        using (var resume = new ManualResetEventSlim(false))
+        {
+            // Hold a real worker after its local step is persisted to inspect both sides of cancellation.
+            Action observe = delegate
+            {
+                if (AgentRunStatus.Phase(chat.ActiveTask, chat.CancellationPending) == AgentRunPhase.Executing)
+                    resume.Wait(30000);
+            };
+            chat.AgentTaskChanged += observe;
+            try
+            {
+                Check(chat.Send("工具 {\"name\":\"eng.scale_4_20\",\"args\":{\"mA\":16,\"low\":0,\"high\":100}}", AgentIntent.Task),
+                    "a second local calculation starts in the same conversation");
+                WaitFor(() => AgentRunStatus.Phase(chat.ActiveTask) == AgentRunPhase.Executing &&
+                    receipt.Text.Contains(chat.ActiveTask.Id) && stop.Visible, "actual local step and visible receipt", true);
+                string current = chat.ActiveTask.Id;
+                Check(!receipt.Text.Contains(previous) && stop.Enabled && !stop.Bounds.IntersectsWith(status.Bounds) &&
+                    !stop.Bounds.IntersectsWith(model.Bounds) && !status.Bounds.IntersectsWith(model.Bounds),
+                    "active state, model and stop action are separate and show the new run only");
+                CaptureWindow(form, Path.Combine(output, "agent-live-dpi" + dpi + ".png"));
+                UseDialog(Find(workspace, "agent-tasks-open"), "agent-tasks-dialog", panel =>
+                {
+                    panel.Size = new Size(500, 380);
+                    var list = (ListBox)Find(panel, "agent-tasks-list");
+                    var details = (TextBox)Find(panel, "agent-task-receipt");
+                    var cancel = (Button)Find(panel, "agent-tasks-stop");
+                    var refresh = (Button)Find(panel, "agent-tasks-refresh");
+                    WaitFor(() => refresh.Enabled && details.Text.Contains(current) && cancel.Enabled, "select running task by ID", true);
+                    Check(details.WordWrap && details.ReadOnly && !details.Text.Contains("0 ms") &&
+                        cancel.Parent.ClientRectangle.Contains(cancel.Bounds) && !cancel.Bounds.IntersectsWith(refresh.Bounds) &&
+                        cancel.ClientSize.Width >= TextRenderer.MeasureText(cancel.Text, cancel.Font).Width,
+                        "compact history wraps its receipt and does not invent a duration for an active step");
+                    list.SelectedIndex = list.Items.Cast<AgentTask>().ToList().FindIndex(item => item.Id == previous);
+                    Check(details.Text.Contains(previous) && !cancel.Enabled, "a historical receipt cannot stop the active task");
+                    refresh.PerformClick();
+                    WaitFor(() => refresh.Enabled, "history refresh", true);
+                    Check(details.Text.Contains(previous) && !cancel.Enabled && chat.ActiveTaskId == current,
+                        "manual refresh preserves the selected history ID while another task is running");
+                    list.SelectedIndex = list.Items.Cast<AgentTask>().ToList().FindIndex(item => item.Id == current);
+                    Check(cancel.Focus() && cancel.Enabled, "keyboard focus reaches stop for the matching live task");
+                    cancel.PerformClick();
+                    WaitFor(() => details.Text.Contains("正在请求取消") && status.Text.Contains("正在请求取消"), "shared pending state", true);
+                    Check(!cancel.Enabled && !stop.Enabled && chat.Busy && !details.Text.Contains("已取消") &&
+                        chat.ActiveTask.State == "running", "both stop actions wait for a real terminal receipt");
+                    CaptureWindow(panel, Path.Combine(output, "agent-stop-pending-dpi" + dpi + ".png"));
+                    resume.Set();
+                    WaitFor(() => !chat.Busy && details.Text.Contains("已取消") && status.Text.Contains("已取消"), "automatic history terminal update", true);
+                    Check(details.Text.Contains(current) && details.Text.Contains("local.tool") && !cancel.Enabled &&
+                        ((AgentTask)list.SelectedItem).State == "cancelled" && receipt.Text.Contains(current) && !stop.Visible,
+                        "both views receive the same terminal task without a refresh");
+                    CaptureWindow(panel, Path.Combine(output, "agent-stop-receipt-dpi" + dpi + ".png"));
+                });
+            }
+            finally
+            {
+                chat.AgentTaskChanged -= observe;
+                resume.Set();
+            }
+        }
+
+        var original = form.Bounds;
+        var providers = (ProviderStore)Field(chat, "_providers");
+        string originalProvider = chat.Current.ProviderId, originalModel = chat.Current.Model;
+        var provider = providers.Add(new AiProvider { Name = "本机长名称显示检查", BaseUrl = "http://127.0.0.1:1/v1",
+            Model = new string('M', 175) + "-END-标识末尾" });
+        try
+        {
+            chat.SetProvider(provider.Id, provider.Model);
+            foreach (int width in new[] { 800, 1366 })
+            {
+                form.Bounds = new Rectangle(0, 0, width, 768);
+                Pump();
+                Check(model.Text.EndsWith("-END-标识末尾") && model.Visible && model.WordWrap && model.ReadOnly &&
+                    model.ScrollBars == ScrollBars.Vertical && model.TabStop && model.Focus(),
+                    "long model names are readable with keyboard scrolling at " + width);
+                model.Select(model.TextLength - 1, 0);
+                model.ScrollToCaret();
+                Pump();
+                Check(model.ClientRectangle.Contains(model.GetPositionFromCharIndex(model.TextLength - 1)) &&
+                    !model.Bounds.IntersectsWith(status.Bounds) && status.Parent.ClientRectangle.Contains(model.Bounds),
+                    "the last model character is reachable without overlapping the run state at " + width);
+                if (width == 800) CaptureWindow(form, Path.Combine(output, "agent-model-compact-dpi" + dpi + ".png"));
+            }
+        }
+        finally
+        {
+            providers.Remove(provider.Id);
+            chat.Current.ProviderId = originalProvider;
+            chat.Current.Model = originalModel;
+            chat.SetProvider(originalProvider, originalModel);
+            form.Bounds = original;
+            Pump();
+        }
     }
 
     private static void VerifyAiAttachmentUi(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)

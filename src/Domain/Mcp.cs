@@ -60,6 +60,11 @@ namespace DeskBox.Domain
         public int HttpStatus, ToolCount, OutputCharacters;
         public int? RpcCode;
         public bool Dispatched;
+
+        public bool OutcomeUnknown()
+        {
+            return Dispatched && State != "running" && State != "succeeded" && ErrorKind != "tool_error" && ErrorKind != "rpc";
+        }
     }
 
     public sealed class McpResult

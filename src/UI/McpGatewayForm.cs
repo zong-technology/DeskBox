@@ -296,6 +296,7 @@ namespace DeskBox.UI
             return receipt.Operation + " " + receipt.Tool + " · " + receipt.State +
                 (receipt.ErrorKind.Length == 0 ? "" : "/" + receipt.ErrorKind) + " · " + receipt.ElapsedMs + " ms · "
                 + receipt.ToolCount + " 个工具" + (receipt.Dispatched ? " · 已尝试发送" : "") +
+                (receipt.OutcomeUnknown() ? " · 远端结果未知，请核对服务端" : "") +
                 (receipt.HttpStatus == 0 ? "" : " · HTTP " + receipt.HttpStatus) +
                 (receipt.RpcCode.HasValue ? " · RPC " + receipt.RpcCode : "") + " · " + receipt.Id;
         }

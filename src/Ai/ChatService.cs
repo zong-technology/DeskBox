@@ -122,33 +122,68 @@ namespace DeskBox.Ai
 
         public event Action Changed;
         public event Action<ChatMessage> MessageDelta;
-        public event Action<string> StatusChanged;   // "思考中" / "已取消" / "失败: xxx"
+        public event Action<string> StatusChanged;
+        // A journal snapshot or cancellation request changed. Re-read in the current scope on the UI thread.
+        public event Action AgentTaskChanged;
 
         private volatile bool busy;
         public bool Busy { get { return busy; } }
         public string ActiveTaskId { get; private set; }
         private volatile AgentTask activeTask;
-        public AgentTask ActiveTask
+        public AgentTask LatestProjectTask
         {
             get
             {
                 var task = activeTask;
-                return task != null && _current != null && task.SessionId == _current.Id && task.ProjectId == ProjectId &&
-                    task.Environment == environment ? task : null;
+                return task != null && InTaskScope(task.ProjectId, task.Environment) ? task : null;
             }
         }
+        public AgentTask ActiveTask
+        {
+            get
+            {
+                var task = LatestProjectTask;
+                return task != null && _current != null && task.SessionId == _current.Id ? task : null;
+            }
+        }
+        private bool InTaskScope(string projectId, string aiEnvironment)
+        {
+            return ProjectId == (projectId ?? "") && aiEnvironment == environment && aiEnvironment == AiEnvironment.Mode;
+        }
+
         public AgentTask ReadAgentTask(string taskId, string sessionId, string projectId, string aiEnvironment)
         {
+            if (!InTaskScope(projectId, aiEnvironment)) return null;
             var task = taskStore.Find(taskId, projectId, aiEnvironment);
-            return task != null && task.SessionId == sessionId ? task : null;
+            return task != null && task.SessionId == sessionId && InTaskScope(projectId, aiEnvironment) ? task : null;
         }
-        public List<AgentTask> ListAgentTasks(string projectId, string aiEnvironment) { return taskStore.List(projectId, aiEnvironment); }
+        public List<AgentTask> ListAgentTasks(string projectId, string aiEnvironment)
+        {
+            if (!InTaskScope(projectId, aiEnvironment)) return new List<AgentTask>();
+            var tasks = taskStore.List(projectId, aiEnvironment);
+            return InTaskScope(projectId, aiEnvironment) ? tasks : new List<AgentTask>();
+        }
         private readonly AgentTaskStore taskStore;
         private readonly AgentRuntime runtime;
         public string ActiveSessionId { get; private set; }
         public List<ChatSession> Sessions { get { lock (_lock) return _sessions.Where(session => (session.ProjectId ?? "") == ProjectId).ToList(); } }
         public ChatSession Current { get { return _current; } }
-        public string Status { get; private set; }
+        private string statusText;
+        public string Status
+        {
+            get { return CancellationPending && _current != null && _current.Id == ActiveSessionId ? "正在请求取消" : statusText; }
+            private set { statusText = value; }
+        }
+        public bool CancellationPending
+        {
+            get
+            {
+                var source = _cts;
+                var task = activeTask;
+                return source != null && source.IsCancellationRequested &&
+                    (task == null || AgentRunStatus.IsActive(task.State));
+            }
+        }
 
         private string environment = AiEnvironment.Mode;
         private string SessionsFile { get { return AppPaths.File(environment == "local" ? "chats-local.json" : "chats.json"); } }
@@ -330,19 +365,53 @@ namespace DeskBox.Ai
             RunCompletion(input, attachments);
         }
 
-        public void Cancel()
+        public bool CanCancelAgentTask(AgentTask selected)
         {
-            var active = _cts;
-            if (active == null) return;
-            try { active.Cancel(); } catch (ObjectDisposedException) { }
-            SetStatusSafe("已取消");
+            var task = LatestProjectTask;
+            return selected != null && task != null && Busy && !CancellationPending &&
+                AgentRunStatus.IsActive(task.State) && AgentRunStatus.IsActive(selected.State) &&
+                task.Id == ActiveTaskId && task.Id == selected.Id && task.SessionId == selected.SessionId &&
+                task.ProjectId == selected.ProjectId && task.Environment == selected.Environment;
+        }
+
+        public bool TryCancelAgentTask(AgentTask selected)
+        {
+            // Capture the source before validation so a newly started run can never be cancelled instead.
+            var source = _cts;
+            return CanCancelAgentTask(selected) && RequestCancellation(source);
+        }
+
+        public void Cancel() { RequestCancellation(_cts); }
+
+        private bool RequestCancellation(CancellationTokenSource source)
+        {
+            if (source == null || !ReferenceEquals(source, _cts) || source.IsCancellationRequested) return false;
+            try { source.Cancel(); }
+            catch (ObjectDisposedException) { return false; }
+            if (ReferenceEquals(source, _cts) && CancellationPending)
+            {
+                NotifyAgentTaskChanged();
+                if (_current != null && _current.Id == ActiveSessionId) SetStatusSafe(statusText);
+            }
+            return true;
+        }
+
+        private void NotifyAgentTaskChanged()
+        {
+            var changed = AgentTaskChanged;
+            if (changed == null) return;
+            foreach (Action subscriber in changed.GetInvocationList())
+            {
+                try { subscriber(); }
+                catch (Exception error) { AppLog.Write("warn", "ai", "任务视图通知失败 · " + error.GetType().Name); }
+            }
         }
 
         private void SetStatus(string s)
         {
             Status = s;
             var h = StatusChanged;
-            if (h != null) h(s);
+            if (h != null) h(Status);
         }
 
         /// <summary>工具调用确认回调（UI 注入）：(工具名, 说明) => 是否允许执行。</summary>
@@ -491,7 +560,8 @@ namespace DeskBox.Ai
                         }, snapshot =>
                         {
                             activeTask = snapshot;
-                            publishStatus(Status);
+                            publishStatus(statusText);
+                            NotifyAgentTaskChanged();
                         });
                     if (final.State == "cancelled" && (assistant == null || assistant.ErrorKind != "cancelled"))
                     {
@@ -505,6 +575,8 @@ namespace DeskBox.Ai
                 {
                     if (assistant == null || !assistant.Streaming) assistant = NewAssistant(session);
                     assistant.Streaming = false;
+                    activeTask = null;
+                    NotifyAgentTaskChanged();
                     assistant.Error = "无法保存或完成 Agent 任务：" + Shorten(ex.Message, 180);
                     assistant.ErrorKind = "storage";
                     publishStatus(assistant.Error);

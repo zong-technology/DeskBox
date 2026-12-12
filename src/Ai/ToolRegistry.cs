@@ -37,6 +37,7 @@ namespace DeskBox.Ai
         public string Error = "";
         public string ErrorKind = "";
         public string ReceiptId = "";
+        public bool? McpOutcomeUnknown;
         public bool NeedConfirm;
         public string ConfirmText = "";
         public static ToolResult Success(string output) { return new ToolResult { Ok = true, Output = output }; }

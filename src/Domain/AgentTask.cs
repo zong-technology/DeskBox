@@ -19,6 +19,7 @@ namespace DeskBox.Domain
         public int HttpStatus, OutputCharacters;
         public int? InputTokens, OutputTokens;
         public bool TerminalFrame, StreamedText;
+        public bool? McpOutcomeUnknown; // Missing on older receipts and non-MCP steps.
         public int Attempts;
     }
 

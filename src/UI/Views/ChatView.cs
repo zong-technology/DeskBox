@@ -30,7 +30,7 @@ namespace DeskBox.UI.Views
         private bool _paramsOpen = true;
         private ChatMessage _pendingDelta;
         private System.Windows.Forms.Timer _streamUi;
-        private Label _execution, _referenceContext, _referenceStatus, _referenceContextTitle;
+        private Label _execution, _referenceContextTitle;
         private Panel _referenceStatusBar, _referenceRight, _composer;
         private DarkList _referenceFiles;
         private string _displayedSessionId;
@@ -43,7 +43,7 @@ namespace DeskBox.UI.Views
         private DarkInput _sessionSearch;
         private DarkSelect _intentSelect;
         private Panel _composeHeader;
-        private Label _modelStatus;
+        private TextBox _modelStatus, _referenceContext, _referenceStatus;
         private TextBox _receipt;
         private DarkButton _toolsAndPermissions;
         private CheckBox _analyzeAttachments;
@@ -354,8 +354,7 @@ namespace DeskBox.UI.Views
             _referenceRight = new ReferenceCard(Palette) { Dock = DockStyle.Right, Width = 265, Padding = new Padding(10) };
             _referenceContextTitle = new Label { Dock = DockStyle.Top, Text = "工程上下文", TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Palette.Text, Font = _sessionCaption.Font };
-            _referenceContext = new Label { Dock = DockStyle.Top, AutoEllipsis = true, UseMnemonic = false,
-                Font = _ctxInfo.Font, ForeColor = Palette.TextDim };
+            _referenceContext = Readout("ai-project-context", "当前工程、模型权限和附件", DockStyle.Top, Palette.CardBg);
             _receipt = new TextBox { Name = "ai-current-receipt", AccessibleName = "当前任务 ID、模型和步骤回执", ReadOnly = true,
                 Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
                 Font = _ctxInfo.Font, BackColor = Palette.CardBg, ForeColor = Palette.Text };
@@ -395,15 +394,16 @@ namespace DeskBox.UI.Views
             Body.Resize += delegate { SizeReferencePanels(); };
 
             _referenceStatusBar = new Panel { Dock = DockStyle.Top, BackColor = Palette.HeaderBg };
-            _referenceStatus = new Label { Name = "ai-conversation-status", Dock = DockStyle.Fill, AccessibleRole = AccessibleRole.StatusBar,
-                Font = _ctxInfo.Font, AutoEllipsis = true, UseMnemonic = false, ForeColor = Palette.TextDim, TextAlign = ContentAlignment.MiddleLeft };
-            _modelStatus = new Label { Name = "ai-current-model", Dock = DockStyle.Bottom, AutoEllipsis = true, Font = _ctxInfo.Font,
-                UseMnemonic = false, ForeColor = Palette.TextDim, TextAlign = ContentAlignment.MiddleLeft };
+            _referenceStatus = Readout("ai-conversation-status", "当前任务状态", DockStyle.Fill, Palette.HeaderBg);
+            _referenceStatus.AccessibleRole = AccessibleRole.StatusBar;
+            _modelStatus = Readout("ai-current-model", "模型与可用性", DockStyle.Bottom, Palette.HeaderBg);
             _coreStop = new DarkButton("停止回复") { Name = "ai-reply-stop", Dock = DockStyle.Right, Palette = Palette };
             _coreStop.Click += delegate { if (_chat != null && _chat.Busy) _chat.Cancel(); };
             _referenceStatusBar.Controls.Add(_referenceStatus);
-            _referenceStatusBar.Controls.Add(_coreStop);
             _referenceStatusBar.Controls.Add(_modelStatus);
+            _referenceStatusBar.Controls.Add(_coreStop);
+            _referenceStatusBar.Resize += delegate { SizeReadouts(); };
+            _referenceRight.Resize += delegate { SizeReadouts(); };
             _chatCenter.Controls.Add(_referenceStatusBar);
             _chatCenter.Controls.SetChildIndex(_conversationCaption, _chatCenter.Controls.Count - 1);
             SizeReferencePanels();
@@ -418,6 +418,42 @@ namespace DeskBox.UI.Views
             Body.Controls.SetChildIndex(splitter, Body.Controls.GetChildIndex(pane));
             splitter.SplitterMoved += delegate { saveWidth(pane.Width); SizeReferencePanels(); };
             return splitter;
+        }
+
+        private TextBox Readout(string name, string caption, DockStyle dock, Color background)
+        {
+            return new TextBox { Name = name, AccessibleName = caption, Dock = dock, ReadOnly = true,
+                Multiline = true, WordWrap = true, BorderStyle = BorderStyle.None, TabStop = false,
+                BackColor = background, Font = _ctxInfo.Font, ForeColor = Palette.TextDim };
+        }
+
+        private static int ReadoutHeight(TextBox box, int minimumLines, int maximumLines)
+        {
+            int lines = 1;
+            if (box.Width > 0 && box.TextLength > 0 && box.IsHandleCreated)
+            {
+                // Use the native edit control's actual wrapping, including unbroken identifiers.
+                lines = box.GetLineFromCharIndex(box.TextLength - 1) + 1;
+            }
+            bool overflow = lines > maximumLines;
+            box.ScrollBars = overflow ? ScrollBars.Vertical : ScrollBars.None;
+            box.TabStop = overflow || lines > 1;
+            return Math.Max(minimumLines, Math.Min(maximumLines, lines)) * box.Font.Height + 2;
+        }
+
+        private bool _sizingReadouts;
+        private void SizeReadouts()
+        {
+            if (_sizingReadouts || _modelStatus == null) return;
+            _sizingReadouts = true;
+            try
+            {
+                bool compact = Body.ClientSize.Height < TiaWorkbenchStyle.Pixels(this, 440);
+                _referenceContext.Height = ReadoutHeight(_referenceContext, 3, compact ? 3 : 5);
+                _modelStatus.Height = ReadoutHeight(_modelStatus, 1, compact ? 1 : 2);
+                _referenceStatusBar.Height = _modelStatus.Height + ReadoutHeight(_referenceStatus, 1, 2);
+            }
+            finally { _sizingReadouts = false; }
         }
 
         private void SizeReferencePanels()
@@ -441,7 +477,6 @@ namespace DeskBox.UI.Views
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
             _conversationCaption.Visible = !compactHeight;
             _conversationCaption.Padding = new Padding(px(10), 0, 0, 0);
-            _referenceContext.Height = Math.Max(px(compactHeight ? 54 : 70), _referenceContext.Font.Height * 3 + px(3));
             _sessionSearch.Height = px(36);
             _sessions.RowHeight = px(44);
             _referenceFiles.RowHeight = px(40);
@@ -449,10 +484,8 @@ namespace DeskBox.UI.Views
             _clearFiles.Height = _analyzeAttachments.Height = px(28);
             _toolsAndPermissions.Height = px(29);
 
-            _modelStatus.Height = _modelStatus.Font.Height + px(2);
-            _modelStatus.Padding = new Padding(px(10), 0, px(8), 0);
-            _referenceStatusBar.Height = Math.Max(px(compactHeight ? 28 : 46), _referenceStatus.Font.Height + _modelStatus.Height + px(3));
-            _referenceStatus.Padding = new Padding(px(10), 0, px(8), 0);
+            _referenceStatusBar.Padding = new Padding(px(10), 0, px(8), 0);
+            SizeReadouts();
             _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
 
             _composer.Padding = new Padding(px(10), px(compactHeight ? 3 : 6), px(10), px(compactHeight ? 4 : 8));
@@ -474,14 +507,14 @@ namespace DeskBox.UI.Views
             bool active = session != null && _chat.Busy && session.Id == _chat.ActiveSessionId;
             var latest = session == null ? null : session.Messages.LastOrDefault(m => m.Role == "assistant");
             var turn = session == null ? null : session.Messages.LastOrDefault(m => m.Role == "user");
-            var task = CurrentTask(session, turn == null ? "" : turn.AgentTaskId);
+            var task = active ? _chat.ActiveTask : CurrentTask(session, turn == null ? "" : turn.AgentTaskId);
             string status = active ? _chat.Status ?? "" : "";
-            bool stopping = active && status.StartsWith("已取消", StringComparison.Ordinal);
-            if (stopping) status = "正在停止 · 保留已收到的内容";
+            bool stopping = active && _chat.CancellationPending;
+            if (stopping) status = "正在请求取消 · 保留已收到的内容";
             else if (task != null && task.State != "running")
             {
                 status = task.State == "awaiting_approval" && status.StartsWith("等待人工确认", StringComparison.Ordinal)
-                    ? status : TaskSummary(task);
+                    ? status : AgentTaskText.Summary(task, false);
             }
             else if (active)
             {
@@ -498,11 +531,11 @@ namespace DeskBox.UI.Views
             if (!string.IsNullOrEmpty(_attachmentNotice)) status = _attachmentNotice;
             _referenceStatus.Text = status;
             _referenceStatus.AccessibleDescription = status;
-            _coreStop.Visible = active;
+            _coreStop.Visible = active && (task == null || AgentRunStatus.IsActive(task.State));
             _coreStop.Enabled = active && !stopping;
             if (_conversationCaption != null)
                 _conversationCaption.Text = session == null ? "新对话" : session.Title;
-            ShowReceipt(task);
+            ShowReceipt(task, stopping);
             RefreshModelStatus();
         }
 
@@ -540,29 +573,11 @@ namespace DeskBox.UI.Views
             RefreshCore();
         }
 
-        private static string TaskSummary(AgentTask task)
+        private void ShowReceipt(AgentTask task, bool stopping)
         {
-            if (task.State != "succeeded")
-            {
-                if (task.ErrorKind == "no_tool") return "仅生成分析 · 无工具执行回执";
-                if (task.State == "partial" && task.Steps.Any(step => step.State == "failed" &&
-                    (step.ErrorKind == "permission" || step.ErrorKind == "policy"))) return "部分完成 · 有操作被拒绝";
-                if (task.State == "partial" && task.Steps.Any(step => step.ErrorKind == "timeout")) return "部分完成 · 有步骤超时";
-                return AgentTasksForm.State(task.State, task.ErrorKind);
-            }
-            if (task.Steps.Any(step => step.Kind == "local.search")) return "文件名检索完成";
-            if (task.Steps.Any(step => step.Kind == "attachment.read")) return task.Mode == "model" ? "本机模型分析完成" : "附件读取完成";
-            if (task.Steps.Any(step => step.Kind == "tool.call" || step.Kind == "local.tool")) return "工具执行完成";
-            return "文字回复完成";
-        }
-
-        private void ShowReceipt(AgentTask task)
-        {
-            var text = task == null ? "提交后在此查看任务 ID 与执行步骤。" : "任务 ID " + task.Id + "\r\n" + TaskSummary(task) +
+            var text = task == null ? "提交后在此查看任务 ID 与执行步骤。" : "任务 ID " + task.Id + "\r\n" + AgentTaskText.Summary(task, stopping) +
                 "\r\n" + (task.Mode == "model" ? "模型 · " + task.Model : task.RoutingReason) + "\r\n\r\n" +
-                string.Join("\r\n", task.Steps.Select(step => step.Name + " · " + AgentTasksForm.State(step.State, step.ErrorKind) +
-                    (step.ElapsedMs > 0 ? " · " + step.ElapsedMs + " ms" : "") +
-                    (string.IsNullOrEmpty(step.ReceiptId) ? "" : "\r\nMCP 回执 " + step.ReceiptId)));
+                string.Join("\r\n", task.Steps.Select(step => AgentTaskText.Step(step, false)));
             if (_receipt.Text != text) _receipt.Text = text;
         }
 
@@ -629,6 +644,7 @@ namespace DeskBox.UI.Views
             }
             _modelStatus.Text = text;
             _modelStatus.AccessibleDescription = text;
+            SizeReadouts();
         }
 
         private void ShowToolPermissions()
@@ -1021,8 +1037,9 @@ namespace DeskBox.UI.Views
             _board.ApplyPalette(palette);
             if (_composerTitle == null) return;
             _composer.BackColor = _composerFooter.BackColor = _sessionHost.BackColor = palette.CardBg;
-            _referenceStatusBar.BackColor = palette.HeaderBg;
-            _modelStatus.ForeColor = _referenceStatus.ForeColor = palette.TextDim;
+            _referenceStatusBar.BackColor = _modelStatus.BackColor = _referenceStatus.BackColor = palette.HeaderBg;
+            _referenceContext.BackColor = palette.CardBg;
+            _modelStatus.ForeColor = _referenceStatus.ForeColor = _referenceContext.ForeColor = palette.TextDim;
             _receipt.BackColor = palette.CardBg;
             _receipt.ForeColor = _analyzeAttachments.ForeColor = palette.Text;
             _historyDivider.BackColor = _contextDivider.BackColor = palette.Line;

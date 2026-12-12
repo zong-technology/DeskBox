@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using DeskBox.Ai;
-using DeskBox.Core;
 using DeskBox.Domain;
 
 namespace DeskBox.UI
@@ -16,7 +15,7 @@ namespace DeskBox.UI
         private readonly TextBox details;
         private readonly Label status;
         private readonly Button refresh, stop;
-        private bool loading;
+        private bool loading, updating;
         private readonly string openedProject, openedEnvironment;
 
         internal AgentTasksForm(ChatService chat)
@@ -31,28 +30,29 @@ namespace DeskBox.UI
             MinimumSize = new Size(480, 340);
             var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             refresh = new Button { Text = "刷新", AutoSize = true, Name = "agent-tasks-refresh" };
-            stop = new Button { Text = "停止所选任务", AutoSize = true, Enabled = false };
+            stop = new Button { Name = "agent-tasks-stop", Text = "停止所选任务", AutoSize = true, Enabled = false };
             refresh.Click += delegate { Reload(); };
             stop.Click += delegate
             {
                 var item = runs.SelectedItem as AgentTask;
-                if (item == null || item.Id != chat.ActiveTaskId || item.ProjectId != ProjectId) return;
-                chat.Cancel();
-                status.Text = "已请求取消，运行结束后可刷新。";
-                stop.Enabled = false;
+                if (chat.TryCancelAgentTask(item)) ShowRecord();
+                else UpdateCurrentRun();
             };
             toolbar.Controls.AddRange(new Control[] { refresh, stop });
-            status = new Label { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4), UseMnemonic = false };
+            status = new Label { Name = "agent-tasks-status", Dock = DockStyle.Top, AutoSize = true,
+                AccessibleRole = AccessibleRole.StatusBar, Padding = new Padding(4), UseMnemonic = false };
+            ClientSizeChanged += delegate { status.MaximumSize = new Size(ClientSize.Width, 0); };
+            status.MaximumSize = new Size(ClientSize.Width, 0);
             runs = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, Name = "agent-tasks-list", HorizontalScrollbar = true };
             runs.Format += delegate(object sender, ListControlConvertEventArgs args)
             {
                 var item = (AgentTask)args.ListItem;
-                args.Value = When(item.StartedAt) + " · " + State(item.State, item.ErrorKind) + " · " + (item.Mode == "local" ? "本地" : item.Model);
+                args.Value = When(item.StartedAt) + " · " + AgentTaskText.Summary(item, IsStopping(item)) + " · " + (item.Mode == "local" ? "本地" : item.Model);
             };
             runs.FormattingEnabled = true;
             runs.SelectedIndexChanged += delegate { ShowRecord(); };
-            details = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Both,
-                WordWrap = false, Name = "agent-task-receipt" };
+            details = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
+                WordWrap = true, AccessibleName = "所选任务的完整步骤和回执", Name = "agent-task-receipt" };
             var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel1 };
             split.Panel1.Controls.Add(runs);
             split.Panel2.Controls.Add(details);
@@ -63,9 +63,16 @@ namespace DeskBox.UI
             {
                 split.SplitterDistance = Math.Max(split.Panel1MinSize, split.Height / 3);
                 chat.Changed += CloseOnScopeChange;
+                chat.AgentTaskChanged += OnTaskChanged;
+                AiEnvironment.Changed += CloseOnScopeChange;
                 Reload();
             };
-            FormClosed += delegate { chat.Changed -= CloseOnScopeChange; };
+            FormClosed += delegate
+            {
+                chat.Changed -= CloseOnScopeChange;
+                chat.AgentTaskChanged -= OnTaskChanged;
+                AiEnvironment.Changed -= CloseOnScopeChange;
+            };
         }
 
         private string ProjectId { get { var project = chat.Project; return project == null ? "" : project.Id; } }
@@ -78,29 +85,80 @@ namespace DeskBox.UI
             catch (InvalidOperationException) { }
         }
 
+        private bool IsStopping(AgentTask item)
+        {
+            return item.Id == chat.ActiveTaskId && chat.CancellationPending;
+        }
+
+        private void OnTaskChanged()
+        {
+            if (!IsHandleCreated || IsDisposed) return;
+            try { BeginInvoke(new Action(UpdateCurrentRun)); }
+            catch (InvalidOperationException) { }
+        }
+
+        private void UpdateCurrentRun()
+        {
+            if (IsDisposed || loading || ProjectId != openedProject || AiEnvironment.Mode != openedEnvironment) return;
+            var current = chat.LatestProjectTask;
+            if (current == null) { Reload(); return; }
+            var selected = runs.SelectedItem as AgentTask;
+            int index = runs.Items.Cast<AgentTask>().ToList().FindIndex(task => task.Id == current.Id);
+            updating = true;
+            try
+            {
+                if (index < 0) runs.Items.Insert(0, current);
+                else runs.Items[index] = current;
+                if (selected == null) runs.SelectedIndex = 0;
+                else if (index < 0) SelectRun(selected.Id);
+            }
+            finally { updating = false; }
+            ShowRecord();
+        }
+
+        private void SelectRun(string id)
+        {
+            int index = runs.Items.Cast<AgentTask>().ToList().FindIndex(task => task.Id == id);
+            if (runs.Items.Count != 0) runs.SelectedIndex = Math.Max(0, index);
+        }
+
         private async void Reload()
         {
             if (loading) return;
-            string scope = ProjectId, environment = AiEnvironment.Mode;
-            runs.Items.Clear();
-            details.Clear();
             loading = true;
-            refresh.Enabled = false;
+            refresh.Enabled = stop.Enabled = false;
             status.Text = "正在读取当前项目和 AI 环境的执行记录…";
             try
             {
-                var items = await Task.Run(() => chat.ListAgentTasks(scope, environment));
-                if (IsDisposed) return;
-                if (ProjectId != scope || AiEnvironment.Mode != environment)
+                var items = await Task.Run(() => chat.ListAgentTasks(openedProject, openedEnvironment));
+                if (IsDisposed || ProjectId != openedProject || AiEnvironment.Mode != openedEnvironment) return;
+                var selected = runs.SelectedItem as AgentTask;
+                var current = chat.LatestProjectTask;
+                // A new snapshot may have arrived while the history was being read.
+                if (current != null)
                 {
-                    status.Text = "工程或 AI 环境已切换，请刷新。";
-                    return;
+                    int index = items.FindIndex(item => item.Id == current.Id);
+                    if (index >= 0) items[index] = current;
+                    else if (chat.ActiveTaskId == current.Id) items.Insert(0, current);
                 }
-                runs.Items.AddRange(items.Cast<object>().ToArray());
-                status.Text = items.Count == 0 ? "当前范围没有执行记录。" : items.Count + " 条执行记录";
-                if (items.Count > 0) runs.SelectedIndex = 0;
+                runs.BeginUpdate();
+                try
+                {
+                    runs.Items.Clear();
+                    runs.Items.AddRange(items.Cast<object>().ToArray());
+                    SelectRun(selected == null ? chat.ActiveTaskId : selected.Id);
+                }
+                finally { runs.EndUpdate(); }
+                loading = false;
+                ShowRecord();
             }
-            catch (Exception error) { if (!IsDisposed) status.Text = "无法读取执行记录 · " + error.Message; }
+            catch (Exception error)
+            {
+                if (IsDisposed) return;
+                runs.Items.Clear();
+                details.Clear();
+                status.Text = "无法读取执行记录 · " + error.Message;
+            }
             finally
             {
                 loading = false;
@@ -110,46 +168,22 @@ namespace DeskBox.UI
 
         private void ShowRecord()
         {
+            if (loading || updating) return;
             var item = runs.SelectedItem as AgentTask;
+            status.Text = runs.Items.Count == 0 ? "当前范围没有执行记录。" : runs.Items.Count + " 条执行记录";
             if (item == null || item.ProjectId != ProjectId || item.Environment != AiEnvironment.Mode)
             {
                 details.Clear();
                 stop.Enabled = false;
                 return;
             }
-            stop.Enabled = (item.State == "running" || item.State == "awaiting_approval") && item.Id == chat.ActiveTaskId;
+            stop.Enabled = chat.CanCancelAgentTask(item);
+            string summary = AgentTaskText.Summary(item, IsStopping(item));
             var header = new[] { "任务 " + item.Id, "会话 " + item.SessionId,
-                "状态 " + State(item.State, item.ErrorKind) + (item.ErrorKind.Length == 0 ? "" : " · " + item.ErrorKind), "" };
-            details.Lines = header.Concat(item.Steps.Select(step => step.Kind + " · " + step.Name + " · " +
-                State(step.State, step.ErrorKind) + " · " + step.ElapsedMs + " ms" +
-                (step.HttpStatus > 0 ? " · HTTP " + step.HttpStatus : "") +
-                (string.IsNullOrEmpty(step.ReceiptId) ? "" : " · MCP 回执 " + step.ReceiptId) +
-                (step.Attempts > 0 ? " · " + step.Attempts + " 次请求" : "") +
-                (step.InputTokens.HasValue || step.OutputTokens.HasValue
-                    ? " · Tokens " + (step.InputTokens.HasValue ? step.InputTokens.ToString() : "未知") + "/" +
-                        (step.OutputTokens.HasValue ? step.OutputTokens.ToString() : "未知") : "") +
-                (step.Kind == "model.stream" ? " · " + (step.TerminalFrame ? "收到结束帧" : "未收到结束帧") : "") +
-                (string.IsNullOrEmpty(step.ErrorKind) ? "" : " · " + step.ErrorKind))).ToArray();
-        }
-
-        internal static string State(string value, string kind)
-        {
-            switch (value)
-            {
-                case "running": return "运行中";
-                case "awaiting_approval": return "等待人工确认";
-                case "succeeded": return "完成";
-                case "partial": return "部分完成";
-                case "cancelled": return "已取消";
-                case "interrupted": return "运行中断";
-                case "failed":
-                    if (kind == "timeout") return "执行超时";
-                    if (kind == "permission" || kind == "policy") return "未获授权";
-                    if (kind == "model_unavailable") return "模型不可用";
-                    if (kind == "no_tool") return "无工具执行回执";
-                    return "失败";
-                default: return value;
-            }
+                "状态 " + summary + (string.IsNullOrEmpty(item.ErrorKind) ? "" : " · " + item.ErrorKind),
+                item.Mode == "model" ? "模型 " + item.Model : item.RoutingReason, "" };
+            string text = string.Join("\r\n", header.Concat(item.Steps.Select(step => AgentTaskText.Step(step, true))));
+            if (details.Text != text) details.Text = text;
         }
 
         private static string When(long value) { return DateTimeOffset.FromUnixTimeMilliseconds(value).ToLocalTime().ToString("MM-dd HH:mm:ss"); }

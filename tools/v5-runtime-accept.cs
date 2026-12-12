@@ -66,13 +66,17 @@ internal static class V5RuntimeAccept
             BuildPrompt = () => new AiChatRequest { Messages = recorded.ToList() },
             CreateToolContext = token => new ToolContext { Project = scope, Cancellation = token }
         };
-        var run = agent.Run(request, None, toolResult: (name, result) =>
+        var phases = new List<AgentRunPhase>();
+        var run = agent.Run(request, None, progress: task => phases.Add(AgentRunStatus.Phase(task)), toolResult: (name, result) =>
         {
             reports.Add(result);
             recorded.Add(new AiMessage { Content = result.Output });
         });
         Check(run.State == "succeeded" && run.Steps.Select(step => step.Kind).SequenceEqual(new[] { "model.stream", "tool.call", "model.stream" }),
             "model → real local tool → model phases are journaled");
+        Check(phases.Where(phase => phase != AgentRunPhase.Running).SequenceEqual(new[] { AgentRunPhase.ModelRequest,
+            AgentRunPhase.ToolRequest, AgentRunPhase.ModelRequest, AgentRunPhase.Completed }),
+            "the shared run view reports only recorded steps, without inferred planning or analysis");
         Check(reports.Count == 1 && reports[0].Ok && reports[0].Output.Contains("工程值=50") && fixture.AgentSawTool,
             "registered calculator output reached the second real HTTP request");
         Check(run.Steps[2].HttpStatus == 200 && run.Steps[2].InputTokens == 11 &&
@@ -96,7 +100,9 @@ internal static class V5RuntimeAccept
         request.ConfirmTool = (name, text) =>
         {
             var awaiting = store.List(scope.Id, "network").First();
-            observedApproval = awaiting.State == "awaiting_approval" && awaiting.Steps.Last().State == "awaiting_approval";
+            observedApproval = awaiting.State == "awaiting_approval" && awaiting.Steps.Last().State == "awaiting_approval" &&
+                AgentRunStatus.Phase(awaiting) == AgentRunPhase.AwaitingApproval &&
+                AgentRunStatus.Phase(awaiting, true) == AgentRunPhase.CancellationRequested;
             return false;
         };
         request.BuildPrompt = () => new AiChatRequest { Messages = recorded.ToList() };
@@ -105,7 +111,7 @@ internal static class V5RuntimeAccept
         run = agent.Run(request, None, toolResult: (name, result) => recorded.Add(new AiMessage { Content = "denied-result" }));
         Check(run.State == "partial" && run.Steps.Any(step => step.ErrorKind == "permission") && !File.Exists(target),
             "a denied tool stays denied even if the model writes a final answer");
-        Check(observedApproval && store.Find(run.Id, scope.Id, "network").State == "partial",
+        Check(observedApproval && AgentRunStatus.Phase(store.Find(run.Id, scope.Id, "network"), true) == AgentRunPhase.Partial,
             "approval is persisted live and the final exact-ID receipt remains partial after denial");
         request.BuildPrompt = null;
 
@@ -218,6 +224,14 @@ internal static class V5RuntimeAccept
             store.Find(task.Id, second.Id, "network") == null && store.Find(task.Id, first.Id, "local") == null,
             "attachment receipt is scope-bound and distinguishable from filename search and model analysis");
 
+        request.Attachments = new[] { foreign, path };
+        var readStatus = new List<string>();
+        var phases = new List<AgentRunPhase>();
+        task = runtime.Run(request, None, status: readStatus.Add, progress: snapshot => phases.Add(AgentRunStatus.Phase(snapshot)));
+        Check(task.State == "partial" && readStatus[0].EndsWith("1/2") && readStatus[1].EndsWith("2/2") &&
+            phases.Count(phase => phase == AgentRunPhase.Retrieving) == 2 && phases.Last() == AgentRunPhase.Partial,
+            "a denied first file advances the real input position without counting it as a successful read");
+
         request.Attachments = new[] { path };
         request.Provider = new AiProvider { Id = "unapproved", BaseUrl = "https://denied.invalid/v1", Model = "unapproved" };
         request.AnalyzeAttachments = true;
@@ -243,6 +257,53 @@ internal static class V5RuntimeAccept
             recovered.ReadAgentTask(taskId, session, first.Id, "network").State == "succeeded" &&
             recovered.ReadAgentTask(taskId, "foreign-session", first.Id, "network") == null,
             "restart restores the exact task ID for the owning conversation");
+        workspace.SetCurrent(second.Id);
+        recovered.SetProjectContext(workspace.Context);
+        Check(recovered.ReadAgentTask(taskId, session, first.Id, "network") == null &&
+            recovered.ListAgentTasks(first.Id, "network").Count == 0 && recovered.LatestProjectTask == null,
+            "the task history service refuses stale project arguments after a scope change");
+        TestCancellationRequest(chats, taskId);
+    }
+
+    private static void TestCancellationRequest(ChatService chat, string priorId)
+    {
+        using (var started = new ManualResetEventSlim(false))
+        using (var resume = new ManualResetEventSlim(false))
+        {
+            var previous = chat.ActiveTask;
+            Action observe = delegate
+            {
+                if (AgentRunStatus.Phase(chat.ActiveTask, chat.CancellationPending) != AgentRunPhase.Executing) return;
+                started.Set();
+                resume.Wait(10000);
+            };
+            chat.AgentTaskChanged += observe;
+            string id;
+            try
+            {
+                Check(chat.Send("工具 " + Calc, AgentIntent.Task) && started.Wait(5000), "live local step is published after persistence");
+                var current = chat.ActiveTask;
+                id = current.Id;
+                var wrongSession = Json.FromJson<AgentTask>(Json.ToJson(current));
+                wrongSession.SessionId = "foreign";
+                Check(previous.Id == priorId && id != priorId && !chat.TryCancelAgentTask(previous) &&
+                    !chat.TryCancelAgentTask(wrongSession) && !chat.CancellationPending && chat.CanCancelAgentTask(current),
+                    "stale and wrong-session receipts cannot cancel another run");
+                Check(chat.TryCancelAgentTask(current) && !chat.TryCancelAgentTask(current) && chat.CancellationPending &&
+                    chat.Status == "正在请求取消" && AgentRunStatus.Phase(chat.ActiveTask, true) == AgentRunPhase.CancellationRequested &&
+                    chat.ReadAgentTask(id, current.SessionId, current.ProjectId, current.Environment).State == "running",
+                    "requesting cancellation cannot manufacture a cancelled journal entry or trigger a duplicate request");
+            }
+            finally
+            {
+                chat.AgentTaskChanged -= observe;
+                resume.Set();
+            }
+            Check(SpinWait.SpinUntil(() => !chat.Busy, 5000) && chat.Status == "已取消" && !chat.CancellationPending &&
+                chat.ActiveTask.Id == id && AgentRunStatus.Phase(chat.ActiveTask) == AgentRunPhase.Cancelled &&
+                chat.ActiveTask.Steps.Single().State == "cancelled" && !chat.CanCancelAgentTask(chat.ActiveTask),
+                "the cancellation receipt is terminal only after the worker exits its real step");
+        }
     }
 
     private static void TestMcp(string root, Fixture fixture, string[] args)
@@ -301,10 +362,10 @@ internal static class V5RuntimeAccept
         gateway.SetToolGrant("A", result.Catalog, "echo", true);
         fixture.CallMode = "tool-error";
         result = gateway.Invoke("A", server.Id, "echo", arguments, true, FixtureToken, None);
-        Check(result.Receipt.ErrorKind == "tool_error" && result.Output.Contains(PrivateValue), "tool error flag does not yield a success receipt");
+        Check(result.Receipt.ErrorKind == "tool_error" && !result.Receipt.OutcomeUnknown() && result.Output.Contains(PrivateValue), "tool error flag does not yield a success receipt");
         fixture.CallMode = "rpc-error";
         result = gateway.Invoke("A", server.Id, "echo", arguments, true, FixtureToken, None);
-        Check(result.Receipt.ErrorKind == "rpc" && result.Receipt.RpcCode == -32602, "real JSON-RPC error has numeric receipt code");
+        Check(result.Receipt.ErrorKind == "rpc" && !result.Receipt.OutcomeUnknown() && result.Receipt.RpcCode == -32602, "real JSON-RPC error has numeric receipt code");
 
         using (var cancel = new CancellationTokenSource())
         {
@@ -314,7 +375,8 @@ internal static class V5RuntimeAccept
             Check(fixture.CallWaiting.Wait(4000), "call dispatch reached the HTTP fixture before cancellation");
             Throws<InvalidOperationException>(() => gateway.Discover("A", server.Id, FixtureToken, None), "per-server active operation rejects concurrent handshake");
             cancel.Cancel();
-            Check(pending.Wait(4000) && pending.Result.Receipt.State == "cancelled" && pending.Result.Receipt.Dispatched,
+            Check(pending.Wait(4000) && pending.Result.Receipt.State == "cancelled" && pending.Result.Receipt.Dispatched &&
+                pending.Result.Receipt.OutcomeUnknown(),
                 "active MCP call cancellation records uncertain dispatch");
         }
         int calls = fixture.Calls;
@@ -471,6 +533,29 @@ internal static class V5RuntimeAccept
         Check(run.State == "succeeded" && fixture.Calls == count + 1 && fixture.SawAgentMcp && evidence.Ok && evidence.Output.Contains("alpha3-safe-text") &&
             run.Steps.Single(step => step.Name == "mcp.read").ReceiptId == gateway.Receipts(project.Id, server.Id).First().Id, "actual Agent MCP dispatch has durable run and gateway receipt linkage");
 
+        Check(run.Steps.Single(step => step.Name == "mcp.read").McpOutcomeUnknown == false,
+            "a successful linked MCP receipt has a known outcome");
+        evidence = null;
+        using (var cancellation = new CancellationTokenSource())
+        {
+            int outputs = 0;
+            fixture.CallMode = "stall";
+            fixture.CallWaiting.Reset();
+            try
+            {
+                var pending = Task.Run(() => runtime.Run(request, cancellation.Token,
+                    toolResult: (name, result) => { evidence = result; outputs++; }));
+                Check(fixture.CallWaiting.Wait(5000), "approved Agent MCP call reaches the loopback service");
+                cancellation.Cancel();
+                Check(pending.Wait(5000) && pending.Result.State == "cancelled" && outputs == 1 && evidence.McpOutcomeUnknown == true,
+                    "cancelled Agent call retains one result with remote uncertainty");
+                var step = store.Find(pending.Result.Id, project.Id, "network").Steps.Last();
+                Check(step.State == "cancelled" && step.McpOutcomeUnknown == true &&
+                    gateway.Receipts(project.Id, server.Id).Single(item => item.Id == step.ReceiptId).OutcomeUnknown(),
+                    "persisted step and matching gateway receipt both preserve uncertain dispatch");
+            }
+            finally { fixture.CallMode = ""; }
+        }
         count = fixture.Calls;
         evidence = null;
         model.Model = "a3-incomplete";

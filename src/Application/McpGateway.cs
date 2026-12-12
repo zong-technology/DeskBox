@@ -255,8 +255,7 @@ namespace DeskBox.AppServices
                         }
                     }
                 }
-                if (receipt.Dispatched && !new[] { "succeeded", "tool_error", "rpc" }.Contains(
-                    receipt.State == "succeeded" ? receipt.State : receipt.ErrorKind))
+                if (receipt.OutcomeUnknown())
                     result.Error += " tools/call 可能已送达服务，请核对服务端状态。";
                 return result;
             }

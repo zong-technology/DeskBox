@@ -147,11 +147,12 @@ namespace DeskBox.AppServices
             Action<string> status, Action<string, ToolResult> output, Action persist)
         {
             var texts = new List<string>();
-            foreach (var path in files)
+            for (int index = 0; index < files.Length; index++)
             {
+                var path = files[index];
                 token.ThrowIfCancellationRequested();
                 var step = BeginStep(task, "attachment.read", "doc.read", persist);
-                if (status != null) status("正在读取附件正文 · " + (texts.Count + 1) + "/" + files.Length);
+                if (status != null) status("正在读取附件正文 · " + (index + 1) + "/" + files.Length);
                 var context = GetContext(request, token);
                 // Attachment selection on its own does not grant the operation access. Use the live tool permission boundary.
                 var result = DocumentSkills.Execute("read", context, new Dictionary<string, string> { { "path", path }, { "maxChars", "8000" } });
@@ -306,27 +307,34 @@ namespace DeskBox.AppServices
                     token.ThrowIfCancellationRequested();
                     var toolStep = BeginStep(task, "tool.call", ToolRegistry.Instance.Get(call.Name) != null ||
                         AgentEngineeringTools.Handles(call.Name) ? call.Name : "unregistered", persist);
-                    if (status != null) status("正在执行工具 · " + toolStep.Name);
+                    token.ThrowIfCancellationRequested();
+                    if (status != null) status("正在核验工具请求 · " + toolStep.Name);
                     Func<string, string, bool> confirm = (name, detail) =>
                     {
                         task.State = toolStep.State = "awaiting_approval";
                         persist();
                         if (status != null) status("等待人工确认 · " + name);
-                        try { return request.ConfirmTool != null && request.ConfirmTool(name, detail); }
-                        finally
+                        bool approved;
+                        try
                         {
-                            task.State = toolStep.State = "running";
-                            persist();
+                            token.ThrowIfCancellationRequested();
+                            approved = request.ConfirmTool != null && request.ConfirmTool(name, detail);
+                            token.ThrowIfCancellationRequested();
                         }
+                        finally { task.State = toolStep.State = "running"; }
+                        persist();
+                        if (status != null) status((approved ? "已确认工具请求 · " : "未批准工具请求 · ") + name);
+                        return approved;
                     };
                     string kind;
                     var result = ExecuteTool(request, call, token, status, tools, confirm, AgentEngineeringTools.PermitsValidation(provider), out kind);
                     toolStep.ReceiptId = result.ReceiptId;
+                    toolStep.McpOutcomeUnknown = result.McpOutcomeUnknown;
                     if (kind == "cancelled")
                     {
                         CompleteStep(toolStep, "cancelled", kind, persist);
                         if (output != null) output(toolStep.Name, result);
-                        token.ThrowIfCancellationRequested();
+                        throw new OperationCanceledException(token);
                     }
                     toolStep.OutputCharacters = result.Ok ? (result.Output ?? "").Length : 0;
                     CompleteStep(toolStep, result.Ok ? "succeeded" : "failed", kind, persist);
@@ -396,6 +404,7 @@ namespace DeskBox.AppServices
             if (command)
                 tool = call != null && call.Name == AgentFaultCaseTools.Name ? call.Name : "engineering-calculator";
             var step = BeginStep(task, command ? "local.tool" : "local.search", tool, persist);
+            token.ThrowIfCancellationRequested();
             var context = GetContext(request, token);
             if (text.StartsWith("本地查找 ", StringComparison.Ordinal)) text = text.Substring(5).Trim();
             var result = command ? LocalTool(call, context) : Search(text, context);
