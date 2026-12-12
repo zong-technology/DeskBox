@@ -36,7 +36,7 @@ namespace DeskBox.AppServices
             }
         }
 
-        private static string DraftPath(ProjectContext project, bool local)
+        internal static string DraftPath(ProjectContext project, bool local)
         {
             string directory = project == null ? AppPaths.DataDir : project.TiaDataRoot;
             return Path.Combine(directory, local ? "tia-requirement-local.json" : "tia-requirement.json");

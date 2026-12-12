@@ -125,6 +125,7 @@ public static class V5ContextAcceptance
         Check(!first.IncludesPath(a.Root + "-sibling" + Path.DirectorySeparatorChar + "file.txt"), "path prefix is component bounded");
         Check(!first.IncludesTask(store.Tasks.Single(task => task.Id == "legacy")), "ambiguous historical task is excluded");
         CheckTiaRequirementDrafts(first);
+        CheckLegacyTiaRecords();
         projects.Update(b.Id, "DCS engineering B", "DCS", "B customer", "DCS", "");
         first = projects.Context;
         Check(first.IncludesTask(store.Tasks.Single(task => task.Id == "legacy")), "unique historical task still resolves");
@@ -225,6 +226,136 @@ public static class V5ContextAcceptance
             ExpectFailure(() => TiaOpenness.Run(new TiaJob { Operation = "read-open", ProjectFile = foreign,
                 ProjectId = a.Id, PortalProcessId = 1 }, CancellationToken.None, projects.Context), "project scope blocks foreign native jobs before Openness");
         }
+    }
+
+    // The legacy store implementation is the same source blob as V4.3 (1930b40). Only the parent directory changed.
+    private static string WriteLegacyTask(string requirement, params string[] inputs)
+    {
+        var history = new TiaProgrammingStore(AppPaths.File("tia-programming" + AiEnvironment.Suffix));
+        var target = inputs.Length == 0 ? null : new TiaProgrammingTarget
+        {
+            BindingId = Guid.NewGuid().ToString("N"), Scope = "Analyze",
+            Source = new TiaProgrammingSource { Name = "Name collision", Files = inputs,
+                Fingerprint = TiaProgrammingSource.ExportFingerprint(inputs, CancellationToken.None) }
+        };
+        var task = history.Start(requirement, target, target == null);
+        task.DraftFile = "legacy.scl";
+        string draft = "// 旧版只读草稿 · 隔离测试资料";
+        history.Write(task, task.DraftFile, draft);
+        task.DraftHash = PlcEngineering.Hash(draft);
+        history.Step(task, TiaProgrammingState.AWAITING_REVIEW, "人工复核资料来源", "等待确认");
+        return Path.Combine(history.Folder(task), "task.json");
+    }
+
+    private static void CheckLegacyTiaRecords()
+    {
+        const string note = "仅存于全局的需求 · Name collision";
+        var none = CancellationToken.None;
+        var saved = AppPaths.File("tia-requirement" + AiEnvironment.Suffix + ".json");
+        File.WriteAllText(saved, Json.ToJson(note), new UTF8Encoding(true));
+        var aTask = WriteLegacyTask("历史 A · 未经确认不能读取正文", aFile);
+        var bTask = WriteLegacyTask("历史 B", bFile);
+        WriteLegacyTask("无来源", new string[0]);
+        WriteLegacyTask("跨项目", aFile, bFile);
+        string extra = WriteLegacyTask("多来源不一致", aFile);
+        var inconsistent = Json.Load<TiaProgrammingTask>(extra, null);
+        inconsistent.Steps[0].Inputs = new[] { bFile };
+        File.WriteAllText(extra, Json.ToJson(inconsistent));
+        File.WriteAllText(WriteLegacyTask("损坏", aFile), "{not-json");
+        var data = File.ReadAllBytes(aTask);
+        var originalTime = File.GetLastWriteTimeUtc(aTask);
+        var savedData = File.ReadAllBytes(saved);
+
+        string native = Directory.CreateDirectory(Path.Combine(a.Root, "Offline receipt")).FullName;
+        string file = Path.Combine(native, "Fixture.ap20");
+        File.WriteAllText(file, "Offline test fixture only. Not a TIA project.");
+        string fingerprint = PlcEngineering.Hash(string.Join("\n", TiaOpenness.CopyTree(native, null, none)));
+        var folder = Directory.CreateDirectory(Path.Combine(AppPaths.File("tia-jobs"), Guid.NewGuid().ToString("N"))).FullName;
+        string requestPath = Path.Combine(folder, "approved-operation.json"), receiptPath = Path.Combine(folder, "result.json");
+        var request = new TiaJob { ProjectId = b.Id, ProjectFile = file, ExpectedSource = fingerprint };
+        File.WriteAllText(requestPath, Json.ToJson(request));
+        var receipt = new TiaResult { SourceHash = fingerprint, Error = "隔离测试 · 无 Openness 会话",
+            Copy = Path.Combine(folder, "work", Path.GetFileName(file)) };
+        File.WriteAllText(receiptPath, Json.ToJson(receipt), new UTF8Encoding(true));
+        var receiptBytes = File.ReadAllBytes(receiptPath);
+
+        var aReview = new TiaLegacyRecords(projects);
+        var aRow = aReview.Scan(none).Single();
+        Check(aRow.Path == aTask && aRow.Sources == aFile && aRow.ConfirmedUtc == null &&
+            aRow.Sha256 == PlcEngineering.Hash(File.ReadAllText(aTask)),
+            "legacy TIA scan excludes other IDs, mixed and nested sources, unbound text, bad JSON and inconsistent step inputs");
+        var links = AppPaths.File("tia-legacy-links");
+        ExpectFailure(() => aReview.Read(aRow, false, none), "legacy TIA content requires explicit attribution");
+        Check(!Directory.Exists(links), "legacy TIA scan and declined review leave profile untouched");
+        try { aReview.Read(aRow, true, new CancellationToken(true)); Check(false, "cancelled review"); }
+        catch (OperationCanceledException) { Check(!Directory.Exists(links), "cancelled review creates no link"); }
+
+        request.ProjectId = a.Id;
+        File.WriteAllText(requestPath, Json.ToJson(request));
+        var job = aReview.Scan(none).Single(row => row.Kind == "作业回执");
+        Check(job.Sha256 != PlcEngineering.Hash(File.ReadAllText(receiptPath)) && job.RequestSha256 == PlcEngineering.Hash(Json.ToJson(request)),
+            "legacy TIA SHA-256 covers original BOM bytes and the paired request");
+        File.AppendAllText(requestPath, " ");
+        ExpectFailure(() => aReview.Read(job, true, none), "changed request cannot be confirmed from stale preview");
+        File.WriteAllText(requestPath, Json.ToJson(request));
+        File.AppendAllText(aTask, " ");
+        ExpectFailure(() => aReview.Read(aRow, true, none), "changed legacy bytes reject confirmation");
+        File.WriteAllBytes(aTask, data);
+        File.SetLastWriteTimeUtc(aTask, originalTime);
+        var oldSource = File.ReadAllBytes(aFile);
+        File.AppendAllText(aFile, "// modified");
+        ExpectFailure(() => aReview.Read(aRow, true, none), "legacy export fingerprint is rechecked before consent is recorded");
+        File.WriteAllBytes(aFile, oldSource);
+        Check(!Directory.Exists(links), "stale records never publish ownership");
+
+        projects.SetCurrent(b.Id);
+        ExpectFailure(() => aReview.Read(aRow, true, none), "project switch invalidates a pending legacy review");
+        var bReview = new TiaLegacyRecords(projects);
+        Check(bReview.Scan(none).Single().Path == bTask, "same-name B cannot reference A's TIA history or receipt");
+        ExpectFailure(() => bReview.Read(aRow, true, none), "B cannot use a selection from A");
+        projects.SetCurrent("");
+        var global = new TiaLegacyRecords(projects);
+        var globals = global.Scan(none);
+        Check(global.Read(globals.Single(row => row.Kind == "已保存需求"), false, none) == note &&
+            globals.Any(row => row.Kind == "编程历史" && row.Sources == null) && !Directory.Exists(links),
+            "global legacy review retains plain requirements and histories without any assignment");
+        projects.SetCurrent(a.Id);
+        ExpectFailure(() => global.Read(globals[0], false, none), "global review is invalid after binding a project");
+        string mode = AiEnvironment.Mode;
+        try
+        {
+            AiEnvironment.Select(mode == "local" ? "network" : "local");
+            ExpectFailure(() => aReview.Read(aRow, true, none), "stale AI environment cannot publish a legacy link");
+            Check(new TiaLegacyRecords(projects).Scan(none).Single().Path == receiptPath,
+                "legacy requirements and programming histories are environment specific, job receipts are shared");
+        }
+        finally { AiEnvironment.Select(mode); }
+
+        var fresh = new TiaLegacyRecords(projects);
+        job = fresh.Scan(none).Single(row => row.Path == receiptPath);
+        Check(fresh.Read(job, true, none).Contains(receipt.Error) && job.ConfirmedUtc != null,
+            "legacy offline error receipt can be reviewed without running or restoring a job");
+        var link = Directory.GetFiles(links, "*.json").Single();
+        byte[] confirmation = File.ReadAllBytes(link);
+        var reopened = new TiaLegacyRecords(new WorkspaceStore());
+        var reloaded = reopened.Scan(none).Single(row => row.Path == receiptPath);
+        Check(reloaded.ConfirmedUtc == job.ConfirmedUtc && reopened.Read(reloaded, false, none).Contains(receipt.Error) &&
+            confirmation.SequenceEqual(File.ReadAllBytes(link)) && !File.ReadAllText(link).Contains(receipt.Error),
+            "reopening confirmed legacy history is idempotent and saves no body in the link");
+        File.WriteAllText(link, "{");
+        Check(reopened.Scan(none).Single(row => row.Path == receiptPath).Blocked, "damaged link prevents use of a legacy receipt");
+        ExpectFailure(() => reopened.Read(reloaded, true, none), "a broken ownership record cannot be silently overwritten");
+        File.WriteAllBytes(link, confirmation);
+        File.AppendAllText(receiptPath, " ");
+        Check(reopened.Scan(none).Single(row => row.Path == receiptPath).Blocked, "changed confirmed bytes remain blocked");
+        File.WriteAllBytes(receiptPath, receiptBytes);
+        Check(File.ReadAllBytes(saved).SequenceEqual(savedData) && File.ReadAllBytes(aTask).SequenceEqual(data) &&
+            File.GetLastWriteTimeUtc(aTask) == originalTime && File.ReadAllBytes(receiptPath).SequenceEqual(receiptBytes),
+            "legacy history, saved text and job receipt remain byte-identical");
+        var backup = DataBackupService.CreateBackup("legacy-tia-test");
+        Check(backup.Ok && File.ReadAllBytes(Path.Combine(backup.Directory, "tia-legacy-links", Path.GetFileName(link))).SequenceEqual(confirmation)
+            && File.ReadAllBytes(Path.Combine(backup.Directory, "tia-jobs", Path.GetFileName(folder), "result.json")).SequenceEqual(receiptBytes),
+            "profile backup includes original TIA receipts and confirmation links");
     }
 
     private static void CheckTiaRequirementDrafts(ProjectContext first)
@@ -356,6 +487,7 @@ public static class V5ContextAcceptance
         Press(Find(newTia, "tia-focus-requirement"), Keys.Enter);
         Check(aInput.Focused && aInput.Text == "A unsent requirement", "switching back to A restores A's own editable requirement");
         CaptureWindow(form, Path.Combine(output, "plc-requirement-restore-dpi" + dpi + ".png"));
+        VerifyLegacyTiaUi(newTia, output, dpi);
         aInput.Clear();
         newTia.LoadExports(new[] { aFile });
         WaitFor(() => Field(newTia, "snapshot") != null, "A export after scope switch", true);
@@ -748,6 +880,59 @@ public static class V5ContextAcceptance
         Check(row.Height >= row.GetPreferredHeight(0, DataGridViewAutoSizeRowMode.AllCellsExceptHeader, true) &&
             files.Columns[1].Width >= TextRenderer.MeasureText(Convert.ToString(row.Cells[1].Value), files.Font).Width,
             "DCS row fits wrapped filename and full modification time");
+    }
+
+    private static void VerifyLegacyTiaUi(TiaEngineerView view, string output, uint dpi)
+    {
+        var requirement = (RichTextBox)Find(view, "tia-requirement");
+        string before = requirement.Text;
+        var more = Find(view, "tia-more-project-actions");
+        var entry = Find(view, "tia-legacy-records");
+        bool expand = !entry.Visible;
+        if (expand) { Press(more, Keys.Enter); Pump(); }
+        Check(entry.Visible && entry.Enabled && entry.Parent.ClientRectangle.Contains(entry.Bounds) &&
+            entry.Width >= TextRenderer.MeasureText(entry.Text, entry.Font).Width, "legacy TIA route fits the project toolbar");
+        UseDialog(entry, "tia-legacy-dialog", panel =>
+        {
+            var list = (ListBox)Find(panel, "tia-legacy-list");
+            var details = (RichTextBox)Find(panel, "tia-legacy-detail");
+            var note = (Label)Find(panel, "tia-legacy-hint");
+            var open = Find(panel, "tia-legacy-open");
+            var refresh = Find(panel, "tia-legacy-refresh");
+            WaitFor(() => list.Enabled && list.Items.Count == 2, "legacy TIA scan in A", true);
+            list.SelectedIndex = Enumerable.Range(0, list.Items.Count).Single(i => list.Items[i].ToString().Contains("编程历史"));
+            panel.Bounds = new Rectangle(12, 12, 700, 590);
+            Pump();
+            Check(open.Enabled && open.Text.Contains("确认归属") && details.ReadOnly && details.WordWrap && !details.DetectUrls &&
+                details.Text.Contains(aFile) && details.Text.Contains(a.Id) && !details.Text.Contains(bFile) &&
+                !details.Text.Contains("历史 A") && !details.Text.Contains("全局的需求") && note.Text.Contains("未绑定工程"),
+                "legacy TIA preview shows source and current project only, with a route to global records");
+            var buttons = open.Parent.Controls.OfType<DarkButton>().ToArray();
+            Check(note.Height >= note.GetPreferredSize(new Size(note.Width, 0)).Height &&
+                !note.Bounds.IntersectsWith(list.Parent.Bounds) && !list.Parent.Bounds.IntersectsWith(open.Parent.Bounds) &&
+                list.Bottom <= details.Top && details.Height >= details.Font.Height * 4 &&
+                buttons.All(button => button.Visible && button.Parent.ClientRectangle.Contains(button.Bounds) &&
+                    button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width &&
+                    buttons.All(other => other == button || !other.Bounds.IntersectsWith(button.Bounds))) &&
+                list.Items.Cast<string>().All(item => TextRenderer.MeasureText(item, list.Font).Width <= list.ClientSize.Width),
+                "legacy TIA hint, title, list, source and action labels fit without overlap at " + dpi + " DPI");
+            string digest = details.Text.Substring(details.Text.LastIndexOf("SHA-256", StringComparison.Ordinal) + 7).Trim();
+            Check(digest.Length == 64 && digest.All(Uri.IsHexDigit), "full unabridged SHA-256 is available in the wrapped evidence");
+            CaptureWindow(panel, Path.Combine(output, "plc-legacy-preview-dpi" + dpi + ".png"));
+            Press(open, Keys.Enter);
+            WaitFor(() => refresh.Enabled && details.Text.Contains("历史 A"), "confirm legacy task attribution", true);
+            Check(details.Text.Contains("已确认归属") && details.Text.Contains("旧版只读草稿") && details.Text.Contains(digest) &&
+                open.Text == "只读查看" && list.SelectedItem.ToString().Contains("已确认"),
+                "confirmed TIA history displays its own draft, original evidence and confirmation status");
+            CaptureWindow(panel, Path.Combine(output, "plc-legacy-review-dpi" + dpi + ".png"));
+            Press(refresh, Keys.Enter);
+            WaitFor(() => list.Enabled && list.Items.Count == 2 && open.Enabled, "reload legacy TIA history", true);
+            Check(list.Items.Cast<string>().All(title => title.Contains("已确认")) && !details.Text.Contains("旧版只读草稿"),
+                "refresh retains ownership without leaving old content visible");
+        });
+        if (expand) { Press(more, Keys.Enter); Pump(); }
+        Check(requirement.Text == before && Field(view, "savedJob") == null && Field(view, "programmingTarget") == null,
+            "read-only legacy TIA review does not replace current input, approve a job or restore a target");
     }
 
     private static void VerifyBoundPlcWorkspace(MainForm form, TiaEngineerView view, string output, uint dpi)
@@ -1957,6 +2142,7 @@ public static class V5ContextAcceptance
     {
         try { action(); }
         catch (ArgumentException) { Check(true, label); return; }
+        catch (InvalidDataException) { Check(true, label); return; }
         catch (InvalidOperationException) { Check(true, label); return; }
         catch (IOException) { Check(true, label); return; }
         catch (UnauthorizedAccessException) { Check(true, label); return; }

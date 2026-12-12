@@ -46,9 +46,9 @@ namespace DeskBox.Engineering.Tia
 
     public static class TiaOpenness
     {
-        private const string RequestFile = "approved-operation.json", ResponseFile = "result.json";
-        private const string WriteCheckpoint = "write-started.json";
-        private const string SnapshotFolder = "snapshot", CopyFolder = "work";
+        internal const string RequestFile = "approved-operation.json", ResponseFile = "result.json";
+        internal const string WriteCheckpoint = "write-started.json", CopyFolder = "work";
+        private const string SnapshotFolder = "snapshot";
         private static readonly Encoding Utf8 = new UTF8Encoding(false);
 
         public static TiaResult Run(TiaJob job, CancellationToken token) { return Run(job, token, null); }

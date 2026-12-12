@@ -51,7 +51,7 @@ namespace DeskBox.Core
             catch (Exception ex) { AppLog.Write("error", "system", "保存失败 " + path + ": " + ex.Message); }
         }
 
-        internal static void SaveAtomic<T>(string path, T value, bool keepPrevious = false)
+        internal static void SaveAtomic<T>(string path, T value, bool keepPrevious = false, bool createOnly = false)
         {
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -65,7 +65,7 @@ namespace DeskBox.Core
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
                 }
-                if (File.Exists(path)) File.Replace(tmp, path, keepPrevious ? path + ".bak" : null);
+                if (!createOnly && File.Exists(path)) File.Replace(tmp, path, keepPrevious ? path + ".bak" : null);
                 else File.Move(tmp, path);
             }
             finally { if (File.Exists(tmp)) File.Delete(tmp); }

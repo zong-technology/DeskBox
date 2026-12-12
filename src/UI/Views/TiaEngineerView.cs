@@ -102,6 +102,9 @@ namespace DeskBox.UI.Views
             discover.Name = "tia-discover-projects";
             var openExports = Button("打开导出资料", ChooseExports);
             top.Controls.AddRange(new Control[] { start, bindTarget, mode, openExports, discover, Button("读取 .ap20 副本", ChooseProject), Button("导出报告", ExportReport) });
+            var legacy = Button("旧版记录", OpenLegacyRecords);
+            legacy.Name = "tia-legacy-records";
+            top.Controls.Add(legacy);
             if (openVoice != null) top.Controls.Add(Button("工程语音", openVoice));
             cancel = new DarkButton("停止任务") { Width = TiaWorkbenchStyle.Pixels(this, 116), Height = TiaWorkbenchStyle.Pixels(this, TiaWorkbenchStyle.ControlHeight), Enabled = false, Palette = Palette };
             cancel.Name = "tia-cancel-task";

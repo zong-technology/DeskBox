@@ -307,6 +307,9 @@ namespace DeskBox.UI.Views
                 var buttons = Bar(); buttons.Dock = DockStyle.Bottom;
                 var restore = new Button { Text = "核对来源并恢复草稿", AutoSize = true, DialogResult = DialogResult.Yes, Enabled = false };
                 buttons.Controls.Add(restore);
+                var legacy = new Button { Text = "查阅旧版记录", AutoSize = true };
+                legacy.Click += delegate { OpenLegacyRecords(); };
+                buttons.Controls.Add(legacy);
                 list.Items.AddRange(tasks.Cast<object>().ToArray());
                 list.SelectedIndexChanged += delegate
                 {
