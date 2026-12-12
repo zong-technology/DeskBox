@@ -376,21 +376,30 @@ namespace DeskBox.UI
             bool restoreFocus = _subnav.ContainsFocus;
             Control selected = null;
             _subnav.SuspendLayout();
-            while (_subnav.Controls.Count > 0) _subnav.Controls[0].Dispose();
+            // A key or mouse activation must not dispose the originating tab in its own event handler.
+            bool reuse = group != null && _subnav.Controls.Count == group.Length / 2 &&
+                _subnav.Controls[0].Name == "section-" + group[0];
+            if (!reuse)
+                while (_subnav.Controls.Count > 0) _subnav.Controls[0].Dispose();
             _subnav.Visible = group != null;
             if (group != null)
             {
                 for (int i = 0; i < group.Length; i += 2)
                 {
                     string id = group[i];
-                    var button = Button(group[i + 1], () => Navigate(id), id == page);
-                    button.Name = "section-" + id;
-                    button.SectionTab = true;
+                    var button = reuse ? (DarkButton)_subnav.Controls[i / 2] : Button(group[i + 1], () => Navigate(id));
+                    if (!reuse)
+                    {
+                        button.Name = "section-" + id;
+                        button.SectionTab = true;
+                        button.TabIndex = i / 2;
+                        button.Margin = new Padding(0, 0, WorkbenchPixels(4), 0);
+                        _subnav.Controls.Add(button);
+                    }
+                    button.Primary = id == page;
                     button.Font = FontOf(9.5f, id == page);
-                    button.TabIndex = i / 2;
-                    button.Margin = new Padding(0, 0, WorkbenchPixels(4), 0);
                     button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + WorkbenchPixels(24);
-                    _subnav.Controls.Add(button);
+                    button.Invalidate();
                     if (id == page) selected = button;
                 }
             }

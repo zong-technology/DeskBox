@@ -910,8 +910,12 @@ public static class V5ContextAcceptance
         {
             form.Bounds = new Rectangle(0, 0, 1920, 1080);
             form.SwitchView("incidents");
-            Press(Find(workspace, "section-engineering"), Keys.Enter);
+            var entry = Find(workspace, "section-engineering");
+            entry.Focus();
+            Press(entry, Keys.Enter);
             Pump();
+            Check(!entry.IsDisposed && entry.Focused && entry == Find(workspace, "section-engineering"),
+                "keyboard navigation retains the activated field tab and its focus through key-up");
             var page = Find(workspace, "page-engineering");
             var menu = (DarkList)Find(page, "engineering-tool-list");
             var picker = (DarkSelect)Find(page, "engineering-tool-mode");
@@ -1009,6 +1013,11 @@ public static class V5ContextAcceptance
             Press(Find(page, "engineering-open-launcher"), Keys.Enter);
             Pump();
             Check(workspace.CurrentPage == "operations", "engineering tools still open the software launcher directly");
+        }
+        catch
+        {
+            CaptureWindow(form, Path.Combine(output, "tools-failure-dpi" + dpi + ".png"));
+            throw;
         }
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
     }
