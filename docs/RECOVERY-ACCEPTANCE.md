@@ -237,3 +237,20 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 - 旧版隔离档由 V4.3 `1930b40` 与受测版本相同的编程存储源码生成，两者文件对象均为 `24aea43b04305545b0a0ca5702bf5aec9901084d`。按旧目录及 JSON 格式另写入需求和离线错误回执。所有数据均在临时目录，未启用 TIA、连接设备或使用真实客户项目。尚未用真实 V4.3 工程电脑的完整配置升级。
 - 同名且 B 嵌套于 A 时，各自只能选择本范围记录。混合来源、错误项目 ID、与步骤不一致的输入均被排除。全局可查未归属的需求。取消、项目或 AI 环境变化、原始字节改变均阻止本次关联。再次启动后校验已确认的归属，损坏时不覆盖。核对原始 BOM 字节、历史时间与备份的关联文件。
 - 从实际 PLC 工具栏按键打开，在 700×590 窗口逐档测量列表、说明、按钮与只读正文边界。待确认时仅有来源和完整哈希，确认后可纵向滚动阅读正文与证据。刷新清除旧正文，关闭后未提交的需求、工程绑定和作业状态不变。[150% 确认前](recovery-evidence/alpha-plc-legacy-preview-dpi144.png) · [150% 确认后](recovery-evidence/alpha-plc-legacy-review-dpi144.png) · [用例](../tools/v5-context-accept.cs)
+
+## Alpha DBX-T05
+
+2026-12-12 在 Windows 运行 [48994246005](https://github.com/zong-technology/DeskBox/actions/runs/48994246005) 验证 `88ac978d729cbe8c3fa1b8313973a4eacc09c667`。工程上下文和操作回归在 96、120、144 DPI 分别通过 387、389、388 项，各 0 失败。十二个一级页面分深浅主题独立检查，每个主题分别通过 96、97、98 项。[384 张运行截图及日志](https://github.com/zong-technology/DeskBox/actions/runs/48994246005/artifacts/16624667850)
+
+| 操作与结果 | Windows 原始截图 |
+| --- | --- |
+| 从“现场工程”用 Enter 进入“工程工具”。同组导航保留焦点，方向键能切换分类。宽窗显示左侧列表。输入 DB12.DBX7.3，核对地址和位号。将寄存器 0x3F80 与 0 按 ABCD 解码，结果为 FLOAT32 = 1。 | [宽窗 · 150%](recovery-evidence/alpha-tools-plc-1920-dpi144.png) |
+| 从 1920×1080 依次缩到 1600×900、1366×768、900×700、800×700。每档保留分类和输入，只显示一个分类选择控件。按实际字体核对正文折行高度、按钮文字宽度、相邻控件及父容器边界，工具区没有横向滚动。窄窗使用纵向滚动阅读下方内容。 | [窄窗 · 100%](recovery-evidence/alpha-tools-plc-800-dpi96.png) · [窄窗 · 150%](recovery-evidence/alpha-tools-plc-800-dpi144.png) |
+| 量程 0–100 时，滑块右移一步将 12 mA 调到 12.16 mA，结果为 51。直接输入 16 mA 后回车得到 75。旧入口分别回到量程与 PLC / Modbus。切换分类、工程 A → B → A，验证临时输入和编辑中的验证正文互相隔离且能续编。通信诊断打开后保持待机。 | [量程换算](recovery-evidence/alpha-tools-range-dpi144.png) · [通信诊断](recovery-evidence/alpha-tools-communications-dpi144.png) |
+| PLC Studio 在 1366×768、1600×900、1920×1008 分别测量七个标签及需求区三个按钮。切到“工程对比”时标签位置不变，左右方向键在“工程对比”和“测试验证”间往返，目标正文可见、旧页隐藏。700×590 的旧版记录窗口能读到完整来源哈希的最后一位。 | [PLC 标签与输入区 · 150%](recovery-evidence/alpha-plc-legacy-tabs-dpi144.png) |
+
+三次未通过的运行保留在记录中。[首次](https://github.com/zong-technology/DeskBox/actions/runs/48992145595)在 Enter 抬起前释放了导航按钮，改为复用同组控件。[第二次](https://github.com/zong-technology/DeskBox/actions/runs/48992601093)在窗口缩小时保留了旧滚动宽度，改为按可见区域重新计算。[第三次](https://github.com/zong-technology/DeskBox/actions/runs/48993241386)发现多行标签只移动原生焦点，安装版仍停在“程序分析”。补上焦点到选中页的同步，并分别在[操作回归](../tools/v5-context-accept.cs)和[安装版回归](../tools/DeskBoxInstallCapture.cs)检查选中状态。
+
+最终安装版加载标记为测试资料的五份导出，逐页核对程序分析、硬件组态、网络拓扑、变量管理、工程对比和测试验证。六张 1920×1080 截图分别显示对应内容。静态检查、等待批准的行差异和未运行的仿真分别展示。仍可见机架模块名和表格长路径被省略，另行跟进。原生程序 138 项、安装与升级回退 85 项通过。便携版两次独立启动、正常退出并保留原有配置。[安装操作及截图](https://github.com/zong-technology/DeskBox/actions/runs/48994246005/artifacts/16624877968) · [安装器和便携包校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t05-验收构建)
+
+本次使用单屏 Windows Server 2025，实际屏幕 1920×1080。2K、4K 请求均返回 -2，200% 缩放不可用。175%、多屏、Windows 10/11 工程机、持证 TIA V20 和真实工程升级待验。仅使用隔离数据和离线导出，未执行现场网络诊断、连接生产设备或批准工程变更。

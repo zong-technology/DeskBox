@@ -190,3 +190,5 @@ DBX-T01 已补充人工归属与只读核对。项目页依据本地文件、项
 DBX-T02 的未提交需求已按当前桌面会话、ProjectId 及 AI 环境隔离。窗体重建时仅恢复对应输入。离开项目继续取消旧工作并丢弃原工程绑定。显式保存使用原有文件名及格式。[实现](../src/Application/TiaRequirementDrafts.cs) · [回归用例](../tools/v5-context-accept.cs)
 
 DBX-T07 已实现项目范围内的有界原文读取。文件预览、FHX 解析与来源摘录共用编码判定。文件列表与原文按可用宽度并排或单独展开，切换工程清除旧资料。[读取服务](../src/Application/EngineeringDocuments.cs) · [离线编码回归](../tools/v5-engineering-data-accept.cs) · [原生交互回归](../tools/v5-context-accept.cs)
+
+DBX-T05 已将信号换算、PLC / Modbus、通信诊断和验证记录接入同一现场工程工具目录。原 `calculator` 与 `tool-workspace` 分别直达量程与 PLC / Modbus。窗口变窄时切换成顶部分类选择，输入与正文按宽度分行。同组导航复用控件，避免在键盘事件内销毁当前按钮。[入口与工具](../src/UI/ReferenceToolStudio.cs) · [操作回归](../tools/v5-context-accept.cs) · [Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-dbx-t05)

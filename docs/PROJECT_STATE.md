@@ -30,6 +30,8 @@ Alpha 已处理 DBX-T07。DCS Studio 的原文预览和结构化解析沿用同�
 
 DBX-T01 已在 PLC Studio 提供“旧版记录”。原始需求文本保留在全局，有明确来源的旧历史和回执经确认后可只读核对。受测源码 `d6c9a87` 通过了三档 Windows 回归。[操作](UI-HANDOFF/USER-FLOWS.md#plc-studio-旧版记录) · [Windows 原图与范围](RECOVERY-ACCEPTANCE.md#alpha-dbx-t01)
 
+DBX-T05 已统一现场工程工具目录，保留量程、仪表、PLC / Modbus、通信诊断、验证记录和软件启动入口。调整窗口保留输入，未导出内容在本次会话中按项目隔离。PLC Studio 的七个标签可分行显示，支持左右键和 Windows 辅助功能切页。受测源码 `88ac978` 在 96、120、144 DPI 下分别通过 387、389、388 项工程回归。安装版核对了六页实际内容。沿用版本字段 `5.0.0-recovery.r3.1`，仅生成 QA 包。[操作](UI-HANDOFF/USER-FLOWS.md#现场工程工具) · [截图及范围](RECOVERY-ACCEPTANCE.md#alpha-dbx-t05) · [构建](V5-BUILD-PROVENANCE.md#alpha-dbx-t05-验收构建)
+
 ## Recovery R0
 
 - 审查 V2.1、可取得的 V3 与 V4.0–V4.3 源码和证据、V5 alpha.1–6.4。共登记 28 项，高 15 项、中 13 项。 [审查](RECOVERY-AUDIT.md) · [新旧功能](RECOVERY-FUNCTION-MATRIX.md)

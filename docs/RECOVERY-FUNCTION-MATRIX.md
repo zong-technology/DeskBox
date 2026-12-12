@@ -50,10 +50,10 @@
 | 功能 | V2／V3 与未确认的 V4.0／4.1 | V4.2 | V4.3 alpha.3／alpha.7 | V5 alpha.1–6.4 | 恢复阶段 |
 | --- | --- | --- | --- | --- | --- |
 | TIA 离线导出、树、SCL／LAD／FBD | 首个可定位工作台为 V4.2.0-tia.1 | AML、SimaticML、SCL、UDT、DB 与 IO CSV。V4.2.1 有检查、机架、拓扑及节点定位 | alpha.3 五区，alpha.7 底部输入、过程记录及上下文 | 保留，增加项目范围、诊断导入与 Tag。LAD/FBD 展示导出网络、引用与端点，图形编辑无证据。 | P0 R2 保留、复验点击来源和大文件。 [导出读取](https://github.com/zong-technology/DeskBox/blob/612bf2b/src/Engineering/Tia/PlcEngineering.cs#L133-L187) |
-| TIA 绑定、只读状态、回执 | 无独立证据 | 依赖检测、工程副本、独立 PLC 选择 | alpha.3 有绑定目标与任务步骤，alpha.7 有活动实例发现 | 项目隔离和本地回执保留，历史和状态说明见 T01–T03。V20 持证工程实际附加与 Siemens 诊断待验。 | P0 R2 离线保留，持证安全隔离现场验收。 [V4.3 Openness](https://github.com/zong-technology/DeskBox/blob/1930b40/docs/TIA-V43-MCP.md) |
+| TIA 绑定、只读状态、回执 | 无独立证据 | 依赖检测、工程副本、独立 PLC 选择 | alpha.3 有绑定目标与任务步骤，alpha.7 有活动实例发现 | 项目隔离和本地回执保留，历史和状态说明见 T01–T03。V20 持证工程实际附加与 Siemens 诊断待验。 | P0 [旧版记录归属与只读核对](RECOVERY-ACCEPTANCE.md#alpha-dbx-t01)和[需求续写](RECOVERY-ACCEPTANCE.md#alpha-dbx-t02)已完成隔离测试。持证环境另验。 [V4.3 Openness](https://github.com/zong-technology/DeskBox/blob/1930b40/docs/TIA-V43-MCP.md) |
 | 变量、交叉引用、工程差异 | 运行证据不足 | 变量、对比、地址建议，按源定位 | 安装夹具显示变量、诊断、差异与机架 | alpha.3 扩展带来源、版本、SHA-256 的通用工程比较与稳定 Tag。 | P0／P1 保留共用服务。 [工程数据处理](https://github.com/zong-technology/DeskBox/blob/612bf2b/docs/V5-ALPHA3-VERIFICATION.md) |
 | DCS FHX、PI/UFL | 工程结构无独立证据 | 常见计算、协议工具涉及 PLC／DCS | 有厂商软件启动台，独立结构解析缺证据 | alpha.1 FHX 文本、alpha.3 结构／差异、alpha.5.4 PI/UFL。真实 DeltaV 版本样本待验。 | P1 编码一致性 T07。 [FHX 兼容](https://github.com/zong-technology/DeskBox/blob/612bf2b/docs/V5-DELTA-V-FHX-COMPATIBILITY.md) |
-| 工程计算、通信诊断和启动台 | 专业工具范围需独立证据 | 工具、计算与软件启动分组 | 工具目录与启动台连续打开 | 确定性算法及本机启动保留，重复导航、错目标与任务关联见 T04–T06。 | P0／P1 修主路径，合并次要入口。 |
+| 工程计算、通信诊断和启动台 | 专业工具范围需独立证据 | 工具、计算与软件启动分组 | 工具目录与启动台连续打开 | 确定性算法及本机启动保留，重复导航、错目标与任务关联见 T04–T06。 | P0／P1 现场工程统一目录，原量程和计算入口分别定位到量程及 PLC / Modbus。[操作路径](UI-HANDOFF/USER-FLOWS.md#现场工程工具) |
 | 验证、校准、仪表、移动协作 | 正式验证或仪表台账未验证 | 检查单和模板 | 模板及项目字段，移动发布有签名状态说明 | alpha.4 加入验证追踪业务，后续仪表、校准、事件关联与报告。Windows 协议回归存在，iPhone 签名后真机待验。 | P2 保留数据、权限与人工入口。 |
 
 
@@ -67,6 +67,6 @@
 | 自动化与计划 | V2 存在本机触发、条件和动作。V5 追加项目隔离工作流、草稿回执和只读文件触发。 | 保留手动、定时及文件触发。入口以任务回执、执行状态和授权为主。 [现行流程](V5-ALPHA6-FILE-TRIGGERS.md) |
 | 仪表与校准、案例和报告 | 新增于 V5 alpha.5 以后，有来源、附件、项目和故障关联。 | 降为 P2，从项目、Tag、事件或验证记录进入。保留既有数据。 |
 | 安全和兼容 | 历史用户数据、接管恢复、升级备份、安装回滚和模板现有行为；项目外发授权、TIA 只读和 ECO 契约继续适用。 | 分阶段回归。授权、异常恢复、历史资料绑定与数据兼容独立验收。 |
-| 重复入口 | 「工程工具」「计算与诊断」及全局工具抽屉提供相近入口。 | 合并导航语义、保留实际业务。将报告、仪表及低频台账收进相应业务。 |
+| 重复入口 | 「工程工具」「计算与诊断」及全局工具抽屉提供相近入口。 | 现场工程下保留一个工具目录，原快捷路径复用同一分类及输入，软件启动台仍可直达。 |
 
 [整改路线](RECOVERY-ROADMAP.md) · [V5 原功能矩阵](V5-FUNCTION-MATRIX.md)

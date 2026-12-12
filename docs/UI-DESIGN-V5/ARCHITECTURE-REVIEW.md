@@ -26,3 +26,9 @@ Alpha 按业务功能逐处收敛，先给已知缺陷补复现与回归。Beta.
 后续提交 `1eee70b` 已处理表中 DBX-T02 的需求文本。会话服务独立于窗体，切项目仍重建 PLC 工作台并丢弃旧绑定。其余行保留对应基线的核查结论。[基线窗体](https://github.com/zong-technology/DeskBox/blob/46cbbdc08f4d171d487b3ffcb7e511c58ab9e2bf/src/UI/Views/TiaEngineerView.cs#L706-L730) · [新服务](../../src/Application/TiaRequirementDrafts.cs)
 
 DBX-T07 后续将 DCS 原文读取移至 `EngineeringDocuments.PreviewText`。项目范围、解码、源行范围和截断结果可在无窗体测试中验证。窗体负责发起可取消的读取，并在显示结果前核对当前项目。Beta 更换外壳时可直接复用。[服务契约](../UI-HANDOFF/SERVICE-CONTRACTS.md) · [当前 DCS 页面](../../src/UI/ReferenceDcsStudio.cs) · [读取回归](../../tools/v5-engineering-data-accept.cs)
+
+DBX-T01 的旧档案查找、项目匹配、指纹复核与人工归属放在 [TiaLegacyRecords](../../src/Application/TiaLegacyRecords.cs)。交接时保留全局需求没有可推断项目 ID 的规则。新界面只能提交当前范围签发的候选记录，不得从路径直接恢复作业。
+
+DBX-T05 将旧路线统一到现场工程目录。离线计算仍复用 [EngineeringTools](../../src/Engineering/EngineeringTools.cs)。分类选择、按项目暂存输入、验证预览编辑与布局仍由 WinForms 管理，关闭桌面后临时值失效。Beta 迁移时要让新的工作区模型接管未提交输入，明确选中分类、字段标识、内容修改状态与项目 ID，避免依赖控件创建顺序。
+
+[PLC 工作区标签](../../src/UI/Views/TiaWorkbenchChrome.cs)使用原生多行标签和自绘标题。Windows 在按钮样式下区分焦点与选中页。迁移时要同步键盘、辅助功能、可见正文和当前工程对象。用[安装版本操作](../../tools/DeskBoxInstallCapture.cs)核对页面切换及后续操作，单独设置控件的索引无法覆盖这条路径。
