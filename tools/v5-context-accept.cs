@@ -664,6 +664,12 @@ public static class V5ContextAcceptance
                 import.PerformClick();
                 WaitFor(() => list.Items.Count == 1 && list.Items[0].SubItems[1].Text == "Flow.PV", "DCS Tag preview visible", true);
                 Check(Descendants(panel).OfType<Button>().Single(button => button.Text == "导入／补充来源").Enabled, "DCS can preview an actual Tag import");
+                var details = Descendants(panel).OfType<TextBox>().Single(box => box.AccessibleName == "资料原文和报告");
+                string digest = location.Text.Substring(location.Text.IndexOf("SHA-256 ", StringComparison.Ordinal) + 8);
+                int hashStart = details.Text.IndexOf(digest, StringComparison.Ordinal);
+                Check(digest.Length == 64 && hashStart > 0 && details.WordWrap && details.ScrollBars == ScrollBars.Vertical &&
+                    details.ClientRectangle.Contains(details.GetPositionFromCharIndex(hashStart + digest.Length - 1)),
+                    "last source hash character is visible in the wrapped Tag preview without horizontal scrolling");
                 CaptureWindow(panel, Path.Combine(output, "dcs-structured-tag-preview-dpi" + dpi + ".png"));
                 choice.SelectedItem = "windows-1252";
             });

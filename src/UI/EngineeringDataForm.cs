@@ -427,7 +427,7 @@ namespace DeskBox.UI
                 var usable = plan.Rows.Count > 0 && !plan.Issues.Any(issue => issue.Blocking);
                 commitLink.Enabled = commitReplace.Enabled = usable;
                 Rows(records, plan.Rows.Take(400).Select(row => Entry(row, row.State, row.Value.TagName, row.Value.SystemId, row.Value.SourceLocation)));
-                documentDetails.Text = "来源 " + plan.Source.Document + " · " + plan.Source.Sha256 + "\r\n" +
+                documentDetails.Text = "来源 " + plan.Source.Document + "\r\nSHA-256 " + plan.Source.Sha256 + "\r\n" +
                     "导入行 " + plan.Rows.Count + " · 冲突 " + plan.Rows.Count(row => row.State == "conflict") +
                     "\r\n「导入／补充来源」保留已有字段。「确认更新映射字段」按本次映射更新已存在的 Tag。\r\n\r\n" + Issues(plan.Issues);
                 status.Text = usable ? "预览完成，等待确认写入。" : "预览存在阻塞错误，请查看诊断。";
@@ -502,7 +502,8 @@ namespace DeskBox.UI
         private static TextBox Input(string name, int width) { return new TextBox { Width = width, AccessibleName = name }; }
         private static TextBox Detail(string name)
         {
-            return new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Multiline = true, WordWrap = false, ScrollBars = ScrollBars.Both, AccessibleName = name };
+            return new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Multiline = true, WordWrap = true,
+                ScrollBars = ScrollBars.Vertical, AccessibleName = name };
         }
         private static Button ActionButton(Control parent, string label, Action action)
         {
