@@ -36,9 +36,8 @@ namespace DeskBox.UI
 
             var encodings = EngineeringDocuments.TextEncodings.ToArray();
             var encoding = new DarkSelect(encodings) { Name = "dcs-text-encoding", AccessibleName = "原文编码",
-                Palette = _p, Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular),
-                Height = WorkbenchPixels(34), Margin = Padding.Empty };
-            encoding.Width = encodings.Max(value => TextRenderer.MeasureText(value, encoding.Font).Width) + WorkbenchPixels(38);
+                Palette = _p, Height = WorkbenchPixels(34), Margin = Padding.Empty };
+            encoding.Width = encoding.MeasureItemsWidth();
             var encodingLabel = TextLabel("编码");
             encodingLabel.TextAlign = ContentAlignment.MiddleLeft;
             encodingLabel.Size = new Size(TextRenderer.MeasureText(encodingLabel.Text, encodingLabel.Font).Width + WorkbenchPixels(4), encoding.Height);

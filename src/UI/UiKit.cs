@@ -221,6 +221,16 @@ namespace DeskBox.UI
         private readonly ComboBox _cb;
         private bool _hover;
         private bool _open;
+        private static Font CaptionFont { get { return UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular); } }
+        private int CaptionInsets { get { return Dpi.D(this, 32); } }
+
+        internal int MeasureItemsWidth()
+        {
+            int widest = 0;
+            foreach (var item in _cb.Items)
+                widest = Math.Max(widest, TextRenderer.MeasureText(Convert.ToString(item), CaptionFont).Width);
+            return widest + CaptionInsets;
+        }
 
         public DarkSelect(string[] items)
         {
@@ -315,7 +325,9 @@ namespace DeskBox.UI
             var r = new Rectangle(0, 0, Width - 1, Height - 1);
             Palette.FillRounded(g, _hover || _open ? Palette.Hover : Palette.PanelAlt, r, 8);
             Palette.DrawRounded(g, _open || Focused ? Palette.Accent : Palette.Line, r, 8, 1f);
-            TextRenderer.DrawText(g,SelectedText,UiKit.CachedFont("Microsoft YaHei UI",DesignTokens.Caption,FontStyle.Regular),new Rectangle(Dpi.D(this,8),0,Math.Max(1,Width-Dpi.D(this,32)),Height),Palette.Text,TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
+            var caption = new Rectangle(Dpi.D(this, 8), 0, Math.Max(1, Width - CaptionInsets), Height);
+            TextRenderer.DrawText(g, SelectedText, CaptionFont, caption, Palette.Text, TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             // 下拉箭头
             int cx = Width - 15, cy = Height / 2 - 1;
             using (var pen = new Pen(Palette.TextFaint, 1.4f))

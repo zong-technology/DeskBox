@@ -226,8 +226,6 @@ namespace DeskBox.UI
                 if (width == 0) return;
                 int dpi = Views.TiaWorkbenchStyle.LogicalDpi(header);
                 Func<int, int> px = value => value * dpi / 96;
-                bool twoRows = width < px(520);
-                header.Height = px(twoRows ? 98 : 54);
                 int top = px(9), height = px(36), gap = px(8);
                 int right = width - px(12);
                 bool narrow = width < px(780);
@@ -235,7 +233,7 @@ namespace DeskBox.UI
                 commands.Text = narrow ? "命令" : "命令  Ctrl+K";
                 int commandWidth = px(narrow ? 64 : 116);
                 commands.SetBounds(more.Left - gap - commandWidth, top, commandWidth, height);
-                int modeWidth = px(narrow ? 116 : 151);
+                int modeWidth = Math.Max(px(narrow ? 116 : 151), _mode.MeasureItemsWidth());
                 expand.SetBounds(px(10), top, px(40), height);
                 brand.Visible = !narrow;
                 int brandWidth = Math.Max(px(108), TextRenderer.MeasureText(brand.Text, brand.Font).Width + px(12));
@@ -248,12 +246,15 @@ namespace DeskBox.UI
                     projectLabel.SetBounds(left, top, px(60), height);
                     left = projectLabel.Right + gap / 2;
                 }
+                int searchWidth = px(70);
+                int inlinePickerWidth = commands.Left - modeWidth - searchWidth - 3 * gap - left;
+                bool twoRows = narrow && inlinePickerWidth < px(170);
+                header.Height = px(twoRows ? 98 : 54);
                 int secondTop = top + height + gap;
                 _mode.SetBounds((twoRows ? right : commands.Left - gap) - modeWidth, twoRows ? secondTop : top, modeWidth, height);
                 int pickerLeft = twoRows ? expand.Left : left;
                 int room = Math.Max(0, _mode.Left - gap - pickerLeft);
                 bool showField = !twoRows && room >= px(415);
-                int searchWidth = px(70);
                 _globalSearch.Visible = showField;
                 searchButton.Visible = !showField;
                 if (showField)

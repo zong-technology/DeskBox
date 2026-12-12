@@ -609,6 +609,7 @@ public static class V5ContextAcceptance
             var source = (RichTextBox)Find(workspace, "dcs-export-preview");
             var caption = (Label)Find(workspace, "dcs-preview-source");
             var charset = (DarkSelect)Find(workspace, "dcs-text-encoding");
+            var header = Find(workspace, "engineering-header");
             var toolbar = (FlowLayoutPanel)Find(workspace, "dcs-actions");
             var back = Find(workspace, "dcs-return-files");
             string name = Path.GetFileName(dcsFile);
@@ -616,6 +617,8 @@ public static class V5ContextAcceptance
                 (string)files.Rows[0].Cells[0].Value == name, "compact DCS file list shows the configured project export");
             files.CurrentCell = files.Rows[0].Cells[0];
             files.Focus();
+            CheckHeaderLayout(header, form.Size);
+            Check(SelectLabelsFit(charset), "DCS encoding selector fits every encoding name and the dropdown arrow");
             CheckDcsLayout(toolbar, files);
             CaptureWindow(form, Path.Combine(output, "dcs-files-compact-dpi" + dpi + ".png"));
             Press(files, Keys.Enter);
@@ -635,7 +638,7 @@ public static class V5ContextAcceptance
             Check(files.Visible && files.Focused && files.CurrentRow.Tag as string == dcsFile, "keyboard returns to the same source row");
             Press(files, Keys.Enter);
             WaitFor(() => source.Text == decoded, "reopen selected source", true);
-            foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080) })
+            foreach (var size in new[] { new Size(800, 700), new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080) })
             {
                 form.Bounds = new Rectangle(Point.Empty, size);
                 Pump();
@@ -643,7 +646,17 @@ public static class V5ContextAcceptance
                 bool sideBySide = panes.ClientSize.Width * 96L >= 840L * dpi;
                 Check(source.Visible && files.Visible == sideBySide && back.Visible != sideBySide &&
                     source.Text == decoded && source.Top >= caption.Bottom, "resizing preserves open DCS text at " + size);
+                CheckHeaderLayout(header, size);
                 CheckDcsLayout(toolbar, files);
+                if (size.Width == 800)
+                {
+                    int last = source.Text.TrimEnd().Length - 1;
+                    source.Select(last, 0);
+                    source.ScrollToCaret();
+                    Pump();
+                    Check(source.ClientRectangle.Contains(source.GetPositionFromCharIndex(last)),
+                        "keyboard caret reaches the final source character in a narrow reader");
+                }
                 CaptureWindow(form, Path.Combine(output, "dcs-source-" + size.Width + "x" + size.Height + "-dpi" + dpi + ".png"));
             }
             Check(files.Visible && source.Visible, "wide DCS view shows list and source together");
@@ -691,6 +704,23 @@ public static class V5ContextAcceptance
             picker.SelectedIndex = picker.Inner.FindStringExact("DCS engineering B");
         }
         finally { form.Bounds = original; }
+    }
+
+    private static bool SelectLabelsFit(DarkSelect select)
+    {
+        var font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
+        var flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+        return select.Inner.Items.Cast<string>().All(label => TextRenderer.MeasureText(label, font, Size.Empty, flags).Width
+            <= select.ClientSize.Width - Dpi.D(select, 32));
+    }
+
+    private static void CheckHeaderLayout(Control header, Size size)
+    {
+        var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
+        Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
+            visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
+            "header contained and no overlaps at " + size);
+        Check(SelectLabelsFit((DarkSelect)Find(header, "engineering-mode")), "all engineering mode names fit beside the arrow at " + size);
     }
 
     private static void CheckDcsLayout(FlowLayoutPanel toolbar, DataGridView files)
@@ -942,13 +972,10 @@ public static class V5ContextAcceptance
             Check(header.Height >= (54 * dpi / 96), "header height follows measured DPI at " + size);
             Check(Find(header, "engineering-global-search").Visible != Find(header, "engineering-global-search-open").Visible,
                 "global search remains visible as a field or button at " + size);
-            var visible = header.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
             var brand = Find(header, "engineering-brand");
             Check(!brand.Visible || brand.Width >= TextRenderer.MeasureText(brand.Text, brand.Font).Width + 8 * dpi / 96,
                 "header leaves room for the complete product name at " + size);
-            Check(visible.All(control => header.ClientRectangle.Contains(control.Bounds)) &&
-                visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
-                "header contained and no overlaps at " + size);
+            CheckHeaderLayout(header, size);
             foreach (var route in ReferenceWorkspace.ReferencePages)
             {
                 var nav = Find(workspace, "nav-" + route);
