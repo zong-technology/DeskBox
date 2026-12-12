@@ -96,3 +96,11 @@
 ## PLC Studio 未发送需求
 
 `TiaRequirementDrafts.Read / Remember / Save` 接受当前项目与 AI 环境，未绑定项目使用独立的全局范围。两个桌面布局共用主窗口持有的会话实例。编辑和清空只更新内存，明确选择保存时才原子写入既有 `tia-requirement.json` 或 `tia-requirement-local.json`。重启后读取显式保存值，写入失败保留内存编辑并向操作者报告错误。工程绑定、模型批准、运行和工具权限独立管理。[应用服务](../../src/Application/TiaRequirementDrafts.cs)
+
+## PLC Studio 旧版记录
+
+[`TiaLegacyRecords`](../../src/Application/TiaLegacyRecords.cs) 绑定 `WorkspaceStore` 的当前范围及 AI 环境。按需调用 `Scan(token)` 获取候选对象，`Read(selection, confirmProject, token)` 只接受本次服务签发的选择。用户按下确认按钮才可新建归属。全局查看不创建归属。禁止传入任意文件路径，禁止把旧回执送入任务恢复或执行接口。
+
+- 项目内编程历史须有目标来源、相同的步骤输入和可核对的指纹。所有来源须在项目中存在，排除其他项目子目录和重解析点。打开时复算导出指纹或原生工程目录指纹。
+- 原生回执核对同一作业目录的请求、项目 ID、工程路径、副本路径及来源指纹。已打开工程的历史只读回执没有目录指纹时，要求显式匹配项目 ID、原路径与只读标志。检查点仅表明曾开始操作。发现和目录查询没有可认领的工程来源。
+- 再次打开时比对原始字节哈希。过期选择、关联冲突、损坏或来源改变时停止。界面退出后不回填旧结果。该手工核对不向模型或 MCP 提供资料。[存储约定](DATA-MODELS.md#plc-旧版记录归属)

@@ -299,3 +299,15 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `bf1e1e8ac411f7508a92fa2d427a81d343b2be5b6dbf22f92d756103a27e0245` |
 | `DeskBox-Windows-Setup` 外层 ZIP | `28a052c0d86eb3e59380dc20aad9a02846be3465c9630cbc5fad71bdaac946dc` |
 | `DeskBox-V5-Engineering-UI` 截图与日志 ZIP | `2312f592e819f9c3b3da92a17fb5054cbde79c8739eac8530ab88217b6439a23` |
+
+## Alpha DBX-T01 验收构建
+
+2026-12-12 受测源码 `d6c9a87647510425e7e0a8039c7a44270e70631f`，Windows 运行 [48969811336](https://github.com/zong-technology/DeskBox/actions/runs/48969811336)。版本字段沿用 `5.0.0-recovery.r3.1`。仅生成 QA 包。比对 GitHub 归档摘要、构建清单、逐件 SHA-256 与便携包内的程序。[安装器和便携包](https://github.com/zong-technology/DeskBox/actions/runs/48969811336/artifacts/16614749586) · [操作记录](RECOVERY-ACCEPTANCE.md#alpha-dbx-t01)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `796e49d6e5a7066bc12f2daa8055031bd941f6e0da87c9360d7064e0b11ddd73` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `3832a9458d6cd652d614933f0673dcf05f9b9c0f0ad2fc2a5c1f22c5a596a3f8` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `6cc0e2717651971be9a69adb7e256d702d82e1865b325a3a2be136c80a046250` |
+| `DeskBox-Windows-Setup` 外层 ZIP | `da975a39f176777feb3043d7d2e30cac159b0f5c750ce9e3385c1d7ac646823d` |
+| `DeskBox-V5-Engineering-UI` 截图与日志 ZIP | `a09334b733724820f52e6e54d9ce2ec5df15c6d495df07d514213f092ec7cbc0` |

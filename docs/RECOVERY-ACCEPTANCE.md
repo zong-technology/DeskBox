@@ -229,3 +229,11 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 工程数据专项 96 项通过，覆盖 UTF-8、UTF-16 LE/BE 有无 BOM、GB18030、Windows-1252 的原文、解析与摘录对照，以及预览限额、换行、取消、越权和错误处理。原生程序 138 项、安装与升级回退 85 项通过，便携版独立启动及正常退出两次。[工程数据用例](../tools/v5-engineering-data-accept.cs) · [安装回归](https://github.com/zong-technology/DeskBox/actions/runs/48963747081/artifacts/16612178391) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t07-验收构建)
 
 运行器的实际屏幕为 1920×1080，2K 和 4K 请求均返回 -2，200% 缩放超出可选范围。175%、多屏、Windows 10/11 工程机以及带厂商版本标识的获授权 DeltaV 样本仍待验证。
+
+## Alpha DBX-T01
+
+2026-12-12 在 Windows 运行 [48969811336](https://github.com/zong-technology/DeskBox/actions/runs/48969811336) 核对 `d6c9a87647510425e7e0a8039c7a44270e70631f`。工程上下文和操作回归在 96、120、144 DPI 分别通过 319、321、320 项，各 0 失败。原生程序 138 项、安装和升级回退 85 项通过，便携包完成独立启动验证。[截图及日志](https://github.com/zong-technology/DeskBox/actions/runs/48969811336/artifacts/16614873338) · [包校验](V5-BUILD-PROVENANCE.md#alpha-dbx-t01-验收构建)
+
+- 旧版隔离档由 V4.3 `1930b40` 与受测版本相同的编程存储源码生成，两者文件对象均为 `24aea43b04305545b0a0ca5702bf5aec9901084d`。按旧目录及 JSON 格式另写入需求和离线错误回执。所有数据均在临时目录，未启用 TIA、连接设备或使用真实客户项目。尚未用真实 V4.3 工程电脑的完整配置升级。
+- 同名且 B 嵌套于 A 时，各自只能选择本范围记录。混合来源、错误项目 ID、与步骤不一致的输入均被排除。全局可查未归属的需求。取消、项目或 AI 环境变化、原始字节改变均阻止本次关联。再次启动后校验已确认的归属，损坏时不覆盖。核对原始 BOM 字节、历史时间与备份的关联文件。
+- 从实际 PLC 工具栏按键打开，在 700×590 窗口逐档测量列表、说明、按钮与只读正文边界。待确认时仅有来源和完整哈希，确认后可纵向滚动阅读正文与证据。刷新清除旧正文，关闭后未提交的需求、工程绑定和作业状态不变。[150% 确认前](recovery-evidence/alpha-plc-legacy-preview-dpi144.png) · [150% 确认后](recovery-evidence/alpha-plc-legacy-review-dpi144.png) · [用例](../tools/v5-context-accept.cs)

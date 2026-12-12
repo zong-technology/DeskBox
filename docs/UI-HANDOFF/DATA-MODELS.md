@@ -92,3 +92,9 @@
 ## alpha.6.1 项目报告计划
 
 `ProjectReportPlan` 由 ProjectId、周期、授权目录、当地分钟、保存时刻、修订和近期历史组成。 `ProjectReportRun` 包含稳定 ID、触发日期、报告日期、实测终态和相对文件名。 [计划及权限](../V5-ALPHA6-REPORT-SCHEDULES.md)
+
+## PLC 旧版记录归属
+
+旧版和全局目录共用 `tia-requirement[-local].json`、`tia-programming[-local]/<任务 ID>/task.json` 与 `tia-jobs/<作业 ID>/`。需求只有文本。编程记录按 AI 环境区分，作业回执沿用共用目录。作业读取同目录 `approved-operation.json` 与 `result.json`，没有结果时只读核对 `write-started.json`。
+
+人工确认按记录在数据目录 `tia-legacy-links/<Key>.json` 原子新建关联，保留 `ProjectId`、区分类型和环境的 `Key`、原文件 `Sha256`、可选的请求文件 `RequestSha256` 和 `ConfirmedUtc`。原始哈希包含 UTF-8 BOM。关联不存正文，随原数据目录一起备份。原路径和原文件须保留，缺失或校验不通过时不能根据名称重建归属。这些字段不具备电子签名效力。
