@@ -682,6 +682,7 @@ public static class V5ContextAcceptance
         });
         VerifyLiveAgentHistory(form, workspace, chat, output, dpi);
         VerifyAiAttachmentUi(form, workspace, chat, output, dpi);
+        VerifyAiOptions(form, workspace, output, dpi);
         form.SwitchView("mcp");
         var mcp = Find(workspace, "page-mcp");
         var probe = Descendants(mcp).OfType<DarkButton>().Single(button => button.Text == "检测 MCP 协议");
@@ -829,6 +830,95 @@ public static class V5ContextAcceptance
             form.Bounds = original;
             Pump();
         }
+    }
+
+    private static void VerifyAiOptions(MainForm form, ReferenceWorkspace workspace, string output, uint dpi)
+    {
+        var original = form.Bounds;
+        var panel = (FlowLayoutPanel)Find(workspace, "ai-session-settings");
+        var options = Find(workspace, "ai-session-options");
+        var history = Find(workspace, "ai-history-toggle");
+        var editor = (TextBox)Find(workspace, "ai-compose-input");
+        var actions = Find(panel, "ai-setting-actions");
+        var safety = panel.Controls.OfType<Label>().Single(label => label.Text.Contains("确定性工具"));
+        string draft = editor.Text;
+        const string marker = "未发送的工程问题 · keep draft";
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 800, 768);
+            editor.Text = marker;
+            Press(options, Keys.Enter);
+            Pump();
+            Check(panel.Visible && options.Text == "收起设置", "session options open from the compact keyboard action");
+            foreach (int width in new[] { 800, 1366, 1920 })
+            {
+                form.Bounds = new Rectangle(0, 0, width, width == 1920 ? 1008 : 768);
+                panel.AutoScrollPosition = Point.Empty;
+                Pump();
+                var rows = panel.Controls.Cast<Control>().ToArray();
+                var buttons = actions.Controls.Cast<Control>().ToArray();
+                Check(rows.All(row => row.Visible) && rows.SelectMany((row, index) => rows.Skip(index + 1)
+                    .Select(next => row.Bottom <= next.Top)).All(clear => clear) &&
+                    rows.OfType<Label>().All(label => label.Height >= label.GetPreferredSize(new Size(label.Width, 0)).Height),
+                    "settings labels wrap above their fields at " + width);
+                Check(panel.Controls.OfType<DarkSelect>().All(SelectLabelsFit) && buttons.Length == 6 &&
+                    buttons.All(button => actions.ClientRectangle.Contains(button.Bounds)) &&
+                    buttons.SelectMany((button, index) => buttons.Skip(index + 1)
+                        .Select(next => !button.Bounds.IntersectsWith(next.Bounds))).All(clear => clear) &&
+                    Descendants(panel).OfType<DarkButton>().All(button =>
+                        TextRenderer.MeasureText(button.Text, button.Font).Width <= button.ClientSize.Width),
+                    "settings controls fit their full names and prompt buttons do not overlap at " + width);
+                VerifyComposerActions(workspace, width, marker);
+                if (width != 1366) CaptureWindow(form, Path.Combine(output, "agent-options-" + width + "-dpi" + dpi + ".png"));
+                panel.AutoScrollPosition = new Point(0, panel.VerticalScroll.Maximum);
+                Pump();
+                Check(safety.Bottom <= panel.ClientRectangle.Bottom && safety.Bottom > 0 &&
+                    safety.Left >= 0 && safety.Right <= panel.ClientRectangle.Right,
+                    "the last line of session guidance can be scrolled into view at " + width + " " + safety.Bounds + " / " + panel.ClientRectangle);
+                if (width == 800) CaptureWindow(form, Path.Combine(output, "agent-guidance-dpi" + dpi + ".png"));
+            }
+            form.Bounds = new Rectangle(0, 0, 800, 768);
+            Pump();
+            Press(history, Keys.Enter);
+            Pump();
+            Check(!panel.Visible && options.Text == "会话设置" && Find(workspace, "ai-history-pane").Visible,
+                "compact history restores the correct settings action");
+            VerifyComposerActions(workspace, 800, marker);
+            CaptureWindow(form, Path.Combine(output, "agent-history-compact-dpi" + dpi + ".png"));
+            Press(history, Keys.Enter);
+            Press(options, Keys.Enter);
+            Pump();
+            var prompt = actions.Controls.Cast<Control>().Single(item => item.Text == "OQ 用例");
+            editor.Select(editor.TextLength, 0);
+            Press(prompt, Keys.Enter);
+            Pump();
+            Check(editor.Text.StartsWith(marker) && editor.Text.Contains("接受标准") && editor.Focused,
+                "inserting an engineering prompt retains unselected draft text and returns focus");
+        }
+        finally
+        {
+            if (panel.Visible) Press(options, Keys.Enter);
+            form.Bounds = original;
+            editor.Text = draft;
+            Pump();
+        }
+    }
+
+    private static void VerifyComposerActions(Control workspace, int width, string draft)
+    {
+        var editor = (TextBox)Find(workspace, "ai-compose-input");
+        var controls = new[] { "ai-compose-input", "ai-compose-attach", "ai-compose-model", "ai-compose-send",
+            "ai-compose-title", "ai-compose-shortcuts", "ai-interaction-mode" }.Select(name => Find(workspace, name))
+            .Where(control => control.Name != "ai-compose-shortcuts" || control.Text.Length > 0).ToArray();
+        var composer = Find(workspace, "ai-composer");
+        var boundary = composer.RectangleToScreen(composer.ClientRectangle);
+        var areas = controls.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
+        Check(editor.Text == draft && controls.All(item => item.Visible) && areas.All(boundary.Contains) &&
+            areas.SelectMany((area, index) => areas.Skip(index + 1).Select(other => !area.IntersectsWith(other))).All(clear => clear) &&
+            controls.OfType<Label>().All(label => label.Width >= TextRenderer.MeasureText(label.Text, label.Font).Width + label.Padding.Horizontal) &&
+            controls.OfType<DarkButton>().All(button => button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+            "composer retains the draft and clear action bounds with a side pane at " + width + " " +
+            string.Join(" ", controls.Select(item => item.Name + item.Bounds)));
     }
 
     private static void VerifyAiAttachmentUi(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)

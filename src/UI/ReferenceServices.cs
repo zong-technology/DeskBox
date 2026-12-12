@@ -42,13 +42,14 @@ namespace DeskBox.UI
                     history.Name = "ai-history-toggle";
                     history.AccessibleName = "显示或收起会话历史";
                     toolbar.Controls.Add(history);
-                    DarkButton options = null;
-                    options = Button("会话设置", () =>
+                    var options = Button("会话设置", chat.ToggleReferenceOptions, false, 112);
+                    Action<bool> describeOptions = open =>
                     {
-                        chat.ToggleReferenceOptions();
-                        options.Text = chat.ReferenceOptionsOpen ? "收起设置" : "会话设置";
+                        options.Text = open ? "收起设置" : "会话设置";
                         options.Invalidate();
-                    }, false, 112);
+                    };
+                    chat.ReferenceOptionsChanged += describeOptions;
+                    options.Disposed += delegate { chat.ReferenceOptionsChanged -= describeOptions; };
                     options.Name = "ai-session-options";
                     DarkButton layout = null;
                     layout = Button("布局", () => chat.ShowReferenceLayoutMenu(layout), false, 68);

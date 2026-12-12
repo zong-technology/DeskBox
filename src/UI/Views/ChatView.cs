@@ -158,7 +158,8 @@ namespace DeskBox.UI.Views
             _sessions.BringToFront();
 
             // 右侧参数栏
-            _params = new Panel { Dock = DockStyle.Right, Width = 240, BackColor = Palette.Bg, Padding = new Padding(6, 4, 0, 0), AutoScroll = true };
+            _params = new FlowLayoutPanel { Name = "ai-session-settings", Dock = DockStyle.Right, Width = 240,
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Palette.Bg, AutoScroll = true };
             BuildParams(_params);
 
             // 中间对话区
@@ -214,63 +215,79 @@ namespace DeskBox.UI.Views
 
         private void BuildParams(Panel host)
         {
-            int y = 4;
-            host.Controls.Add(new Label { Text = "工程上下文", Left = 4, Top = y, AutoSize = true, ForeColor = Palette.TextDim, Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold), BackColor = Palette.Bg });
-            y += 28;
-
-            _modeSel = new DarkSelect(new[] { "自动化系统", "Siemens PLC", "DCS / 过程控制", "CSV / 制药验证", "故障诊断", "通用工程" }) { Left = 4, Top = y, Width = 210 };
-            _modeSel.Palette = Palette; _modeSel.SelectedIndex = 0; host.Controls.Add(_modeSel);
-            y += 42;
-
-            host.Controls.Add(new Label { Text = "生成严谨度 / Temperature", Left = 4, Top = y, AutoSize = true, ForeColor = Palette.TextFaint, BackColor = Palette.Bg });
-            y += 20;
-            _tempSel = new DarkSelect(new[] { "0.0 严谨", "0.3 保守", "0.7 平衡", "1.0 发散", "1.5 最大" }) { Left = 4, Top = y, Width = 200 };
-            _tempSel.Palette = Palette;
-            _tempSel.SelectedIndex = 2;
+            Action<string, bool> caption = (text, heading) => host.Controls.Add(new Label
+            {
+                Text = text, AutoSize = true, UseMnemonic = false,
+                ForeColor = heading ? Palette.TextDim : Palette.TextFaint, BackColor = Palette.Bg,
+                Font = UiKit.CachedFont("Microsoft YaHei UI", 9F, heading ? FontStyle.Bold : FontStyle.Regular)
+            });
+            caption("工程上下文", true);
+            _modeSel = new DarkSelect(new[] { "自动化系统", "Siemens PLC", "DCS / 过程控制", "CSV / 制药验证", "故障诊断", "通用工程" })
+                { Palette = Palette, SelectedIndex = 0, AccessibleName = "工程上下文" };
+            host.Controls.Add(_modeSel);
+            caption("生成严谨度 / Temperature", false);
+            _tempSel = new DarkSelect(new[] { "0.0 严谨", "0.3 保守", "0.7 平衡", "1.0 发散", "1.5 最大" })
+                { Palette = Palette, SelectedIndex = 2, AccessibleName = "生成严谨度" };
             host.Controls.Add(_tempSel);
-            y += 40;
-
-            host.Controls.Add(new Label { Text = "最大 Tokens（0=不限制）", Left = 4, Top = y, AutoSize = true, ForeColor = Palette.TextFaint, BackColor = Palette.Bg });
-            y += 20;
-            _maxTokens = new DarkInput { Left = 4, Top = y, Width = 200, Placeholder = "0" };
-            _maxTokens.Palette = Palette;
-            _maxTokens.Text = "0";
+            caption("最大 Tokens（0=不限制）", false);
+            _maxTokens = new DarkInput { Palette = Palette, Placeholder = "0", Text = "0" };
+            _maxTokens.Inner.AccessibleName = "最大 Tokens，0 为不限制";
             host.Controls.Add(_maxTokens);
-            y += 44;
-
-            var btnSettings = new DarkButton("AI 服务商设置…") { Left = 4, Top = y, Width = 200 };
+            var btnSettings = new DarkButton("AI 服务商设置…") { Palette = Palette };
             btnSettings.Click += delegate { var h = SettingsRequested; if (h != null) h(this, EventArgs.Empty); };
             host.Controls.Add(btnSettings);
-            y += 44;
-
-            var hologram = new DarkButton("全息 AI 通话") { Left = 4, Top = y, Width = 200 };
+            var hologram = new DarkButton("全息 AI 通话") { Palette = Palette };
             hologram.Click += delegate { var main = FindForm() as MainForm; if (main != null) main.ShowLiveVoice(); };
             host.Controls.Add(hologram);
-            y += 44;
 
-            host.Controls.Add(new Label { Text = "工程快捷提示", Left = 4, Top = y, AutoSize = true, ForeColor = Palette.TextDim, Font = new Font("Microsoft YaHei UI", 9F, FontStyle.Bold), BackColor = Palette.Bg });
-            y += 26;
-            AddPromptButton(host, "PLC 故障树", "请按“现象→可能原因→低风险检查→修复→回退验证”的结构分析以下 PLC 故障：", 4, y);
-            AddPromptButton(host, "OQ 用例", "请为以下功能生成制药设备 OQ 测试用例，包含前置条件、步骤、预期结果、接受标准和证据：", 112, y);
-            y += 36;
-            AddPromptButton(host, "联锁审查", "请审查以下报警/联锁逻辑，指出失效模式、旁路风险、复位条件和需要验证的边界：", 4, y);
-            AddPromptButton(host, "SCL 审查", "请审查以下 Siemens SCL 代码，重点检查状态机、边沿、定时器、越界、故障安全和可测试性：", 112, y);
-            y += 44;
-
-            var attach = new DarkButton("添加文档") { Left = 4, Top = y, Width = 100, Palette = Palette };
-            attach.Click += delegate { AttachDocument(); }; host.Controls.Add(attach);
-            var skills = new DarkButton("文档技能") { Left = 112, Top = y, Width = 100, Palette = Palette };
-            skills.Click += delegate { MessageBox.Show(this, DocumentSkills.Instructions + "\r\n运行环境：Python 3.12+；PDF/PyMuPDF，Excel/openpyxl。", "AI&SI 文档技能", MessageBoxButtons.OK, MessageBoxIcon.Information); }; host.Controls.Add(skills);
-            y += 40;
-            var tip = new Label
-            {
-                Left = 4, Top = y, AutoSize = true, MaximumSize = new Size(208, 0),
-                ForeColor = Palette.TextFaint, BackColor = Palette.Bg,
-                Font = new Font("Microsoft YaHei UI", 8F),
-                Text = "工程安全：\n· AI 输出不是投产批准\n· 在线修改前先备份、差异审查和回退\n· GxP 结论需由批准流程确认\n· 本地文件操作需先授权目录\n· 4–20mA / S7 / Modbus 可调用确定性工具"
-            };
-            host.Controls.Add(tip);
+            caption("工程快捷提示", true);
+            var actions = new FlowLayoutPanel { Name = "ai-setting-actions", WrapContents = true };
+            host.Controls.Add(actions);
+            AddPromptButton(actions, "PLC 故障树", "请按“现象→可能原因→低风险检查→修复→回退验证”的结构分析以下 PLC 故障：");
+            AddPromptButton(actions, "OQ 用例", "请为以下功能生成制药设备 OQ 测试用例，包含前置条件、步骤、预期结果、接受标准和证据：");
+            AddPromptButton(actions, "联锁审查", "请审查以下报警/联锁逻辑，指出失效模式、旁路风险、复位条件和需要验证的边界：");
+            AddPromptButton(actions, "SCL 审查", "请审查以下 Siemens SCL 代码，重点检查状态机、边沿、定时器、越界、故障安全和可测试性：");
+            var attach = new DarkButton("添加文档") { Palette = Palette };
+            attach.Click += delegate { AttachDocument(); };
+            actions.Controls.Add(attach);
+            var skills = new DarkButton("文档技能") { Palette = Palette };
+            skills.Click += delegate { MessageBox.Show(this, DocumentSkills.Instructions + "\r\n运行环境：Python 3.12+；PDF/PyMuPDF，Excel/openpyxl。", "AI&SI 文档技能", MessageBoxButtons.OK, MessageBoxIcon.Information); };
+            actions.Controls.Add(skills);
+            caption("工程安全\r\n· AI 输出不是投产批准\r\n· 在线修改前先备份、差异审查和回退\r\n· GxP 结论需由批准流程确认\r\n· 本地文件操作需先授权目录\r\n· 4–20mA / S7 / Modbus 可调用确定性工具", false);
+            host.SizeChanged += delegate { SizeParams(host, actions); };
+            host.VisibleChanged += delegate { if (host.Visible) SizeParams(host, actions); };
+            SizeParams(host, actions);
         }
+
+        private void SizeParams(Panel host, FlowLayoutPanel actions)
+        {
+            int gap = Dpi.D(this, 4);
+            int width = Math.Max(_modeSel.MeasureItemsWidth(), host.Width - SystemInformation.VerticalScrollBarWidth - 2 * gap);
+            int height = Math.Max(Dpi.D(this, 30), _maxTokens.Inner.Font.Height + 2 * gap);
+            host.SuspendLayout();
+            actions.SuspendLayout();
+            try
+            {
+                foreach (Control entry in host.Controls)
+                {
+                    entry.Margin = new Padding(gap, gap, gap, gap);
+                    if (entry is Label) entry.MaximumSize = new Size(width, 0);
+                    else entry.Size = new Size(width, height);
+                }
+                int widest = actions.Controls.Cast<Control>().Max(item => TextRenderer.MeasureText(item.Text, item.Font).Width);
+                int columns = width >= 2 * (widest + 2 * gap) + gap ? 2 : 1;
+                int itemWidth = (width - (columns - 1) * gap) / columns;
+                for (int i = 0; i < actions.Controls.Count; i++)
+                {
+                    var item = actions.Controls[i];
+                    item.Size = new Size(itemWidth, height);
+                    item.Margin = new Padding(i % columns == 0 ? 0 : gap, 0, 0, gap);
+                }
+                actions.Height = ((actions.Controls.Count + columns - 1) / columns) * (height + gap);
+            }
+            finally { actions.ResumeLayout(); host.ResumeLayout(); }
+        }
+
         public override void UseReferenceLayout()
         {
             base.UseReferenceLayout();
@@ -295,7 +312,7 @@ namespace DeskBox.UI.Views
 
             _input.Inner.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Body, FontStyle.Regular);
             _composeHeader = new Panel { Dock = DockStyle.Top, TabIndex = 0 };
-            _composerTitle = new Label { Name = "ai-compose-title", Dock = DockStyle.Fill, ForeColor = Palette.Text, AutoEllipsis = true,
+            _composerTitle = new Label { Name = "ai-compose-title", ForeColor = Palette.Text,
                 Text = "工程问题", Font = _sessionCaption.Font, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false };
             _intentSelect = new DarkSelect(new[] { "日常聊天", "资料分析", "任务执行" }) { Palette = Palette, Dock = DockStyle.Right,
                 Name = "ai-interaction-mode" };
@@ -341,7 +358,7 @@ namespace DeskBox.UI.Views
             _ctxInfo.AutoSize = false;
             _ctxInfo.Name = "ai-compose-shortcuts";
             _ctxInfo.AutoEllipsis = false;
-            _ctxInfo.Dock = DockStyle.Fill;
+            _ctxInfo.Dock = DockStyle.None;
             _ctxInfo.BackColor = Palette.CardBg;
             _ctxInfo.ForeColor = Palette.TextDim;
             _ctxInfo.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
@@ -349,8 +366,7 @@ namespace DeskBox.UI.Views
             _ctxInfo.Text = "Enter 发送 · Shift+Enter 换行";
             _composerFooter.Controls.Clear();
             _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
-            _ctxInfo.Resize += delegate { FitComposerHints(); };
-            _composerTitle.Resize += delegate { FitComposerHints(); };
+            _composer.Resize += delegate { FitComposerHints(); };
             _input.TabIndex = 1;
             _composerFooter.TabIndex = 2;
 
@@ -466,16 +482,23 @@ namespace DeskBox.UI.Views
             bool compactHeight = Body.ClientSize.Height < px(440);
             bool showHistory = (_showHistory ?? width >= px(1040)) && !(_paramsOpen && width < px(760));
             bool showContext = _paramsOpen || (_showContext && width >= px(showHistory ? 760 : 610));
-            int maxHistoryWidth = Math.Max(px(132), width - (showContext ? px(535) : px(330)));
-            int maxContextWidth = Math.Max(px(145), width - (showHistory ? _sessionHost.Width : 0) - px(340));
+            int minEditor = MinimumActionWidths().Sum() + px(36);
+            int rightPadding = px(_paramsOpen ? 4 : 10);
+            int minContext = _paramsOpen ? _modeSel.MeasureItemsWidth() + SystemInformation.VerticalScrollBarWidth +
+                2 * (rightPadding + px(4)) : px(145);
+            int maxHistoryWidth = Math.Max(px(110), Math.Min(width - (showContext ? px(535) : px(330)),
+                width - minEditor - px(3) - (showContext ? minContext + px(3) : 0)));
             _sessionHost.Width = Math.Min(maxHistoryWidth, _historyWidth > 0 ? _historyWidth : Math.Max(px(132), Math.Min(px(235), width * 17 / 100)));
-            _referenceRight.Width = Math.Min(maxContextWidth, _contextWidth > 0 ? _contextWidth :
-                Math.Max(px(_paramsOpen ? 234 : 164), Math.Min(px(265), width * (showHistory ? 19 : 26) / 100)));
+            int remaining = width - (showHistory ? _sessionHost.Width + px(3) : 0) - px(3);
+            int maxContextWidth = Math.Min(Math.Max(minContext, remaining - px(340)), Math.Max(1, remaining - minEditor));
+            int preferredContext = _contextWidth > 0 ? _contextWidth :
+                Math.Max(px(_paramsOpen ? 234 : 164), Math.Min(px(265), width * (showHistory ? 19 : 26) / 100));
+            _referenceRight.Width = Math.Min(maxContextWidth, Math.Max(minContext, preferredContext));
             _historyDivider.Width = _contextDivider.Width = px(3);
             _sessionHost.Visible = _historyDivider.Visible = showHistory;
             _referenceRight.Visible = _contextDivider.Visible = showContext;
             _sessionHost.Padding = new Padding(px(8));
-            _referenceRight.Padding = new Padding(px(10));
+            _referenceRight.Padding = new Padding(rightPadding);
             _chatCenter.Padding = new Padding(px(8), 0, px(8), 0);
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
             _conversationCaption.Visible = !compactHeight;
@@ -492,15 +515,10 @@ namespace DeskBox.UI.Views
             _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
 
             _composer.Padding = new Padding(px(10), px(compactHeight ? 3 : 6), px(10), px(compactHeight ? 4 : 8));
-            _composeHeader.Height = Math.Max(px(compactHeight ? 25 : 32), _composerTitle.Font.Height + px(3));
-            _intentSelect.Width = px(108);
+            _intentSelect.Width = Math.Max(px(108), _intentSelect.MeasureItemsWidth());
             _composerFooter.Padding = new Padding(0, px(compactHeight ? 4 : 8), 0, 0);
-            _composerFooter.Height = px(compactHeight ? 32 : 48);
-            _ctxInfo.Padding = new Padding(px(10), 0, px(4), 0);
-            foreach (var action in new[] { _referenceAttach, _referenceModel, _btnSend })
-                action.Width = Math.Max(px(88), TextRenderer.MeasureText(action.Text, action.Font).Width + px(14));
-            _composer.Height = _composer.Padding.Vertical + _composeHeader.Height + _composerFooter.Height +
-                Math.Max(px(compactHeight ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
+            _ctxInfo.Padding = new Padding(px(8), 0, px(4), 0);
+            FitComposerHints();
         }
 
         private void RefreshCore()
@@ -584,23 +602,57 @@ namespace DeskBox.UI.Views
             if (_receipt.Text != text) _receipt.Text = text;
         }
 
+        private int[] MinimumActionWidths()
+        {
+            return new[] { _referenceAttach, _referenceModel, _btnSend }.Select(button => TextRenderer.MeasureText(
+                button == _btnSend ? "发送中…" : button.Text, button.Font).Width + TiaWorkbenchStyle.Pixels(this, 4)).ToArray();
+        }
+
+        private bool _fittingComposer;
         private void FitComposerHints()
         {
-            if (_composerTitle == null) return;
-            const string send = "Enter 发送", newline = "Shift+Enter 换行", both = send + " · " + newline;
-            string title = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0 ? "输入工程问题" : "工程问题";
-            int space = _ctxInfo.ClientSize.Width - _ctxInfo.Padding.Horizontal;
-            if (TextRenderer.MeasureText(both, _ctxInfo.Font).Width <= space)
+            if (_fittingComposer || _composerTitle == null || _referenceAttach == null) return;
+            int width = _composer.ClientSize.Width - _composer.Padding.Horizontal;
+            if (width <= 0) return;
+            _fittingComposer = true;
+            try
             {
-                _ctxInfo.Text = both;
+                Func<int, int> px = value => TiaWorkbenchStyle.Pixels(this, value);
+                bool compact = Body.ClientSize.Height < px(440);
+                var actions = new[] { _referenceAttach, _referenceModel, _btnSend };
+                int[] minimum = MinimumActionWidths();
+                bool tight = minimum.Sum(value => Math.Max(px(88), value)) > width;
+                for (int i = 0; i < actions.Length; i++)
+                    actions[i].Width = tight ? minimum[i] : Math.Max(px(88), minimum[i]);
+
+                const string send = "Enter 发送", newline = "Shift+Enter 换行", both = send + " · " + newline;
+                string title = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0 ? "输入工程问题" : "工程问题";
+                int left = _referenceAttach.Width + _referenceModel.Width;
+                int gap = Math.Max(0, width - left - _btnSend.Width);
+                int space = gap - _ctxInfo.Padding.Horizontal;
+                int titleWidth = Math.Max(1, width - _intentSelect.Width);
+                string footer = both;
+                if (TextRenderer.MeasureText(both, _ctxInfo.Font).Width > space)
+                {
+                    bool showSend = TextRenderer.MeasureText(send, _ctxInfo.Font).Width <= space;
+                    footer = showSend ? send : "";
+                    string combined = title + " · " + newline;
+                    title = !showSend ? send + "\r\n" + newline :
+                        TextRenderer.MeasureText(combined, _composerTitle.Font).Width <= titleWidth ? combined : newline;
+                }
+                _composerTitle.Font = TextRenderer.MeasureText(title, _sessionCaption.Font).Width <= titleWidth
+                    ? _sessionCaption.Font : _ctxInfo.Font;
+                _composeHeader.Height = Math.Max(px(compact ? 25 : 32),
+                    TextRenderer.MeasureText(title, _composerTitle.Font).Height + px(3));
+                _composerFooter.Height = px(compact ? 32 : 48);
+                _composer.Height = _composer.Padding.Vertical + _composeHeader.Height + _composerFooter.Height +
+                    Math.Max(px(compact ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
                 _composerTitle.Text = title;
-                return;
+                _ctxInfo.Text = footer;
+                _composerTitle.SetBounds(0, 0, titleWidth, _composeHeader.Height);
+                _ctxInfo.SetBounds(left, _composerFooter.Padding.Top, gap, _composerFooter.Height - _composerFooter.Padding.Top);
             }
-            bool showSend = TextRenderer.MeasureText(send, _ctxInfo.Font).Width <= space;
-            _ctxInfo.Text = showSend ? send : "";
-            string hint = showSend ? newline : both;
-            string combined = title + " · " + hint;
-            _composerTitle.Text = TextRenderer.MeasureText(combined, _composerTitle.Font).Width <= _composerTitle.Width ? combined : hint;
+            finally { _fittingComposer = false; }
         }
 
         private void RefreshEmptyConversation()
@@ -706,7 +758,7 @@ namespace DeskBox.UI.Views
             var menu = MenuBuilder.Create(Palette);
             var history = MenuBuilder.Item(_sessionHost.Visible ? "折叠会话侧栏" : "展开会话侧栏", ToggleReferenceHistory);
             var context = MenuBuilder.Item(_showContext ? "折叠工程上下文" : "展开工程上下文", delegate
-            { _showContext = !_showContext; _paramsOpen = false; _params.Hide(); SizeReferencePanels(); RefreshEngineeringContext(); FocusInput(); });
+            { _showContext = !_showContext; SetReferenceOptions(false); FocusInput(); });
             menu.Items.AddRange(new ToolStripItem[] { history, context });
             menu.Closed += delegate { BeginInvoke(new Action(menu.Dispose)); };
             menu.Show(anchor, new Point(0, anchor.Height));
@@ -716,31 +768,31 @@ namespace DeskBox.UI.Views
         {
             _showHistory = !_sessionHost.Visible;
             if (_showHistory == true && Body.ClientSize.Width < TiaWorkbenchStyle.Pixels(this, 760))
-            {
-                _paramsOpen = false;
-                _params.Hide();
-                _receipt.Show();
-            }
-            SizeReferencePanels();
+                SetReferenceOptions(false);
+            else SizeReferencePanels();
             if (_sessionHost.Visible) _sessionSearch.Inner.Focus();
             else FocusInput();
         }
 
-        public void ToggleReferenceOptions()
+        internal event Action<bool> ReferenceOptionsChanged;
+
+        public void ToggleReferenceOptions() { SetReferenceOptions(!_paramsOpen); }
+
+        private void SetReferenceOptions(bool open)
         {
-            _paramsOpen = !_paramsOpen;
-            _params.Visible = _paramsOpen;
-            _receipt.Visible = !_paramsOpen;
+            _paramsOpen = open;
+            _params.Visible = open;
+            _receipt.Visible = !open;
             SizeReferencePanels();
             RefreshEngineeringContext();
+            var changed = ReferenceOptionsChanged;
+            if (changed != null) changed(open);
         }
 
-        internal bool ReferenceOptionsOpen { get { return _paramsOpen; } }
-
-        private void AddPromptButton(Panel host, string title, string prompt, int x, int y)
+        private void AddPromptButton(Panel host, string title, string prompt)
         {
-            var b = new DarkButton(title) { Left = x, Top = y, Width = 100, Height = 28 };
-            b.Click += delegate { _input.Text = prompt + "\r\n\r\n"; FocusInput(); };
+            var b = new DarkButton(title) { Palette = Palette };
+            b.Click += delegate { _input.Inner.SelectedText = prompt + "\r\n\r\n"; FocusInput(); };
             host.Controls.Add(b);
         }
 
