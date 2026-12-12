@@ -472,7 +472,8 @@ namespace DeskBox.UI.Views
                 bool compact = Body.ClientSize.Height < TiaWorkbenchStyle.Pixels(this, 440);
                 _referenceContext.Height = ReadoutHeight(_referenceContext, 3, compact ? 3 : 5);
                 _modelStatus.Height = ReadoutHeight(_modelStatus, 1, compact ? 1 : 2);
-                _referenceStatusBar.Height = _modelStatus.Height + ReadoutHeight(_referenceStatus, 1, 2);
+                int statusLines = Body.ClientSize.Height < TiaWorkbenchStyle.Pixels(this, 280) ? 1 : 2;
+                _referenceStatusBar.Height = _modelStatus.Height + ReadoutHeight(_referenceStatus, 1, statusLines);
             }
             finally { _sizingReadouts = false; }
         }
@@ -505,6 +506,8 @@ namespace DeskBox.UI.Views
             _sessionHost.Visible = _historyDivider.Visible = showHistory;
             _referenceRight.Visible = _contextDivider.Visible = showContext;
             _sessionHost.Padding = new Padding(px(8));
+            _sessionSearch.Placeholder = _sessionSearch.FitsPlaceholder("搜索历史会话", _sessionHost.DisplayRectangle.Width)
+                ? "搜索历史会话" : "搜索会话";
             _referenceRight.Padding = new Padding(rightPadding);
             _chatCenter.Padding = new Padding(centerInset, 0, centerInset, 0);
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
@@ -633,7 +636,8 @@ namespace DeskBox.UI.Views
                     actions[i].Width = tight ? minimum[i] : Math.Max(px(88), minimum[i]);
 
                 const string send = "Enter 发送", both = send + " · " + NewLineHint;
-                string title = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0 ? "输入工程问题" : "工程问题";
+                bool empty = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0;
+                string title = empty ? "输入工程问题" : "工程问题";
                 int left = _referenceAttach.Width + _referenceModel.Width;
                 int gap = Math.Max(0, width - left - _btnSend.Width);
                 int space = gap - _ctxInfo.Padding.Horizontal;
@@ -652,8 +656,15 @@ namespace DeskBox.UI.Views
                 _composeHeader.Height = Math.Max(px(compact ? 25 : 32),
                     TextRenderer.MeasureText(title, _composerTitle.Font).Height + px(3));
                 _composerFooter.Height = px(compact ? 32 : 48);
-                _composer.Height = _composer.Padding.Vertical + _composeHeader.Height + _composerFooter.Height +
-                    Math.Max(px(compact ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
+                int chrome = _composer.Padding.Vertical + _composeHeader.Height + _composerFooter.Height;
+                int editor = Math.Max(px(compact ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
+                if (!empty && compact && _referenceStatusBar != null)
+                {
+                    // Reserve a complete reply line and its author before giving a third row to the editor.
+                    int room = _chatCenter.DisplayRectangle.Height - _referenceStatusBar.Height - chrome;
+                    if (room - editor < _board.SingleLineReplyHeight) editor = _input.Inner.Font.Height * 2 + 14;
+                }
+                _composer.Height = chrome + editor;
                 _composerTitle.Text = title;
                 _ctxInfo.Text = footer;
                 _composerTitle.SetBounds(0, 0, titleWidth, _composeHeader.Height);
@@ -1237,6 +1248,14 @@ namespace DeskBox.UI.Views
 
             private int MaxScroll { get { return Math.Max(0, _contentH - Height); } }
 
+            internal int SingleLineReplyHeight
+            {
+                get { return ReadingFont.Height + DetailFont.Height + Pixels(24) + 10; }
+            }
+
+            // Leave a line in common so even a line straddling a page edge can be read in full.
+            private int PageDistance { get { return Math.Max(1, Height - ReadingFont.Height - Pixels(8)); } }
+
             public void ScrollToEnd()
             {
                 _scroll = MaxScroll;
@@ -1256,7 +1275,8 @@ namespace DeskBox.UI.Views
             protected override void OnMouseWheel(MouseEventArgs e)
             {
                 base.OnMouseWheel(e);
-                _scroll = Math.Max(0, Math.Min(MaxScroll, _scroll - e.Delta));
+                int movement = Math.Max(-PageDistance, Math.Min(PageDistance, e.Delta));
+                _scroll = Math.Max(0, Math.Min(MaxScroll, _scroll - movement));
                 Invalidate();
             }
 
@@ -1277,8 +1297,8 @@ namespace DeskBox.UI.Views
                         break;
                     case Keys.Home: _scroll = 0; break;
                     case Keys.End: _scroll = MaxScroll; break;
-                    case Keys.PageUp: _scroll = Math.Max(0, _scroll - Height); break;
-                    case Keys.PageDown: _scroll = Math.Min(MaxScroll, _scroll + Height); break;
+                    case Keys.PageUp: _scroll = Math.Max(0, _scroll - PageDistance); break;
+                    case Keys.PageDown: _scroll = Math.Min(MaxScroll, _scroll + PageDistance); break;
                     default: base.OnKeyDown(e); return;
                 }
                 e.Handled = e.SuppressKeyPress = true;
@@ -1483,15 +1503,19 @@ namespace DeskBox.UI.Views
                             ty += lineHeight;
                         }
                 }
-                if (m.Streaming && _cursorOn)
-                    using (var cursor = new SolidBrush(_p.Accent))
-                        g.DrawString("▍", DetailFont, cursor, rect.Right - Pixels(24), y + Pixels(8));
-
                 int footerY = rect.Bottom - lineHeight - Pixels(5);
                 var copyRect = new Rectangle(rect.Right - Pixels(52), footerY, Pixels(44), lineHeight);
                 var speaker = (isUser ? "你" : string.IsNullOrEmpty(m.SpeakerName) ? "AI&SI" : m.SpeakerName) +
                     (m.Interrupted ? " · 已打断" : "");
-                var speakerBounds = new Rectangle(x + bodyInset, footerY, Math.Max(1, copyRect.Left - x - bodyInset), lineHeight);
+                int speakerX = x + bodyInset;
+                if (m.Streaming)
+                {
+                    if (_cursorOn)
+                        using (var cursor = new SolidBrush(_p.Accent))
+                            g.FillRectangle(cursor, speakerX, footerY + Pixels(3), Pixels(3), lineHeight - Pixels(6));
+                    speakerX += Pixels(8);
+                }
+                var speakerBounds = new Rectangle(speakerX, footerY, Math.Max(1, copyRect.Left - speakerX), lineHeight);
                 TextRenderer.DrawText(g, speaker, DetailFont, speakerBounds, _p.TextDim,
                     TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 if (_hoverCopyId == m.Id)

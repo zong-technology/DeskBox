@@ -189,9 +189,16 @@ namespace DeskBox.UI
                 _tb.TextLength == 0 && !string.IsNullOrEmpty(_placeholder); }
         }
 
+        // The empty input still needs room for the text cursor and both insets.
+        private const int CueInsets = 35;
+        internal bool FitsPlaceholder(string text, int width)
+        {
+            return TextRenderer.MeasureText(text, _tb.Font).Width <= width - CueInsets;
+        }
+
         private int DrawnPlaceholderWidth
         {
-            get { return Math.Max(0, Math.Min(Width - 35,
+            get { return Math.Max(0, Math.Min(Width - CueInsets,
                 TextRenderer.MeasureText(_placeholder, _tb.Font).Width + 6)); }
         }
 

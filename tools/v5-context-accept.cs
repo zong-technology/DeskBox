@@ -884,6 +884,11 @@ public static class V5ContextAcceptance
             Check(!panel.Visible && options.Text == "会话设置" && Find(workspace, "ai-history-pane").Visible,
                 "compact history restores the correct settings action");
             CaptureWindow(form, Path.Combine(output, "agent-history-compact-dpi" + dpi + ".png"));
+            var search = Descendants(Find(workspace, "ai-history-pane")).OfType<DarkInput>().Single();
+            Check(search.Inner.Focused && search.Placeholder.Contains("会话") &&
+                search.Inner.Left - 10 >= TextRenderer.MeasureText(search.Placeholder, search.Inner.Font).Width &&
+                search.Inner.Right <= search.ClientSize.Width,
+                "history search prompt and caret fit together without truncation");
             VerifyComposerActions(workspace, 800, marker);
             Press(history, Keys.Enter);
             Press(options, Keys.Enter);
@@ -920,6 +925,15 @@ public static class V5ContextAcceptance
         Check(visible == boundary && board.Visible && viewport.Height > 0 && !boundary.IntersectsWith(viewport),
             "whole composer is on screen and separate from conversation at " + width +
             " composer " + boundary + " visible " + visible + " conversation " + viewport);
+        var last = ((System.Collections.IEnumerable)Field(board, "_bubbles")).Cast<object>().Last();
+        var bounds = (Rectangle)last.GetType().GetField("Rect").GetValue(last);
+        var message = (ChatMessage)last.GetType().GetField("Message").GetValue(last);
+        var bodyFont = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.BodySm, FontStyle.Regular);
+        var bylineFont = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
+        int lastLine = bounds.Bottom - Dpi.D(board, 24) - bylineFont.Height - 3 - 4 - bodyFont.Height - 3 + Dpi.D(board, 10);
+        Check(message.Role == "assistant" && lastLine >= 0 && bounds.Bottom <= board.ClientSize.Height &&
+            editor.ClientSize.Height >= editor.Font.Height * 2, "reply ending and author are fully visible above a multiline draft at " +
+            width + " line " + lastLine + ", reply " + bounds + ", board " + board.ClientRectangle);
         var areas = controls.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
         string hints = string.Join(" ", controls.OfType<Label>().Select(label => label.Text));
         Check(editor.Text == draft && controls.All(item => item.Visible) && areas.All(boundary.Contains) &&
@@ -987,6 +1001,14 @@ public static class V5ContextAcceptance
                 !bounds.IntersectsWith((Rectangle)item.GetType().GetField("Rect").GetValue(item))),
                 "the final attachment line is visible above the next bubble without overlap");
             CaptureWindow(form, Path.Combine(output, "agent-long-receipt-dpi" + dpi + ".png"));
+            int end = (int)Field(board, "_scroll");
+            Press(board, Keys.PageUp);
+            Pump();
+            int page = end - (int)Field(board, "_scroll");
+            Press(board, Keys.PageDown);
+            Pump();
+            Check(page > 0 && page <= board.ClientSize.Height - lineHeight && (int)Field(board, "_scroll") == end,
+                "paging overlaps by a readable line and returns to the last receipt row");
             Press(board, Keys.Enter);
             Pump();
             Check(!((HashSet<string>)Field(board, "_expandedTools")).Contains(source.Id), "keyboard collapses the same long result");
