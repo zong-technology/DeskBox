@@ -1167,6 +1167,8 @@ public static class V5ContextAcceptance
                 form.Bounds = new Rectangle(Point.Empty, size);
                 tabs.SelectedIndex = 2;
                 Pump();
+                var viewport = (Panel)Find(tabs.SelectedTab, "tia-asset-viewport");
+                viewport.AutoScrollPosition = Point.Empty;
                 var slot = Descendants((Control)Field(view, "rack")).OfType<Button>().Single();
                 Check(slot.Text.EndsWith(module) && !slot.AutoEllipsis && slot.Width >= TextRenderer.MeasureText(module, slot.Font).Width &&
                     slot.Height >= 2 * slot.Font.Height, "rack slot fits the complete imported module name at " + size);
@@ -1177,18 +1179,30 @@ public static class V5ContextAcceptance
                     "rack selection keeps the full name and source details at " + size);
                 CheckAssetColumns(hardware, size);
                 CaptureWindow(form, Path.Combine(output, "plc-rack-" + size.Width + "-dpi" + dpi + ".png"));
+                ReadAssetDetail(viewport, (RichTextBox)Field(view, "hardware"), Path.GetFileName(source), size);
+                CaptureWindow(form, Path.Combine(output, "plc-rack-details-" + size.Width + "-dpi" + dpi + ".png"));
                 tabs.SelectedIndex = 3;
                 Pump();
+                viewport = (Panel)Find(tabs.SelectedTab, "tia-asset-viewport");
+                viewport.AutoScrollPosition = Point.Empty;
                 CheckAssetColumns(network, size);
-                var nodes = Descendants(Find(view, "tia-topology-canvas")).OfType<DarkButton>().ToArray();
+                var canvas = Find(view, "tia-topology-canvas");
+                var nodes = Descendants(canvas).OfType<DarkButton>().ToArray();
                 Check(nodes.Length == 2 && nodes.All(node => node.Width >= TextRenderer.MeasureText(node.Text, node.Font).Width) &&
                     !nodes[0].Bounds.IntersectsWith(nodes[1].Bounds), "topology nodes fit endpoint names without overlap at " + size);
+                var first = nodes.Single(node => node.Text == port);
+                var bounds = first.RectangleToScreen(first.ClientRectangle);
+                Check(canvas.RectangleToScreen(canvas.ClientRectangle).Contains(bounds) &&
+                    viewport.RectangleToScreen(viewport.ClientRectangle).Contains(bounds),
+                    "the long endpoint is fully visible inside the actual canvas and viewport at " + size);
                 network.Items[0].Selected = true;
                 Pump();
                 Check(network.Items[0].SubItems[1].Text.EndsWith(port) &&
                     ((RichTextBox)Field(view, "topology")).Text.Contains(module + " / " + port),
                     "selecting a connection shows the complete endpoint path at " + size);
                 CaptureWindow(form, Path.Combine(output, "plc-topology-" + size.Width + "-dpi" + dpi + ".png"));
+                ReadAssetDetail(viewport, (RichTextBox)Field(view, "topology"), port, size);
+                CaptureWindow(form, Path.Combine(output, "plc-topology-details-" + size.Width + "-dpi" + dpi + ".png"));
             }
         }
         catch
@@ -1197,6 +1211,23 @@ public static class V5ContextAcceptance
             throw;
         }
         finally { form.Bounds = previous; Pump(); }
+    }
+
+    private static void ReadAssetDetail(Panel viewport, RichTextBox box, string expected, Size size)
+    {
+        int index = box.Text.IndexOf(expected, StringComparison.Ordinal);
+        if (index < 0) throw new InvalidOperationException("Missing asset detail: " + expected);
+        int last = index + expected.Length - 1;
+        box.Select(last, 1);
+        box.ScrollToCaret();
+        Pump();
+        var point = viewport.PointToClient(box.PointToScreen(box.GetPositionFromCharIndex(last)));
+        viewport.AutoScrollPosition = new Point(0, Math.Max(0, point.Y - viewport.AutoScrollPosition.Y - viewport.ClientSize.Height / 2));
+        Pump();
+        var cell = box.RectangleToScreen(new Rectangle(box.GetPositionFromCharIndex(last), new Size(1, box.Font.Height)));
+        Check(box.WordWrap && box.RectangleToScreen(box.ClientRectangle).Contains(cell) &&
+            viewport.RectangleToScreen(viewport.ClientRectangle).Contains(cell),
+            box.AccessibleName + " scrolls to the last character inside the visible detail area at " + size);
     }
 
     private static void CheckAssetColumns(ListView list, Size size)

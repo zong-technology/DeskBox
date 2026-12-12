@@ -344,11 +344,11 @@ namespace DeskBox.UI.Views
             return ScrollAssetPanel(panel);
         }
 
-        private Control ScrollAssetPanel(TableLayoutPanel panel)
+        private Panel ScrollAssetPanel(TableLayoutPanel panel)
         {
             // Keep the lower list or endpoint details reachable below the rack
             // even when the output pane leaves less than one row of space.
-            var viewport = new Panel { Dock = DockStyle.Fill, AutoScroll = true,
+            var viewport = new Panel { Name = "tia-asset-viewport", Dock = DockStyle.Fill, AutoScroll = true,
                 AutoScrollMinSize = new Size(0, TiaWorkbenchStyle.Pixels(this, 290)) };
             viewport.Controls.Add(panel);
             return viewport;
@@ -426,21 +426,41 @@ namespace DeskBox.UI.Views
                 Button("恢复 100%", () => topologyCanvas.ResetZoom(), false) });
             var canvas = new Panel { Dock = DockStyle.Fill };
             canvas.Controls.AddRange(new Control[] { topologyCanvas, zoom });
-            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+            var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3 };
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
-            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 62));
-            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 38));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 56));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 0));
+            panel.RowStyles.Add(new RowStyle(SizeType.Percent, 44));
+            var links = WithHeading("连接清单", networkLinks);
             panel.Controls.Add(canvas, 0, 0);
-            panel.Controls.Add(WithHeading("连接清单", networkLinks), 1, 0);
+            panel.Controls.Add(links, 1, 0);
             var details = WithHeading("连接与端点详情", topology);
             diagram.Dock = DockStyle.Bottom;
             diagram.Height = TiaWorkbenchStyle.Pixels(this, 34);
             details.Controls.Add(diagram);
-            panel.Controls.Add(details, 0, 1);
+            panel.Controls.Add(details, 0, 2);
             panel.SetColumnSpan(details, 2);
             topology.Text = "载入包含端点和连线的 CAx AML，可在画布或清单中定位设备。";
-            return ScrollAssetPanel(panel);
+            var viewport = ScrollAssetPanel(panel);
+            bool? stacked = null;
+            EventHandler fit = delegate
+            {
+                bool narrow = viewport.Width < TiaWorkbenchStyle.Pixels(this, 880);
+                if (stacked == narrow) return;
+                stacked = narrow;
+                panel.SuspendLayout();
+                panel.SetColumnSpan(canvas, narrow ? 2 : 1);
+                panel.SetCellPosition(links, narrow ? new TableLayoutPanelCellPosition(0, 1) : new TableLayoutPanelCellPosition(1, 0));
+                panel.SetColumnSpan(links, narrow ? 2 : 1);
+                panel.RowStyles[0].Height = narrow ? 32 : 56;
+                panel.RowStyles[1].Height = narrow ? 24 : 0;
+                viewport.AutoScrollMinSize = new Size(0, TiaWorkbenchStyle.Pixels(this, narrow ? 520 : 350));
+                panel.ResumeLayout(true);
+            };
+            viewport.SizeChanged += fit;
+            fit(viewport, EventArgs.Empty);
+            return viewport;
         }
 
         private void ShowNetworkEndpoint(DarkButton button, PlcObject endpoint)

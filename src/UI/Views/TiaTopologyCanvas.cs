@@ -81,18 +81,25 @@ namespace DeskBox.UI.Views
             int stepX = TiaWorkbenchStyle.Pixels(this, 162) * percent / 100;
             int stepY = TiaWorkbenchStyle.Pixels(this, 90) * percent / 100;
             int pad = TiaWorkbenchStyle.Pixels(this, 14);
-            foreach (var node in nodes.Values)
-                stepX = Math.Max(stepX, TextRenderer.MeasureText(node.Text, node.Font, Size.Empty,
-                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + 2 * pad);
-            int columns = Math.Max(1, Math.Min(3, (Width - pad - SystemInformation.VerticalScrollBarWidth) / stepX));
-            int index = 0;
+            int available = Width - SystemInformation.VerticalScrollBarWidth;
+            int x = pad, y = pad, column = 0, right = 0;
             drawing.SuspendLayout();
             foreach (var node in nodes.Values)
             {
-                node.SetBounds(pad + index % columns * stepX, pad + index / columns * stepY, stepX - pad, Math.Max(25, stepY * 2 / 3));
-                index++;
+                int width = Math.Max(stepX - pad, TextRenderer.MeasureText(node.Text, node.Font, Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + pad);
+                if (column == 3 || (column > 0 && x + width + pad > available))
+                {
+                    x = pad;
+                    y += stepY;
+                    column = 0;
+                }
+                node.SetBounds(x, y, width, Math.Max(25, stepY * 2 / 3));
+                x += width + pad;
+                right = Math.Max(right, x);
+                column++;
             }
-            drawing.Size = new Size(Math.Min(columns, nodes.Count) * stepX + pad, ((nodes.Count + columns - 1) / columns) * stepY + pad);
+            drawing.Size = new Size(right, y + stepY);
             AutoScrollMinSize = nodes.Count == 0 ? Size.Empty : drawing.Size;
             drawing.ResumeLayout();
             drawing.Invalidate();
