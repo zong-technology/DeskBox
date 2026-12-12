@@ -35,8 +35,7 @@ namespace DeskBox.UI
             stop.Click += delegate
             {
                 var item = runs.SelectedItem as AgentTask;
-                if (chat.TryCancelAgentTask(item)) ShowRecord();
-                else UpdateCurrentRun();
+                if (!chat.TryCancelAgentTask(item)) UpdateCurrentRun();
             };
             toolbar.Controls.AddRange(new Control[] { refresh, stop });
             status = new Label { Name = "agent-tasks-status", Dock = DockStyle.Top, AutoSize = true,
@@ -53,7 +52,7 @@ namespace DeskBox.UI
             runs.SelectedIndexChanged += delegate { ShowRecord(); };
             details = new TextBox { Dock = DockStyle.Fill, ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
                 WordWrap = true, AccessibleName = "所选任务的完整步骤和回执", Name = "agent-task-receipt" };
-            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.Panel1 };
+            var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
             split.Panel1.Controls.Add(runs);
             split.Panel2.Controls.Add(details);
             Controls.Add(split);
@@ -93,6 +92,7 @@ namespace DeskBox.UI
         private void OnTaskChanged()
         {
             if (!IsHandleCreated || IsDisposed) return;
+            if (!InvokeRequired) { UpdateCurrentRun(); return; }
             try { BeginInvoke(new Action(UpdateCurrentRun)); }
             catch (InvalidOperationException) { }
         }
@@ -104,15 +104,18 @@ namespace DeskBox.UI
             if (current == null) { Reload(); return; }
             var selected = runs.SelectedItem as AgentTask;
             int index = runs.Items.Cast<AgentTask>().ToList().FindIndex(task => task.Id == current.Id);
+            int firstVisible = runs.TopIndex;
             updating = true;
+            runs.BeginUpdate();
             try
             {
-                if (index < 0) runs.Items.Insert(0, current);
-                else runs.Items[index] = current;
-                if (selected == null) runs.SelectedIndex = 0;
-                else if (index < 0) SelectRun(selected.Id);
+                // A pending cancellation changes the formatted row without changing the stored task.
+                if (index >= 0) runs.Items.RemoveAt(index);
+                runs.Items.Insert(Math.Max(0, index), current);
+                SelectRun(selected == null ? current.Id : selected.Id);
+                if (firstVisible >= 0 && selected != null) runs.TopIndex = firstVisible + (index < 0 ? 1 : 0);
             }
-            finally { updating = false; }
+            finally { runs.EndUpdate(); updating = false; }
             ShowRecord();
         }
 

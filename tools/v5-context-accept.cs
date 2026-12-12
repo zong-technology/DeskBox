@@ -36,6 +36,8 @@ public static class V5ContextAcceptance
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr key, IntPtr data);
+    [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern IntPtr ReadListText(IntPtr window, uint message, IntPtr key, StringBuilder text);
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 
     [STAThread]
@@ -699,6 +701,18 @@ public static class V5ContextAcceptance
         if (captureRoutes) VerifyPrimaryRoutes(form, workspace, output, dpi);
     }
 
+    private static string SelectedHistoryText(ListBox list)
+    {
+        // Inspect the actual native row rather than re-running the formatter against the latest snapshot.
+        const uint getTextLength = 0x018a, getText = 0x0189;
+        var index = (IntPtr)list.SelectedIndex;
+        int length = SendMessage(list.Handle, getTextLength, index, IntPtr.Zero).ToInt32();
+        if (length < 0) return "";
+        var value = new StringBuilder(length + 1);
+        ReadListText(list.Handle, getText, index, value);
+        return value.ToString();
+    }
+
     private static void VerifyLiveAgentHistory(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)
     {
         var status = (TextBox)Find(workspace, "ai-conversation-status");
@@ -750,11 +764,15 @@ public static class V5ContextAcceptance
                     WaitFor(() => details.Text.Contains("正在请求取消") && status.Text.Contains("正在请求取消"), "shared pending state", true);
                     Check(!cancel.Enabled && !stop.Enabled && chat.Busy && !details.Text.Contains("已取消") &&
                         chat.ActiveTask.State == "running", "both stop actions wait for a real terminal receipt");
+                    Check(SelectedHistoryText(list).Contains("正在请求取消") && details.ClientRectangle.Contains(
+                        details.GetPositionFromCharIndex(details.TextLength - 1)),
+                        "the native history row and full last step stay visible while cancellation is pending");
                     CaptureWindow(panel, Path.Combine(output, "agent-stop-pending-dpi" + dpi + ".png"));
                     resume.Set();
                     WaitFor(() => !chat.Busy && details.Text.Contains("已取消") && status.Text.Contains("已取消"), "automatic history terminal update", true);
                     Check(details.Text.Contains(current) && details.Text.Contains("local.tool") && !cancel.Enabled &&
-                        ((AgentTask)list.SelectedItem).State == "cancelled" && receipt.Text.Contains(current) && !stop.Visible,
+                        SelectedHistoryText(list).Contains("已取消") && ((AgentTask)list.SelectedItem).State == "cancelled" &&
+                        receipt.Text.Contains(current) && !stop.Visible,
                         "both views receive the same terminal task without a refresh");
                     CaptureWindow(panel, Path.Combine(output, "agent-stop-receipt-dpi" + dpi + ".png"));
                 });
@@ -787,6 +805,18 @@ public static class V5ContextAcceptance
                 Check(model.ClientRectangle.Contains(model.GetPositionFromCharIndex(model.TextLength - 1)) &&
                     !model.Bounds.IntersectsWith(status.Bounds) && status.Parent.ClientRectangle.Contains(model.Bounds),
                     "the last model character is reachable without overlapping the run state at " + width);
+                var hints = new[] { Find(workspace, "ai-compose-title"), Find(workspace, "ai-compose-shortcuts") };
+                string hintText = string.Join(" ", hints.Select(label => label.Text));
+                Check(hintText.Contains("Enter 发送") && hintText.Contains("Shift+Enter 换行") &&
+                    hints.All(label => label.Text.Length == 0 || (label.Visible &&
+                        TextRenderer.MeasureText(label.Text, label.Font).Width + label.Padding.Horizontal <= label.ClientSize.Width)),
+                    "both composer shortcuts fit in full at " + width + " " +
+                    string.Join(", ", hints.Select(label => label.Text + " (" + label.Width + ")")));
+                var board = Find(workspace, "ai-message-board");
+                var last = ((System.Collections.IEnumerable)Field(board, "_bubbles")).Cast<object>().Last();
+                var bubble = (Rectangle)last.GetType().GetField("Rect").GetValue(last);
+                Check(board.ClientRectangle.Contains(bubble), "the cancellation reply fits below the model readout at " + width +
+                    " (bubble " + bubble + ", viewport " + board.ClientRectangle + ")");
                 if (width == 800) CaptureWindow(form, Path.Combine(output, "agent-model-compact-dpi" + dpi + ".png"));
             }
         }
@@ -805,7 +835,9 @@ public static class V5ContextAcceptance
     {
         var path = Path.Combine(a.Root, "R1 native attachment.txt");
         const string sourceLine = "Synthetic attachment evidence R1-AUTH-001";
-        File.WriteAllText(path, sourceLine + Environment.NewLine, new System.Text.UTF8Encoding(false));
+        const string lastLine = "第 180 行 · 末行可见";
+        File.WriteAllLines(path, new[] { sourceLine }.Concat(Enumerable.Range(2, 178).Select(i => "资料行 " + i))
+            .Concat(new[] { lastLine }), new UTF8Encoding(false));
         bool previous = store.Settings.AiFileAccess;
         try
         {
@@ -827,6 +859,32 @@ public static class V5ContextAcceptance
                 "the visible task state and ID refer to the verified attachment receipt", true);
             Check(!string.IsNullOrEmpty(source.AgentTaskId) && receipt.Visible, "active context shows a real persisted task identity");
             CaptureWindow(form, Path.Combine(output, "recovery-r1-ai-attachment-dpi" + dpi + ".png"));
+            Check(source.ToolResult == "succeeded" && source.Content.Contains(lastLine),
+                "the stored attachment tool message has its structured outcome and final input line");
+            var board = Find(workspace, "ai-message-board");
+            Check(board.Focus(), "keyboard focus reaches the conversation board");
+            Press(board, Keys.Enter);
+            Pump();
+            Press(board, Keys.End);
+            Pump();
+            var measurements = (System.Collections.IDictionary)Field(board, "_measurements");
+            var layout = measurements[source.Id];
+            var lines = (List<string>)layout.GetType().GetField("ToolLines").GetValue(layout);
+            int row = lines.FindIndex(line => line.Contains(lastLine));
+            Check(row > 140 && lines[0].Contains("已完成"), "keyboard expansion preserves the real result beyond the former 140-line cut");
+            var bubbles = ((System.Collections.IEnumerable)Field(board, "_bubbles")).Cast<object>().ToList();
+            var tool = bubbles.Single(item => ((ChatMessage)item.GetType().GetField("Message").GetValue(item)).Id == source.Id);
+            var bounds = (Rectangle)tool.GetType().GetField("Rect").GetValue(tool);
+            int padding = (int)Math.Round(7 * dpi / 96d);
+            int lineHeight = (int)Math.Round((bounds.Height - 2 * padding) / (double)lines.Count);
+            int top = bounds.Top + padding + lineHeight * row;
+            Check(top >= 0 && top + lineHeight <= board.ClientSize.Height && bubbles.Where(item => item != tool).All(item =>
+                !bounds.IntersectsWith((Rectangle)item.GetType().GetField("Rect").GetValue(item))),
+                "the final attachment line is visible above the next bubble without overlap");
+            CaptureWindow(form, Path.Combine(output, "agent-long-receipt-dpi" + dpi + ".png"));
+            Press(board, Keys.Enter);
+            Pump();
+            Check(!((HashSet<string>)Field(board, "_expandedTools")).Contains(source.Id), "keyboard collapses the same long result");
         }
         finally
         {

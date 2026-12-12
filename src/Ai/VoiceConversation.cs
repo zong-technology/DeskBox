@@ -50,7 +50,13 @@ namespace DeskBox.Ai
         internal void Tool(string name,string result)
         {
             if(history==null)return;
-            var message=NewMessage("tool");message.ToolName=name;message.Content=(result.StartsWith("{\"ok\":true",StringComparison.Ordinal) ? "✅ " : "❌ ")+result;
+            var message=NewMessage("tool");
+            message.ToolName=name;
+            var response = Core.Json.FromJson<Dictionary<string, object>>(result);
+            object ok;
+            if (response != null && response.TryGetValue("ok", out ok) && ok is bool)
+                message.ToolResult = (bool)ok ? "succeeded" : "failed";
+            message.Content = (message.ToolResult == "succeeded" ? "✅ " : message.ToolResult == "failed" ? "❌ " : "") + result;
             message.Streaming=false;Put(message);Flush(true);
         }
 
@@ -73,7 +79,7 @@ namespace DeskBox.Ai
             if(Session==null)Session=history.BeginVoiceSession(profile);
             // Store snapshots so a background chat save never sees a partially updated message.
             history.RecordVoiceMessage(Session,new ChatMessage {Id=message.Id,Role=message.Role,Content=message.Content,Ts=message.Ts,
-                Streaming=message.Streaming,Interrupted=message.Interrupted,SpeakerName=message.SpeakerName,ToolName=message.ToolName});
+                Streaming=message.Streaming,Interrupted=message.Interrupted,SpeakerName=message.SpeakerName,ToolName=message.ToolName,ToolResult=message.ToolResult});
             dirty=true;
         }
         internal void Flush(bool force)

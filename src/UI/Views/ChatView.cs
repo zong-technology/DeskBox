@@ -339,7 +339,8 @@ namespace DeskBox.UI.Views
             _btnSend.Dock = DockStyle.Right;
             _btnSend.TabIndex = 2;
             _ctxInfo.AutoSize = false;
-            _ctxInfo.AutoEllipsis = true;
+            _ctxInfo.Name = "ai-compose-shortcuts";
+            _ctxInfo.AutoEllipsis = false;
             _ctxInfo.Dock = DockStyle.Fill;
             _ctxInfo.BackColor = Palette.CardBg;
             _ctxInfo.ForeColor = Palette.TextDim;
@@ -348,6 +349,8 @@ namespace DeskBox.UI.Views
             _ctxInfo.Text = "Enter 发送 · Shift+Enter 换行";
             _composerFooter.Controls.Clear();
             _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
+            _ctxInfo.Resize += delegate { FitComposerHints(); };
+            _composerTitle.Resize += delegate { FitComposerHints(); };
             _input.TabIndex = 1;
             _composerFooter.TabIndex = 2;
 
@@ -581,12 +584,31 @@ namespace DeskBox.UI.Views
             if (_receipt.Text != text) _receipt.Text = text;
         }
 
+        private void FitComposerHints()
+        {
+            if (_composerTitle == null) return;
+            const string send = "Enter 发送", newline = "Shift+Enter 换行", both = send + " · " + newline;
+            string title = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0 ? "输入工程问题" : "工程问题";
+            int space = _ctxInfo.ClientSize.Width - _ctxInfo.Padding.Horizontal;
+            if (TextRenderer.MeasureText(both, _ctxInfo.Font).Width <= space)
+            {
+                _ctxInfo.Text = both;
+                _composerTitle.Text = title;
+                return;
+            }
+            bool showSend = TextRenderer.MeasureText(send, _ctxInfo.Font).Width <= space;
+            _ctxInfo.Text = showSend ? send : "";
+            string hint = showSend ? newline : both;
+            string combined = title + " · " + hint;
+            _composerTitle.Text = TextRenderer.MeasureText(combined, _composerTitle.Font).Width <= _composerTitle.Width ? combined : hint;
+        }
+
         private void RefreshEmptyConversation()
         {
             if (_composerTitle == null) return;
             var session = _chat == null ? null : _chat.Current;
             bool empty = session == null || session.Messages.Count == 0;
-            _composerTitle.Text = empty ? "输入工程问题" : "工程问题";
+            FitComposerHints();
             _composer.Dock = empty ? DockStyle.Top : DockStyle.Bottom;
             _board.Visible = !empty;
         }
@@ -1073,7 +1095,12 @@ namespace DeskBox.UI.Views
             private readonly List<Bubble> _bubbles = new List<Bubble>();
             private readonly HashSet<string> _expandedTools = new HashSet<string>();
             private readonly Dictionary<string, Measurement> _measurements = new Dictionary<string, Measurement>();
-            private class Measurement { public string Content, Error; public int Height; }
+            private class Measurement
+            {
+                public string Content, Error, ToolName, ToolResult;
+                public int Height, HeaderLines;
+                public List<string> ToolLines;
+            }
             private int _scroll;
             private int _contentH;
             private int _lastHeight;
@@ -1105,6 +1132,7 @@ namespace DeskBox.UI.Views
                 bool follow = _scroll >= MaxScroll - 3;
                 var ids = new HashSet<string>((list ?? new List<ChatMessage>()).Select(x => x.Id));
                 foreach (var id in _measurements.Keys.Where(x => !ids.Contains(x)).ToArray()) _measurements.Remove(id);
+                _expandedTools.IntersectWith(ids);
                 _messages.Clear();
                 if (list != null) _messages.AddRange(list);
                 Rebuild();
@@ -1176,13 +1204,18 @@ namespace DeskBox.UI.Views
             protected override bool IsInputKey(Keys keyData)
             {
                 var key = keyData & Keys.KeyCode;
-                return key == Keys.PageUp || key == Keys.PageDown || key == Keys.Home || key == Keys.End || base.IsInputKey(keyData);
+                return key == Keys.PageUp || key == Keys.PageDown || key == Keys.Home || key == Keys.End ||
+                    key == Keys.Enter || base.IsInputKey(keyData);
             }
 
             protected override void OnKeyDown(KeyEventArgs e)
             {
                 switch (e.KeyCode)
                 {
+                    case Keys.Enter:
+                        var tool = _bubbles.LastOrDefault(item => item.Message.Role == "tool");
+                        if (tool != null) ToggleTool(tool);
+                        break;
                     case Keys.Home: _scroll = 0; break;
                     case Keys.End: _scroll = MaxScroll; break;
                     case Keys.PageUp: _scroll = Math.Max(0, _scroll - Height); break;
@@ -1208,6 +1241,17 @@ namespace DeskBox.UI.Views
                 Invalidate();
             }
 
+            private void ToggleTool(Bubble bubble)
+            {
+                string id = bubble.Message.Id;
+                if (!_expandedTools.Add(id)) _expandedTools.Remove(id);
+                _measurements.Remove(id);
+                int top = bubble.Rect.Top + _scroll;
+                Rebuild();
+                _scroll = Math.Min(MaxScroll, Math.Min(_scroll, top));
+                Invalidate();
+            }
+
             protected override void OnMouseUp(MouseEventArgs e)
             {
                 base.OnMouseUp(e);
@@ -1215,8 +1259,8 @@ namespace DeskBox.UI.Views
                 {
                     if (b.Message.Role == "tool" && b.Rect.Contains(e.Location))
                     {
-                        if (!_expandedTools.Add(b.Message.Id)) _expandedTools.Remove(b.Message.Id);
-                        _measurements.Remove(b.Message.Id); Rebuild(); _scroll=Math.Min(_scroll,MaxScroll); Invalidate();return;
+                        ToggleTool(b);
+                        return;
                     }
                     if (b.CopyRect.Contains(e.Location) && !string.IsNullOrEmpty(b.Message.Content))
                     {
@@ -1287,10 +1331,13 @@ namespace DeskBox.UI.Views
             private int Measure(Graphics g, ChatMessage m)
             {
                 Measurement cached;
-                if (_measurements.TryGetValue(m.Id, out cached) && ReferenceEquals(cached.Content, m.Content) && cached.Error == m.Error) return cached.Height;
-                int height = MeasureCore(g, m);
-                _measurements[m.Id] = new Measurement { Content = m.Content, Error = m.Error, Height = height };
-                return height;
+                if (_measurements.TryGetValue(m.Id, out cached) && ReferenceEquals(cached.Content, m.Content) &&
+                    cached.Error == m.Error && cached.ToolName == m.ToolName && cached.ToolResult == m.ToolResult) return cached.Height;
+                var measured = new Measurement { Content = m.Content, Error = m.Error, ToolName = m.ToolName, ToolResult = m.ToolResult };
+                if (m.Role == "tool") MeasureTool(g, m, measured);
+                else measured.Height = MeasureCore(g, m);
+                _measurements[m.Id] = measured;
+                return measured.Height;
             }
 
             private int BubbleWidth(ChatMessage message)
@@ -1307,13 +1354,11 @@ namespace DeskBox.UI.Views
 
             private int MeasureCore(Graphics g, ChatMessage m)
             {
-                if (m.Role == "tool")
-                    return Pixels(58) + (_expandedTools.Contains(m.Id) ? ToolLines(g, m).Count * MarkdownLite.LineHeight(g, DetailFont) : 0);
                 int contentWidth = BubbleWidth(m) - Pixels(28);
                 int height = MessageBlocks(m).Sum(block => MarkdownLite.MeasureBlock(g, block, ReadingFont, contentWidth));
-                if (string.IsNullOrEmpty(m.Content)) height = MarkdownLite.LineHeight(g, ReadingFont);
+                if (string.IsNullOrEmpty(m.Content) && string.IsNullOrEmpty(m.Error)) height = MarkdownLite.LineHeight(g, ReadingFont);
                 if (!string.IsNullOrEmpty(m.Error))
-                    height += Pixels(4) + MarkdownLite.Wrap(g, m.Error, DetailFont, contentWidth).Count * MarkdownLite.LineHeight(g, DetailFont);
+                    height += (height > 0 ? Pixels(4) : 0) + MarkdownLite.Wrap(g, m.Error, DetailFont, contentWidth).Count * MarkdownLite.LineHeight(g, DetailFont);
                 return height + Pixels(24) + MarkdownLite.LineHeight(g, DetailFont);
             }
 
@@ -1324,10 +1369,27 @@ namespace DeskBox.UI.Views
                     "操作请求 · 结果见工具卡片", RegexOptions.IgnoreCase) : content);
             }
 
-            private List<string> ToolLines(Graphics g, ChatMessage message)
+            private void MeasureTool(Graphics g, ChatMessage message, Measurement measured)
             {
-                return MarkdownLite.Wrap(g, (message.Content ?? "").Replace("\r\n", "\n"), DetailFont,
-                    BubbleWidth(message) - Pixels(28)).Take(140).ToList();
+                bool expanded = _expandedTools.Contains(message.Id);
+                int width = Math.Max(1, BubbleWidth(message) - Pixels(28));
+                string outcome;
+                switch (message.ToolResult)
+                {
+                    case "succeeded": outcome = "已完成"; break;
+                    case "failed": outcome = "未完成"; break;
+                    case "cancelled": outcome = "已取消"; break;
+                    case "mcp_unknown": outcome = "远端结果未知"; break;
+                    default: outcome = "历史记录"; break;
+                }
+                string title = (expanded ? "▾ " : "▸ ") + (message.ToolName ?? "工具") + " · " + outcome;
+                var lines = MarkdownLite.Wrap(g, title, DetailFont, width);
+                measured.HeaderLines = lines.Count;
+                lines.AddRange(MarkdownLite.Wrap(g, expanded ? "点击或按回车收起详情" : "点击或按回车查看详情", DetailFont, width));
+                if (expanded)
+                    lines.AddRange(MarkdownLite.Wrap(g, (message.Content ?? "").Replace("\r\n", "\n"), DetailFont, width));
+                measured.ToolLines = lines;
+                measured.Height = Pixels(14) + lines.Count * MarkdownLite.LineHeight(g, DetailFont);
             }
 
             private int DrawMessage(Graphics g, ChatMessage m, int y)
@@ -1354,7 +1416,7 @@ namespace DeskBox.UI.Views
                     ty += MarkdownLite.DrawBlock(g, block, ReadingFont, rect.X + bodyInset, ty, bodyWidth, _p);
                 if (!string.IsNullOrEmpty(m.Error))
                 {
-                    ty += Pixels(4);
+                    if (ty > y + Pixels(10)) ty += Pixels(4);
                     using (var brush = new SolidBrush(TiaWorkbenchStyle.Error(_p)))
                         foreach (var line in MarkdownLite.Wrap(g, m.Error, DetailFont, bodyWidth))
                         {
@@ -1384,32 +1446,30 @@ namespace DeskBox.UI.Views
             private int DrawToolCard(Graphics g, ChatMessage m, int y)
             {
                 int w = BubbleWidth(m);
-                bool ok = (m.Content ?? "").StartsWith("✅");
-                var accent = ok ? TiaWorkbenchStyle.Success(_p) : TiaWorkbenchStyle.Error(_p);
+                var accent = m.ToolResult == "succeeded" ? TiaWorkbenchStyle.Success(_p) :
+                    m.ToolResult == "failed" || m.ToolResult == "mcp_unknown" ? TiaWorkbenchStyle.Error(_p) : _p.Text;
                 int h = Measure(g, m);
+                var measured = _measurements[m.Id];
                 int lineHeight = MarkdownLite.LineHeight(g, DetailFont);
                 var rect = new Rectangle(Pixels(20), y, w, h);
-                Palette.FillRounded(g, _p.HeaderBg, rect, DesignTokens.RadiusMedium);
-                Palette.DrawRounded(g, accent, rect, DesignTokens.RadiusMedium, 1f);
+                // Long receipts can exceed a GDI path's usable extent. Only paint the visible rows.
+                int margin = Pixels(24);
+                var surface = Rectangle.FromLTRB(rect.Left, Math.Max(-margin, rect.Top), rect.Right, Math.Min(Height + margin, rect.Bottom));
+                Palette.FillRounded(g, _p.HeaderBg, surface, DesignTokens.RadiusMedium);
+                Palette.DrawRounded(g, accent, surface, DesignTokens.RadiusMedium, 1f);
                 using (var bar = new SolidBrush(accent))
-                    g.FillRectangle(bar, rect.X, rect.Y + Pixels(8), Pixels(3), rect.Height - Pixels(16));
-                bool expanded = _expandedTools.Contains(m.Id);
-                int inset = Pixels(14);
-                string title = (expanded ? "▾ " : "▸ ") + (m.ToolName ?? "工具") + (ok ? " · 已完成" : " · 未完成");
-                var titleBounds = new Rectangle(rect.X + inset, y + Pixels(7), w - inset * 2, lineHeight);
-                TextRenderer.DrawText(g, title, DetailFont, titleBounds, accent,
-                    TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                string summary = expanded ? "点击收起详情" : ok ? "点击查看工具结果" : "点击查看失败原因";
-                using (var brush = new SolidBrush(_p.TextDim))
+                    g.FillRectangle(bar, surface.X, surface.Y + Pixels(8), Pixels(3), surface.Height - Pixels(16));
+                int firstY = y + Pixels(7);
+                using (var heading = new SolidBrush(accent))
+                using (var body = new SolidBrush(_p.TextDim))
                 {
-                    g.DrawString(summary, DetailFont, brush, rect.X + inset, y + Pixels(29));
-                    int ty = y + Pixels(52);
-                    if (expanded)
-                        foreach (var line in ToolLines(g, m))
-                        {
-                            g.DrawString(line, DetailFont, brush, rect.X + inset, ty);
-                            ty += lineHeight;
-                        }
+                    for (int i = Math.Max(0, -firstY / lineHeight); i < measured.ToolLines.Count; i++)
+                    {
+                        int top = firstY + i * lineHeight;
+                        if (top >= Height) break;
+                        g.DrawString(measured.ToolLines[i], DetailFont, i < measured.HeaderLines ? heading : body,
+                            rect.X + Pixels(14), top);
+                    }
                 }
                 _bubbles.Add(new Bubble { Message = m, Rect = rect });
                 return h;
@@ -1592,14 +1652,17 @@ namespace DeskBox.UI.Views
                 foreach (var para in text.Split('\n'))
                 {
                     var cur = "";
-                    foreach (var ch in para)
+                    var elements = System.Globalization.StringInfo.GetTextElementEnumerator(para);
+                    while (elements.MoveNext())
                     {
-                        if (g.MeasureString(cur + ch, font).Width > maxW && cur.Length > 0)
+                        string next = elements.GetTextElement();
+                        string candidate = cur + next;
+                        if (cur.Length > 0 && g.MeasureString(candidate, font).Width > maxW)
                         {
                             result.Add(cur);
-                            cur = ch.ToString();
+                            cur = next;
                         }
-                        else cur += ch;
+                        else cur = candidate;
                     }
                     result.Add(cur);
                 }

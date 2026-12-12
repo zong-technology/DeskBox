@@ -332,6 +332,7 @@ namespace DeskBox.AppServices
                     toolStep.McpOutcomeUnknown = result.McpOutcomeUnknown;
                     if (kind == "cancelled")
                     {
+                        result.ErrorKind = kind;
                         CompleteStep(toolStep, "cancelled", kind, persist);
                         if (output != null) output(toolStep.Name, result);
                         throw new OperationCanceledException(token);

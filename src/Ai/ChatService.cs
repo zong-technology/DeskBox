@@ -552,6 +552,8 @@ namespace DeskBox.Ai
                                 {
                                     Id = "m_" + Guid.NewGuid().ToString("N").Substring(0, 8), Role = "tool", ToolName = name,
                                     AgentTaskId = ActiveTaskId,
+                                    ToolResult = result.McpOutcomeUnknown == true ? "mcp_unknown" :
+                                        result.Ok ? "succeeded" : result.ErrorKind == "cancelled" ? "cancelled" : "failed",
                                     Content = BoundedToolOutput(result), Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds()
                                 });
                             }
@@ -619,7 +621,15 @@ namespace DeskBox.Ai
 
         private static string BoundedToolOutput(ToolResult result)
         {
-            return (result.Ok ? "✅ " : "❌ ") + Shorten(result.Ok ? result.Output : result.Error, 18000);
+            string text = (result.Ok ? result.Output : result.Error) ?? "";
+            const string notice = "\r\n（本次会话仅保存工具输出的前段，请查阅原始资料。）";
+            if (text.Length > 18000)
+            {
+                int length = 18000 - notice.Length;
+                if (char.IsHighSurrogate(text[length - 1])) length--;
+                text = text.Substring(0, length) + notice;
+            }
+            return (result.McpOutcomeUnknown == true ? "⚠ " : result.Ok ? "✅ " : "❌ ") + text;
         }
 
         private void SetStatusSafe(string s) { try { SetStatus(s); } catch { } }
