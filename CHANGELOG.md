@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 按产品负责人提供的两张内嵌图整理专业工程工作空间与沉浸式 AI 指挥中心的视觉基准，补充助手与任务链的真实状态来源、小窗口重排和文字防遮挡用例。[双图对照](docs/UI-DESIGN-V5/VISUAL-BASELINE.md) · [原件接收状态](docs/UI-DESIGN-V5/references/README.md)
+
 - PLC Studio 根据导出资料里的模块名称和端点路径调整机架按钮、清单列宽和拓扑节点。较短的窗口可滚动到设备清单和端点详情。[操作说明](docs/UI-HANDOFF/USER-FLOWS.md#plc-studio-硬件与拓扑)
 
 - PLC Studio 的七个标签按文字宽度换行，选中后保留原位置。左右键和 Windows 辅助功能可切换页面。需求区的发送、停止和更多操作各自留出完整空间。[验收记录](docs/RECOVERY-ACCEPTANCE.md#alpha-dbx-t05)
