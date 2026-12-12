@@ -433,6 +433,7 @@ public static class V5ContextAcceptance
         VerifyLaunchAndSearchUi(form, workspace, scopes, output, dpi);
         VerifyRecoveryDesktopUi(form, workspace, scopes, output, dpi);
         VerifyDashboardUi(form, workspace, scopes, output, dpi);
+        VerifyEngineeringTools(form, workspace, scopes, output, dpi);
         form.SwitchView("tasks");
         var taskView = Find(workspace, "page-tasks").Controls.OfType<TasksView>().Single();
         var tasks = (DarkList)Field(taskView, "_list");
@@ -880,6 +881,136 @@ public static class V5ContextAcceptance
         Check(row.Height >= row.GetPreferredHeight(0, DataGridViewAutoSizeRowMode.AllCellsExceptHeader, true) &&
             files.Columns[1].Width >= TextRenderer.MeasureText(Convert.ToString(row.Cells[1].Value), files.Font).Width,
             "DCS row fits wrapped filename and full modification time");
+    }
+
+    private static void CheckToolRows(EngineeringToolkitView tools, string size)
+    {
+        var scroll = (Panel)Field(tools, "_page");
+        var cards = scroll.Controls.OfType<Panel>().ToArray();
+        Check(cards.Length >= 2 && !scroll.HorizontalScroll.Visible &&
+            cards.All(card => cards.All(other => card == other || !card.Bounds.IntersectsWith(other.Bounds))),
+            "tool panels reflow vertically without overlap or horizontal overflow at " + size);
+        foreach (var card in cards)
+        {
+            var items = card.Controls.Cast<Control>().Where(item => item.Visible).ToArray();
+            Check(items.Length >= 3 && items.All(item => card.ClientRectangle.Contains(item.Bounds) &&
+                items.All(other => other == item || !other.Bounds.IntersectsWith(item.Bounds))) &&
+                items.OfType<Label>().All(label => !label.AutoEllipsis &&
+                    label.Height >= label.GetPreferredSize(new Size(label.Width, 0)).Height) &&
+                items.OfType<DarkButton>().All(button => button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width) &&
+                items.OfType<DarkSelect>().All(picker => picker.Width >= TextRenderer.MeasureText(picker.SelectedText, picker.Font).Width + 18),
+                "field captions, controls and wrapped results fit " + card.Controls[0].Text + " at " + size);
+        }
+    }
+
+    private static void VerifyEngineeringTools(MainForm form, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
+    {
+        var previous = form.Bounds;
+        try
+        {
+            form.Bounds = new Rectangle(0, 0, 1920, 1080);
+            form.SwitchView("incidents");
+            Press(Find(workspace, "section-engineering"), Keys.Enter);
+            Pump();
+            var page = Find(workspace, "page-engineering");
+            var menu = (DarkList)Find(page, "engineering-tool-list");
+            var picker = (DarkSelect)Find(page, "engineering-tool-mode");
+            var range = Find(page, "engineering-range");
+            var tools = Descendants(page).OfType<EngineeringToolkitView>().Single();
+            var current = Descendants(range).OfType<DarkInput>().Single(i => i.Placeholder == "输入电流 / mA");
+            var slider = Find(range, "instrument-slider");
+            Check(workspace.CurrentPage == "engineering" && range.Visible && menu.Visible && !picker.Visible &&
+                menu.Rows.All(item => menu.Width >= TextRenderer.MeasureText(item.Cells[0], menu.Font).Width + 32),
+                "field engineering opens a single directory with readable category labels");
+            Press(slider, Keys.Right);
+            Pump();
+            Check(current.Text == "12.16" && Find(range, "instrument-result").Text == "51",
+                "keyboard increments the real range slider and recalculates the engineering value");
+            current.Text = "16";
+            Press(current.Inner, Keys.Enter);
+            Check(Find(range, "instrument-result").Text == "75", "range calculator retains the current project's local calculation");
+            menu.Focus();
+            Press(menu, Keys.Down);
+            Pump();
+            Check(picker.SelectedIndex == 1 && tools.Visible && Descendants(tools).OfType<DarkButton>().Any(button => button.Text == "换算压力"),
+                "keyboard opens instrumentation and unit conversion");
+            CheckToolRows(tools, "wide instruments");
+            Press(menu, Keys.Down);
+            Pump();
+            var plc = Find(page, "tool-plc-address");
+            var modbus = Find(page, "tool-modbus");
+            Check(plc.Visible && modbus.Visible && !range.Visible && picker.SelectedIndex == 2,
+                "PLC and Modbus are directly reachable from field engineering");
+            var address = plc.Controls.OfType<DarkInput>().Single();
+            address.Text = "DB12.DBX7.3";
+            Press(plc.Controls.OfType<DarkButton>().Single(), Keys.Enter);
+            var words = modbus.Controls.OfType<DarkInput>().ToArray();
+            words[0].Text = "0x3F80";
+            words[1].Text = "0";
+            Press(modbus.Controls.OfType<DarkButton>().Single(), Keys.Enter);
+            Pump();
+            Check(plc.Controls.OfType<Label>().Any(label => label.Text.StartsWith("DB12.DBX7.3")) &&
+                modbus.Controls.OfType<Label>().Any(label => label.Text.StartsWith("FLOAT32 = 1\r\n")),
+                "offline S7 address and Modbus calculations return the expected values");
+            foreach (var size in new[] { new Size(1920, 1080), new Size(1600, 900), new Size(1366, 768),
+                new Size(900, 700), new Size(800, 700) })
+            {
+                form.Size = size;
+                Pump();
+                CheckToolRows(tools, size.ToString());
+                Check(menu.Visible != picker.Visible && picker.SelectedIndex == menu.SelectedIndex && address.Text == "DB12.DBX7.3" &&
+                    (!picker.Visible || picker.Parent.ClientRectangle.Contains(picker.Bounds) &&
+                        picker.Width >= TextRenderer.MeasureText(picker.SelectedText, picker.Font).Width + 18),
+                    "one active tool selector, same PLC input and no clipped controls at " + size);
+                if (size.Width == 1920 || size.Width == 800)
+                    CaptureWindow(form, Path.Combine(output, "tools-plc-" + size.Width + "-dpi" + dpi + ".png"));
+            }
+            Check(picker.Visible, "compact engineering directory stays selectable");
+            picker.SelectedIndex = 3;
+            Pump();
+            var diagnostics = Find(page, "tool-communications");
+            Check(diagnostics.Visible && diagnostics.Controls.OfType<Label>().Any(label => label.Text.Contains("未执行诊断")),
+                "communication view opens idle without starting any network operation");
+            CheckToolRows(tools, "compact communications");
+            CaptureWindow(form, Path.Combine(output, "tools-communications-dpi" + dpi + ".png"));
+            picker.SelectedIndex = 4;
+            Pump();
+            Press(Descendants(tools).OfType<DarkButton>().Single(item => item.Text == "生成预览"), Keys.Enter);
+            Pump();
+            var editor = (TextBox)Find(tools, "tool-validation-preview");
+            Check(editor.TextLength > 0 && editor.WordWrap && !editor.ReadOnly, "validation template is editable with wrapping");
+            editor.AppendText("\r\nA unsaved template review");
+            CheckToolRows(tools, "compact validation");
+            form.SwitchView("tool-workspace");
+            Pump();
+            Check(workspace.CurrentPage == "engineering" && picker.SelectedIndex == 2 &&
+                Find(tools, "tool-plc-address").Controls.OfType<DarkInput>().Single().Text == "DB12.DBX7.3",
+                "old tool-workspace route reopens the same PLC tools with the current input");
+            form.SwitchView("calculator");
+            Pump();
+            Check(workspace.CurrentPage == "engineering" && range.Visible && current.Text == "16" &&
+                Find(range, "instrument-result").Text == "75", "calculator alias reuses range inputs and result");
+            var rangePanels = range.Controls.Cast<Control>().ToArray();
+            Check(rangePanels.Length == 2 && rangePanels[0].Bottom <= rangePanels[1].Top &&
+                Descendants(range).OfType<DarkButton>().All(button => button.Parent.ClientRectangle.Contains(button.Bounds) &&
+                    button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+                "compact range inputs and result are stacked with complete buttons");
+            CaptureWindow(form, Path.Combine(output, "tools-range-dpi" + dpi + ".png"));
+            picker.SelectedIndex = 4;
+            Check(Find(tools, "tool-validation-preview").Text.Contains("A unsaved"), "changing tool category preserves unsaved validation text");
+            scopes.SetCurrent(b.Id);
+            Pump();
+            Check(!Find(tools, "tool-validation-preview").Text.Contains("A unsaved") && current.Text == "12",
+                "switching projects clears foreign validation text and range inputs");
+            scopes.SetCurrent(a.Id);
+            Pump();
+            Check(Find(tools, "tool-validation-preview").Text.Contains("A unsaved") && current.Text == "16",
+                "returning to A restores A's temporary tool input without creating a task");
+            Press(Find(page, "engineering-open-launcher"), Keys.Enter);
+            Pump();
+            Check(workspace.CurrentPage == "operations", "engineering tools still open the software launcher directly");
+        }
+        finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
     }
 
     private static void VerifyLegacyTiaUi(TiaEngineerView view, string output, uint dpi)

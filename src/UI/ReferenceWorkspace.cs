@@ -400,6 +400,8 @@ namespace DeskBox.UI
 
         public void Navigate(string page)
         {
+            if (page == "calculator") { OpenEngineeringTool(ToolSection.Range); return; }
+            if (page == "tool-workspace") { OpenEngineeringTool(ToolSection.Plc); return; }
             if (!ReferencePages.Contains(page) && !EngineeringNavigation.Secondary.Any(group => group.Contains(page)) &&
                 !new[] { "operations", "mission", "history", "weather" }.Contains(page))
             { ShowLegacy(page); return; }
@@ -420,8 +422,6 @@ namespace DeskBox.UI
                     case "dcs": control = BuildDcsStudio(); break;
                     case "engineering": control = BuildToolStudio(); break;
                     case "tia": case "settings": case "library": case "filehistory": case "mcp": control = _legacyFactory(page); break;
-                    case "tool-workspace": control = BuildToolWorkspace(); break;
-                    case "calculator": control = BuildCalculator(); break;
                     case "tasks": control = BuildTasks(); break;
                     case "incidents": control = BuildIncidents(); break;
                     case "weather": control = BuildWeather(); break;
@@ -536,6 +536,7 @@ namespace DeskBox.UI
 
         internal void SetProjectContext(ProjectContext context)
         {
+            if (_syncToolProject != null) _syncToolProject();
             Views.ViewBase service;
             if (_serviceViews.TryGetValue("search", out service)) ((Views.SearchView)service).SetProjectContext(context);
             _globalSearch.Text = "";

@@ -660,6 +660,8 @@ namespace DeskBox.UI
             EnsureServices();
             _currentView = id;
             if(_referenceActive){_reference.Navigate(id);return;}
+            bool signal = id == "calculator", plc = id == "tool-workspace";
+            if (signal || plc) _currentView = id = "engineering";
             if (new[] { "dcs", "validation", "project-context" }.Contains(id))
             {
                 SetReferenceWorkspace(true);
@@ -696,6 +698,7 @@ namespace DeskBox.UI
             view.Visible = true;
             view.BringToFront();
             var vb = view as DeskBox.UI.Views.ViewBase;
+            if (signal || plc) ((EngineeringToolkitView)view).SelectMode(plc ? 1 : 0);
             if (vb != null) vb.Activate();
             UpdateRailActive();
         }
@@ -1657,6 +1660,8 @@ namespace DeskBox.UI
             if (_preview != null) _preview.ClosePreview();
             foreach (var view in _views.Values)
             {
+                var tools = view as EngineeringToolkitView;
+                if (tools != null) tools.Activate();
                 var tasks = view as TasksView;
                 if (tasks != null) tasks.SetProjectContext(next);
                 var incidents = view as IncidentsView;

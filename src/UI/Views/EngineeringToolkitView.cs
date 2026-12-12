@@ -20,9 +20,24 @@ namespace DeskBox.UI.Views
         private Panel _page;
         private Label _status;
         private bool _referenceLayout,_building;
-        private int _layoutWidth;
         public void SelectMode(int index){_mode.SelectedIndex=Math.Max(0,Math.Min(3,index));}
-        public override void UseReferenceLayout(){base.UseReferenceLayout();_referenceLayout=true;_mode.Parent.Visible=false;BuildPage();}
+        public override void UseReferenceLayout()
+        {
+            if (_referenceLayout) return;
+            base.UseReferenceLayout();
+            _referenceLayout = true;
+            _mode.Parent.Visible = false;
+            _status.AutoSize = false;
+            _status.Dock = DockStyle.Bottom;
+            _status.UseMnemonic = false;
+            _status.Text = "";
+            _status.Visible = false;
+            UiKit.FitWrappedLabel(_status);
+            _status.TextChanged += delegate { _status.Visible = _status.Text.Length != 0; };
+            Body.Controls.Add(_status);
+            _page.BringToFront();
+            BuildPage();
+        }
 
         public EngineeringToolkitView(Store store) : base(store, "工程工具矩阵", "4–20mA · Pt100 · S7 地址 · Modbus Float · 网络诊断 · GxP/CSV 验证模板")
         {
@@ -37,7 +52,7 @@ namespace DeskBox.UI.Views
             _status = new Label { Left = 224, Top = 11, AutoSize = true, ForeColor = Palette.TextFaint, BackColor = Palette.Bg, Font = new Font("Microsoft YaHei UI", 8.5F), Text = "所有计算均在本地完成" };
             top.Controls.AddRange(new Control[] { _mode, _status });
             _page = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Bg, AutoScroll = true };
-            _page.Resize+=delegate{if(_referenceLayout&&!_building&&_page.Width!=_layoutWidth)LayoutReferenceCards();};
+            _page.Resize += delegate { LayoutReferenceCards(); };
             Body.Controls.Add(_page);
             Body.Controls.Add(top);
             _page.BringToFront();
@@ -47,66 +62,27 @@ namespace DeskBox.UI.Views
 
         private void BuildPage()
         {
-            if(_building)return;_building=true;_layoutWidth=_page.Width;
+            if (_building) return;
+            _building = true;
             _page.SuspendLayout();
-            while(_page.Controls.Count>0)_page.Controls[0].Dispose();
-            try{
-            switch (_mode.SelectedIndex)
+            try
             {
-                case 1: BuildPlcPage(); break;
-                case 2: BuildNetworkPage(); break;
-                case 3: BuildValidationPage(); break;
-                default: if(_referenceLayout)BuildReferenceSignalPage();else BuildSignalPage(); break;
+                KeepInputs();
+                _toolRows.Clear();
+                _status.Text = _referenceLayout ? "" : "所有计算均在本地完成";
+                _page.AutoScrollPosition = Point.Empty;
+                while (_page.Controls.Count > 0) _page.Controls[0].Dispose();
+                switch (_mode.SelectedIndex)
+                {
+                    case 1: BuildPlcPage(); break;
+                    case 2: BuildNetworkPage(); break;
+                    case 3: BuildValidationPage(); break;
+                    default: if (_referenceLayout) BuildReferenceSignalPage(); else BuildSignalPage(); break;
+                }
+                RestoreInputs();
             }
-            }finally{_page.ResumeLayout(true);_building=false;if(_referenceLayout)LayoutReferenceCards();}
+            finally { _page.ResumeLayout(true); _building = false; LayoutReferenceCards(); }
         }
-        private void LayoutReferenceCards()
-        {
-            _layoutWidth = _page.Width;
-            int available = Math.Max(1, _page.ClientSize.Width - 22);
-            var cards = new List<Panel>();
-            foreach (Control child in _page.Controls)
-                if (child is Panel) cards.Add((Panel)child);
-            if (cards.Count == 0) return;
-            int first = MinimumToolCardWidth(cards[0]);
-            int second = cards.Count > 1 ? MinimumToolCardWidth(cards[1]) : 0;
-            bool stack = cards.Count > 1 && first + second + 14 > available;
-            int leftWidth = stack ? available : Math.Max(first,
-                Math.Min(available - second - 14, (available - 14) * 55 / 100));
-            int y = 8;
-            for (int i = 0; i < cards.Count; i++)
-            {
-                var card = cards[i];
-                if (i == 1 && !stack)
-                {
-                    card.Location = new Point(20 + leftWidth, 8);
-                    card.Width = available - leftWidth - 14;
-                    y = Math.Max(y, card.Bottom + 14);
-                }
-                else
-                {
-                    card.Location = new Point(6, y);
-                    card.Width = Math.Max(MinimumToolCardWidth(card), i == 0 && !stack ? leftWidth : available);
-                    y = card.Bottom + 14;
-                }
-                foreach (Control child in card.Controls)
-                {
-                    var label = child as Label;
-                    if (label != null && !label.AutoSize && (label.Top == 40 || label.Height >= 32))
-                        label.Width = Math.Max(1, card.Width - label.Left - 16);
-                }
-            }
-        }
-
-        private static int MinimumToolCardWidth(Panel card)
-        {
-            int width = 290;
-            foreach (Control child in card.Controls)
-                if (child is DarkInput || child is DarkSelect || child is DarkButton)
-                    width = Math.Max(width, child.Right + 16);
-            return width;
-        }
-
         private Panel Card(string title, string hint, int x, int y, int w, int h)
         {
             var p = new Panel { Left = x, Top = y, Width = w, Height = h, BackColor = Palette.CardBg, Padding = new Padding(16) };
@@ -193,6 +169,8 @@ namespace DeskBox.UI.Views
             var s7Out = Output(s7, 16, 136, 650);
             parse.Click += delegate { var r = EngineeringTools.ParseS7Address(addr.Text); s7Out.Text = r.Ok ? r.Canonical + "\r\n" + r.Description : "地址错误：" + r.Error; };
             s7.Controls.Add(parse);
+            s7.Name = "tool-plc-address";
+            ToolRows(s7, Line(addr, parse), Line(s7Out));
 
             var modbus = Card("Modbus 32-bit Float 解码", "输入两个 16 位寄存器（十进制或 0x 十六进制），支持常见字节序。", 20 + leftW, 8, rightW, 250);
             var r1 = Input(modbus, "寄存器 1", 16, 82, 120, "0x4145");
@@ -203,9 +181,13 @@ namespace DeskBox.UI.Views
             var mbOut = Output(modbus, 16, 140, 430);
             decode.Click += delegate { try { var a = EngineeringTools.ParseRegister(r1.Text); var b = EngineeringTools.ParseRegister(r2.Text); var v = EngineeringTools.DecodeModbusFloat(a, b, order.Inner.Text); mbOut.Text = "FLOAT32 = " + v.ToString("G9", CultureInfo.InvariantCulture) + "\r\nREG = " + a + " / " + b; } catch (Exception ex) { mbOut.Text = ex.Message; } };
             modbus.Controls.AddRange(new Control[] { order, decode });
+            modbus.Name = "tool-modbus";
+            order.AccessibleName = "字节序";
+            ToolRows(modbus, Line(r1, r2, order, decode), Line(mbOut));
 
             var refs = Card("工程速查", "常用工业协议端口与西门子数据宽度。", 6, 272, total, 220);
             refs.Controls.Add(new Label { Left = 16, Top = 78, Width = 1120, Height = 116, ForeColor = Palette.TextDim, BackColor = Palette.CardBg, Font = new Font("Consolas", 10F), Text = "S7comm / ISO-on-TCP : TCP 102     Modbus/TCP : TCP 502     OPC UA : TCP 4840\r\nPROFINET DCP : Layer 2             WinCC OA 常用 : 4999/5678（以项目配置为准）\r\nBOOL=1 bit   BYTE=8 bit   WORD/INT=16 bit   DWORD/DINT/REAL=32 bit   LREAL=64 bit\r\n注意：在线修改 PLC/DCS 前必须执行备份、差异审查、变更控制和回退方案。" });
+            ToolRows(refs, Line(refs.Controls[2]));
         }
 
         private void BuildNetworkPage()
@@ -221,12 +203,17 @@ namespace DeskBox.UI.Views
             var ping = new DarkButton("Ping") { Primary = true, Left = 530, Top = 82, Width = 90 };
             var tcp = new DarkButton("测试端口") { Left = 628, Top = 82, Width = 110 };
             var output = Output(diag, 16, 140, 760); output.Height = 100;
+            output.Text = "未执行诊断。仅在获得授权后手动操作。";
             ping.Click += delegate { RunNetwork(delegate { using (var p = new Ping()) { var reply = p.Send(host.Text.Trim(), 2500); return "DNS/IP = " + reply.Address + "\r\nPING = " + reply.Status + (reply.Status == IPStatus.Success ? " · " + reply.RoundtripTime + " ms · TTL " + reply.Options.Ttl : ""); } }, output); };
             tcp.Click += delegate { RunNetwork(delegate { int po; if (!int.TryParse(port.Text, out po) || po < 1 || po > 65535) throw new ArgumentException("端口必须是 1…65535"); var addresses = Dns.GetHostAddresses(host.Text.Trim()); var ip = addresses.Length > 0 ? addresses[0] : null; if (ip == null) throw new Exception("DNS 未返回地址"); using (var c = new TcpClient()) { var ar = c.BeginConnect(ip, po, null, null); bool ok = ar.AsyncWaitHandle.WaitOne(2500); if (!ok) return "TCP " + ip + ":" + po + " = TIMEOUT / FILTERED"; c.EndConnect(ar); return "TCP " + ip + ":" + po + " = OPEN"; } }, output); };
             diag.Controls.AddRange(new Control[] { preset, ping, tcp });
+            diag.Name = "tool-communications";
+            preset.AccessibleName = "常用端口";
+            ToolRows(diag, Line(host, port, preset), Line(ping, tcp), Line(output));
 
             var checklist = Card("现场网络排障顺序", "适合 PLC、DCS、SCADA 与验证环境的低风险检查路径。", 20 + leftW, 8, rightW, 460);
             checklist.Controls.Add(new Label { Left = 16, Top = 76, Width = 320, Height = 350, ForeColor = Palette.TextDim, BackColor = Palette.CardBg, Font = new Font("Microsoft YaHei UI", 9F), Text = "01 记录当前故障时间与影响范围\r\n\r\n02 核对 IP / 掩码 / 网关 / VLAN\r\n\r\n03 Ping 仅证明 ICMP，不代表应用端口可用\r\n\r\n04 测试 TCP 102 / 502 / 4840\r\n\r\n05 核对交换机端口、链路、错误计数\r\n\r\n06 核对 PLC/DCS 诊断缓冲区\r\n\r\n07 检查时间同步与证书有效期\r\n\r\n08 变更前备份，记录差异和回退方案\r\n\r\n⚠ 不在生产网络执行未经批准的端口扫描" });
+            ToolRows(checklist, Line(checklist.Controls[2]));
         }
 
         private void RunNetwork(Func<string> work, Label output)
@@ -254,15 +241,21 @@ namespace DeskBox.UI.Views
             var tasks = new DarkButton("创建验证任务") { Left = 272, Top = 218, Width = 120 };
             var hint = new Label { Left = 16, Top = 274, Width = 380, Height = 150, ForeColor = Palette.TextDim, BackColor = Palette.CardBg, Font = new Font("Microsoft YaHei UI", 8.8F), Text = "建议用法：\r\n· URS：从工艺、数据完整性和接口需求开始\r\n· DQ：做设计与需求追溯\r\n· IQ：记录硬件、软件、网络和基线\r\n· OQ：测试功能、报警、联锁和审计追踪\r\n· PQ：执行代表性批次与最差条件\r\n· Part 11：检查电子记录与电子签名" };
             config.Controls.AddRange(new Control[] { type, preview, export, tasks, hint });
+            config.Name = "tool-validation-template";
+            type.AccessibleName = "验证模板";
+            ToolRows(config, Line(type), Line(system), Line(owner), Line(preview, export, tasks), Line(hint));
 
             var result = Card("文档预览", "生成结果可直接保存到验证项目目录并纳入版本控制。", 20 + leftW, 8, rightW, 570);
             var text = new TextBox { Left = 16, Top = 76, Width = Math.Max(300, rightW - 34), Height = 470, Multiline = true, ScrollBars = ScrollBars.Both, WordWrap = false, BorderStyle = BorderStyle.FixedSingle, BackColor = Palette.PanelAlt, ForeColor = Palette.Text, Font = new Font("Consolas", 9F), ReadOnly = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right | AnchorStyles.Bottom };
             result.Controls.Add(text);
+            text.Name = "tool-validation-preview";
+            text.AccessibleName = "可编辑验证清单";
+            ToolRows(result, Line(text));
             Func<string> generate = delegate { var value = ValidationTemplates.Generate(type.Inner.Text, system.Text, owner.Text); text.Text = value; return value; };
             preview.Click += delegate { generate(); _status.Text = "已生成本地验证清单，可继续编辑"; };
             export.Click += delegate
             {
-                var value = generate();
+                var value = text.TextLength == 0 ? generate() : text.Text;
                 using (var d = new SaveFileDialog { Filter = "Markdown (*.md)|*.md|文本 (*.txt)|*.txt", FileName = SafeName(system.Text) + "-" + type.Inner.Text.Split(' ')[0] + ".md" })
                 {
                     if (d.ShowDialog(this) != DialogResult.OK) return;
@@ -301,6 +294,10 @@ namespace DeskBox.UI.Views
             return value;
         }
 
-        protected override void OnActivated() { BuildPage(); }
+        protected override void OnActivated()
+        {
+            if (_inputKey != ToolInputKey()) BuildPage();
+            else LayoutReferenceCards();
+        }
     }
 }

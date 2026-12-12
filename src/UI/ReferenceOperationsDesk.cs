@@ -51,18 +51,12 @@ namespace DeskBox.UI
             Label launchHint;
             var launch = OperationsPanel("工程软件启动台", "首次点击选择本机程序", launchScroll, out launchHint);
 
-            Action<int> showTools = mode =>
-            {
-                Navigate("engineering");
-                var selected = _pages["engineering"].Controls.Find("engineering-tool-mode", true).FirstOrDefault() as DarkSelect;
-                if (selected != null) selected.SelectedIndex = mode;
-            };
             var toolCards = new[] {
-                OperationsAction("S7-1200 / 1500", "\uE950", "PLC 网络诊断", () => showTools(2)),
+                OperationsAction("S7-1200 / 1500", "\uE950", "PLC 网络诊断", () => OpenEngineeringTool(ToolSection.Diagnostics)),
                 OperationsAction("OPC UA", "\uE968", "启动本机客户端", () => LaunchEngineeringTool("SCADA / OPC")),
-                OperationsAction("Modbus", "\uE8B7", "寄存器与字节序", () => showTools(1)),
+                OperationsAction("Modbus", "\uE8B7", "寄存器与字节序", () => OpenEngineeringTool(ToolSection.Plc)),
                 OperationsAction("4–20 mA", "\uE90F", "线性量程换算", () => Navigate("calculator")),
-                OperationsAction("FAT / SAT", "\uE99A", "制药验证与记录", () => showTools(3)),
+                OperationsAction("FAT / SAT", "\uE99A", "制药验证与记录", () => OpenEngineeringTool(ToolSection.Validation)),
                 OperationsAction("I/O 点表", "\uE8A5", "搜索项目工程资料", () =>
                 {
                     Navigate("search");
@@ -70,9 +64,9 @@ namespace DeskBox.UI
                     var search = _serviceViews["search"] as SearchView;
                     if (project != null && search != null) search.SetProjectScope(project.Root, project.Name);
                 }),
-                OperationsAction("PLC 地址", "\uE73A", "S7 地址解析", () => showTools(1)),
-                OperationsAction("通信诊断", "\uE823", "按需测试 Ping / TCP", () => showTools(2)),
-                OperationsAction("工程转换", "\uE81E", "压力、温度与仪表", () => showTools(0))
+                OperationsAction("PLC 地址", "\uE73A", "S7 地址解析", () => OpenEngineeringTool(ToolSection.Plc)),
+                OperationsAction("通信诊断", "\uE823", "按需测试 Ping / TCP", () => OpenEngineeringTool(ToolSection.Diagnostics)),
+                OperationsAction("工程转换", "\uE81E", "压力、温度与仪表", () => OpenEngineeringTool(ToolSection.Instruments))
             };
             var toolGrid = new TableLayoutPanel { Dock = DockStyle.Top, ColumnCount = 3, RowCount = 3 };
             for (int i = 0; i < 3; i++)

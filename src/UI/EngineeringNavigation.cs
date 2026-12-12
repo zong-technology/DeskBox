@@ -24,7 +24,7 @@ namespace DeskBox.UI
         internal static readonly string[][] Secondary =
         {
             new[] { "projects", "项目目录", "project-detail", "项目详情", "project-context", "工程上下文", "tasks", "项目任务" },
-            new[] { "incidents", "现场事件", "engineering", "工程工具", "calculator", "信号换算", "tool-workspace", "计算与诊断" },
+            new[] { "incidents", "现场事件", "engineering", "工程工具" },
             new[] { "ai", "工程会话", "mcp", "MCP 管理" },
             new[] { "search", "工程资料", "library", "收藏和标签", "filehistory", "文件操作历史" },
         };

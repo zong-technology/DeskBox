@@ -67,12 +67,7 @@ namespace DeskBox.UI
                     var menu = MenuBuilder.Create(_p);
                     menu.Items.Add(MenuBuilder.Item("PLC Studio", () => Navigate("tia")));
                     menu.Items.Add(MenuBuilder.Item("4–20 mA 换算", () => Navigate("calculator")));
-                    menu.Items.Add(MenuBuilder.Item("PLC / Modbus", delegate
-                    {
-                        Navigate("engineering");
-                        var mode = _pages["engineering"].Controls.Find("engineering-tool-mode", true).FirstOrDefault() as DarkSelect;
-                        if (mode != null) mode.SelectedIndex = 1;
-                    }));
+                    menu.Items.Add(MenuBuilder.Item("PLC / Modbus", () => OpenEngineeringTool(ToolSection.Plc)));
                     menu.Items.Add(MenuBuilder.Item("麦克风检查", delegate
                     { using (var dialog = new VoiceInputCheckForm()) dialog.ShowDialog(FindForm()); }));
                     menu.Closed += delegate { BeginInvoke(new Action(menu.Dispose)); };

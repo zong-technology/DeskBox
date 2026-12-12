@@ -27,9 +27,5 @@ namespace DeskBox.UI
         {
             return BuildBusinessPage("history","工作记录","按时间、操作类型和级别检索真实记录 · 查看详情并导出 CSV");
         }
-        private Control BuildToolWorkspace()
-        {
-            var page=Page("工程工具工作区","仪表换算、S7地址、Modbus、联锁检查与验证模板");var toolbar=Toolbar();toolbar.Controls.Add(Button("返回工具目录",()=>Navigate("engineering"),false,145));var view=_legacyFactory("engineering") as Views.ViewBase;if(view!=null){view.ApplyPalette(_p);view.UseReferenceLayout();AddMain(page,view,toolbar);_reload["tool-workspace"]=()=>view.Activate();}return page;
-        }
     }
 }

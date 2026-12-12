@@ -11,127 +11,137 @@ namespace DeskBox.UI
 {
     public partial class ReferenceWorkspace
     {
+        private enum ToolSection { Range, Instruments, Plc, Diagnostics, Validation }
+        private Action<ToolSection> _selectEngineeringTool;
+        private Action _syncToolProject;
+
+        private void OpenEngineeringTool(ToolSection section)
+        {
+            Navigate("engineering");
+            _selectEngineeringTool(section);
+        }
+
         private Control BuildToolStudio()
         {
-            var page = Page("工程工具", "PLC、DCS、仪表及工程数据转换工具");
-            Action run;
-            var range = BuildRangeWorkspace(out run);
-            var mode = new DarkSelect(new[] { "仪表与信号", "Siemens PLC / Modbus", "网络诊断", "CSV / 制药验证" })
-                { Name = "engineering-tool-mode", Palette = _p, Visible = false };
-            var tools = new EngineeringToolkitView(_store) { Dock = DockStyle.Fill, Visible = false,
-                CurrentProject = () => _projects.Context };
+            var page = Page("工程工具", "信号换算、PLC / Modbus、通信诊断与验证记录");
+            var names = new[] { "4–20 mA 量程", "Pt100 / 单位换算", "PLC / Modbus", "通信诊断", "验证与记录" };
+            var menu = new DarkList { Name = "engineering-tool-list", AccessibleName = "工程工具分类", Dock = DockStyle.Fill,
+                Palette = _p, InsetRows = true, CardSurface = true, ShowHeader = false, ShowKeyboardFocus = true,
+                AutoFitColumns = true, RowHeight = WorkbenchPixels(46), Font = FontOf(10), TabStop = true };
+            menu.SetColumns(new[] { "工具" }, new[] { 200 });
+            menu.SetRows(names.Select(label => new ListRow { Cells = new[] { label } }).ToList());
+            var side = InstrumentPanel("工具分类", "选择工具查看详情", menu);
+            side.Dock = DockStyle.Left;
+            side.Width = Math.Max(WorkbenchPixels(188), names.Max(label => TextRenderer.MeasureText(label, menu.Font).Width) + WorkbenchPixels(66));
+            var picker = new DarkSelect(names) { Name = "engineering-tool-mode", AccessibleName = "工程工具分类",
+                Palette = _p, Height = WorkbenchPixels(34), Margin = Padding.Empty };
+            picker.Width = picker.MeasureItemsWidth();
+            var caption = TextLabel("工具分类");
+            caption.Size = new Size(TextRenderer.MeasureText(caption.Text, caption.Font).Width + WorkbenchPixels(8), picker.Height);
+            caption.TextAlign = ContentAlignment.MiddleLeft;
+            caption.Margin = Padding.Empty;
+            var strip = Toolbar();
+            strip.Controls.AddRange(new Control[] { caption, picker });
+            var body = new Panel { Dock = DockStyle.Fill };
+            var host = new Panel { Dock = DockStyle.Fill, Name = "engineering-tool-body" };
+            body.Controls.AddRange(new Control[] { host, side, strip });
+            Action fit = delegate
+            {
+                bool narrow = body.ClientSize.Width < side.Width + WorkbenchPixels(810);
+                side.Visible = !narrow;
+                strip.Visible = narrow;
+            };
+            body.SizeChanged += delegate { fit(); };
+
+            Action run, syncRange;
+            var range = BuildRangeWorkspace(out run, out syncRange);
+            var tools = new EngineeringToolkitView(_store) { Dock = DockStyle.Fill, Visible = false, CurrentProject = () => _projects.Context };
             tools.ApplyPalette(_p);
             tools.UseReferenceLayout();
-            var host = new Panel { Dock = DockStyle.Fill };
-            host.Controls.Add(range);
-            host.Controls.Add(tools);
-            host.Controls.Add(mode);
-            var menu = new DarkList { Dock = DockStyle.Fill, Palette = _p, InsetRows = true,
-                CardSurface = true, ShowHeader = false, AutoFitColumns = true, RowHeight = 52, Font = FontOf(10) };
-            menu.SetColumns(new[] { "工具" }, new[] { 200 });
-            menu.SetRows(new[] { "4–20 mA", "Pt100", "压力 / 温度", "Modbus", "PLC 地址", "Word / Float", "通信诊断", "工程数据转换", "验证与记录", "软件启动台" }
-                .Select(label => new ListRow { Cells = new[] { label } }).ToList());
-            menu.SelectIndex(0);
-
-            var categoryModes = new[] { -1, 0, 0, 1, 1, 1, 2, 0, 3 };
-            Action showRange = () =>
+            host.Controls.AddRange(new[] { range, tools });
+            var calculate = Button("运行计算", () =>
             {
-                mode.SelectedIndex = -1;
-                tools.Visible = false;
-                range.Visible = true;
-                range.BringToFront();
-                if (menu.SelectedIndex != 0) menu.SelectIndex(0);
-            };
-            Action<int> showTools = index =>
+                if (picker.SelectedIndex == (int)ToolSection.Range) run();
+                else _selectEngineeringTool(ToolSection.Range);
+            }, true);
+            var launcher = Button("软件启动台", () => Navigate("operations"));
+            launcher.Name = "engineering-open-launcher";
+            SetPageActions(page, calculate, launcher, Button("工程工作区", () => Navigate("home")));
+            bool selecting = false;
+            _selectEngineeringTool = section =>
             {
-                tools.SelectMode(index);
-                range.Visible = false;
-                tools.Visible = true;
-                tools.BringToFront();
-            };
-            mode.SelectedIndexChanged += delegate
-            {
-                if (mode.SelectedIndex < 0) return;
-                if (menu.SelectedIndex < 0 || menu.SelectedIndex >= categoryModes.Length ||
-                    categoryModes[menu.SelectedIndex] != mode.SelectedIndex)
-                    menu.SelectIndex(Array.IndexOf(categoryModes, mode.SelectedIndex));
-                else showTools(mode.SelectedIndex);
-            };
-            menu.SelectionChanged += delegate
-            {
-                int item = menu.SelectedIndex;
-                if (item == 0) showRange();
-                else if (item == categoryModes.Length)
+                if (selecting) return;
+                selecting = true;
+                try
                 {
-                    Navigate("operations");
-                    menu.SelectIndex(0);
+                    int index = (int)section;
+                    if (picker.SelectedIndex != index) picker.SelectedIndex = index;
+                    if (menu.SelectedIndex != index) menu.SelectIndex(index);
+                    bool showRange = section == ToolSection.Range;
+                    if (!showRange) tools.SelectMode(index - 1);
+                    range.Visible = showRange;
+                    tools.Visible = !showRange;
+                    calculate.Text = showRange ? "运行计算" : "量程换算";
                 }
-                else if (item > 0)
-                {
-                    int target = categoryModes[item];
-                    if (mode.SelectedIndex != target) mode.SelectedIndex = target;
-                    else showTools(target);
-                }
+                finally { selecting = false; }
             };
-            SetPageActions(page, Button("运行计算", () => { showRange(); run(); }, true),
-                Button("打开工程工作区", () => Navigate("home"), false, 116));
-            var categories = InstrumentPanel("工具分类", "INSTRUMENTATION", menu);
-            menu.Resize += delegate { menu.RowHeight = Math.Max(35, Math.Min(62, menu.ClientSize.Height / menu.RowCount)); };
-            categories.Dock = DockStyle.Left;
-            categories.Width = 238;
-            var body = new Panel { Dock = DockStyle.Fill };
-            body.Controls.Add(host);
-            body.Controls.Add(categories);
-            body.Resize += delegate { categories.Width = body.ClientSize.Width >= 1400 ? 300 : 200; };
-            _reload["engineering"] = () => tools.Activate();
+            menu.SelectionChanged += delegate { if (menu.SelectedIndex >= 0) _selectEngineeringTool((ToolSection)menu.SelectedIndex); };
+            picker.SelectedIndexChanged += delegate { if (picker.SelectedIndex >= 0) _selectEngineeringTool((ToolSection)picker.SelectedIndex); };
+            _selectEngineeringTool(ToolSection.Range);
+            _syncToolProject = delegate { syncRange(); tools.Activate(); };
+            _reload["engineering"] = _syncToolProject;
             AddMain(page, body);
+            fit();
             return page;
         }
 
-        private Control BuildRangeWorkspace(out Action run)
+        private sealed class RangeInputs
         {
-            var columns = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 57));
-            columns.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
-            columns.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            var input = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            var ma = InstrumentField("输入电流 / mA", "12.50");
-            var low = InstrumentField("工程量下限", "0.00");
-            var high = InstrumentField("工程量上限", "100.00");
-            var reverse = InstrumentField("工程量（反算电流时使用）", "50");
-            var submit = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 69, WrapContents = true, Padding = new Padding(0, 3, 0, 0) };
-            var forwardButton = Button("计算工程量", () => { }, true, 119);
-            var reverseButton = Button("反算电流", () => { }, false, 112);
-            submit.Controls.AddRange(new Control[] { forwardButton, reverseButton });
-            input.Controls.Add(submit);
-            foreach (var field in new[] { reverse, high, low, ma })
-                input.Controls.Add(field.Parent);
+            internal string Current = "12", Low = "0", High = "100", Value = "50";
+            internal bool Reverse;
+            internal readonly List<ListRow> History = new List<ListRow>();
+        }
 
-            var result = TextLabel("—", 33, true, _p.Accent);
+        private Control BuildRangeWorkspace(out Action run, out Action syncProject)
+        {
+            var columns = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Name = "engineering-range" };
+            var input = new Panel { Dock = DockStyle.Fill };
+            var ma = InstrumentField("输入电流 / mA", "12");
+            var low = InstrumentField("工程量下限", "0");
+            var high = InstrumentField("工程量上限", "100");
+            var reverse = InstrumentField("工程量（反算电流时使用）", "50");
+            var submit = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+            var forwardButton = Button("计算工程量", () => { }, true);
+            var reverseButton = Button("反算电流", () => { });
+            foreach (var button in new[] { forwardButton, reverseButton })
+            {
+                button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + WorkbenchPixels(26);
+                button.Height = WorkbenchPixels(34);
+                button.Margin = new Padding(0, 0, WorkbenchPixels(6), WorkbenchPixels(4));
+                submit.Controls.Add(button);
+            }
+            input.Controls.Add(submit);
+            foreach (var field in new[] { reverse, high, low, ma }) input.Controls.Add(field.Parent);
+
+            var result = TextLabel("—", 26, true, _p.Accent);
             result.Name = "instrument-result";
             result.Dock = DockStyle.Top;
-            result.Height = 74;
+            UiKit.FitWrappedLabel(result);
             var summary = TextLabel("", 10, false, _p.TextDim);
             summary.Name = "instrument-summary";
             summary.Dock = DockStyle.Top;
-            summary.Height = 64;
-            var meter = new Panel { Dock = DockStyle.Top, Height = 25 };
-            double? percent = null;
-            meter.Paint += delegate(object sender, PaintEventArgs e)
-            {
-                var line = new Rectangle(3, 10, Math.Max(1, meter.Width - 6), 6);
-                Palette.FillRounded(e.Graphics, _p.Line, line, 3);
-                if (!percent.HasValue) return;
-                int width = (int)(line.Width * Math.Max(0, Math.Min(100, percent.Value)) / 100);
-                if (width > 0) Palette.FillRounded(e.Graphics, _p.Accent, new Rectangle(line.X, line.Y, width, line.Height), 3);
-            };
+            UiKit.FitWrappedLabel(summary);
+            var slider = new ReferenceSlider(_p) { Dock = DockStyle.Top, Name = "instrument-slider",
+                AccessibleName = "调整量程百分比", Minimum = 0, Maximum = 1000, Height = WorkbenchPixels(36) };
             var history = new DarkList { Dock = DockStyle.Fill, Palette = _p, CardSurface = true, InsetRows = true,
-                ShowHeader = false, AutoFitColumns = true, RowHeight = 42, Font = FontOf(9.5f) };
+                ShowHeader = false, AutoFitColumns = true, RowHeight = WorkbenchPixels(38), Font = FontOf(9.5f) };
             history.SetColumns(new[] { "本次计算记录", "结果" }, new[] { 115, 145 });
-            var rows = new List<ListRow>();
+            var drafts = new Dictionary<string, RangeInputs>();
+            RangeInputs state = null;
+            string scope = null;
             var resultBody = new Panel { Dock = DockStyle.Fill };
             resultBody.Controls.Add(history);
-            resultBody.Controls.Add(meter);
+            resultBody.Controls.Add(slider);
             resultBody.Controls.Add(summary);
             resultBody.Controls.Add(result);
             Action<bool, bool> calculate = (back, record) =>
@@ -147,7 +157,9 @@ namespace DeskBox.UI
                         throw new ArgumentException("计算超出有效数值范围。");
                     string display = answer.Value.ToString("0.###", CultureInfo.InvariantCulture);
                     result.Text = display + (back ? " mA" : "");
-                    percent = answer.Percent;
+                    state.Reverse = back;
+                    slider.Enabled = true;
+                    slider.Value = (int)Math.Round(Math.Max(0, Math.Min(100, answer.Percent)) * 10);
                     summary.Text = (back ? "输出电流" : "计算工程量") + "  ·  量程 " +
                         Math.Round(answer.Percent, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture) + "%" +
                         (answer.Percent < 0 || answer.Percent > 100 ? "\r\n超出量程，请核对输入" :
@@ -156,6 +168,7 @@ namespace DeskBox.UI
                     summary.ForeColor = _p.TextDim;
                     if (record)
                     {
+                        var rows = state.History;
                         rows.Insert(0, new ListRow { Cells = new[] { number.ToString("0.###", CultureInfo.InvariantCulture) +
                             (back ? " 工程量" : " mA"), result.Text } });
                         if (rows.Count > 20) rows.RemoveAt(rows.Count - 1);
@@ -165,11 +178,37 @@ namespace DeskBox.UI
                 catch (ArgumentException error)
                 {
                     result.Text = "—";
-                    percent = null;
+                    slider.Enabled = false;
                     summary.Text = error.Message;
                     summary.ForeColor = Color.Salmon;
                 }
-                meter.Invalidate();
+
+            };
+            slider.Scroll += delegate
+            {
+                ma.Text = (4 + 16 * slider.Value / 1000d).ToString("0.###", CultureInfo.InvariantCulture);
+                calculate(false, false);
+            };
+            syncProject = delegate
+            {
+                var project = _projects.Context;
+                string id = project == null ? "" : project.Id;
+                if (id == scope) return;
+                if (state != null)
+                {
+                    state.Current = ma.Text;
+                    state.Low = low.Text;
+                    state.High = high.Text;
+                    state.Value = reverse.Text;
+                }
+                scope = id;
+                if (!drafts.TryGetValue(scope, out state)) drafts[scope] = state = new RangeInputs();
+                ma.Text = state.Current;
+                low.Text = state.Low;
+                high.Text = state.High;
+                reverse.Text = state.Value;
+                history.SetRows(state.History);
+                calculate(state.Reverse, false);
             };
             run = () => calculate(false, true);
             forwardButton.Click += delegate { calculate(false, true); };
@@ -184,23 +223,53 @@ namespace DeskBox.UI
                     calculate(back, true);
                 };
             }
-            columns.Controls.Add(InstrumentPanel("线性量程转换", "mA → 工程量 / 工程量 → mA", input), 0, 0);
-            columns.Controls.Add(InstrumentPanel("计算结果与历史", "当前页面的本地计算记录", resultBody), 1, 0);
-            calculate(false, false);
+            var left = InstrumentPanel("线性量程转换", "mA → 工程量 / 工程量 → mA", input);
+            var right = InstrumentPanel("计算结果与历史", "本项目本次使用的计算记录", resultBody);
+            left.Dock = right.Dock = DockStyle.None;
+            columns.Controls.AddRange(new Control[] { left, right });
+            bool arranging = false;
+            Action fit = delegate
+            {
+                if (arranging || columns.Width < 2) return;
+                arranging = true;
+                try
+                {
+                    var offset = columns.AutoScrollPosition;
+                    int gap = WorkbenchPixels(10);
+                    int width = Math.Max(1, columns.Width - SystemInformation.VerticalScrollBarWidth);
+                    bool stack = width < WorkbenchPixels(730);
+                    int first = stack ? width : (width - gap) / 2;
+                    left.Width = first;
+                    right.Width = stack ? width : width - gap - first;
+                    int a = input.Top + submit.Bottom + left.Padding.Bottom;
+                    int b = resultBody.Top + slider.Bottom + right.Padding.Bottom + 3 * history.RowHeight;
+                    int height = Math.Max(Math.Max(a, b), columns.ClientSize.Height);
+                    left.SetBounds(offset.X, offset.Y, first, stack ? a : height);
+                    right.SetBounds(stack ? offset.X : left.Right + gap, stack ? left.Bottom + gap : offset.Y,
+                        right.Width, stack ? b : height);
+                }
+                finally { arranging = false; }
+            };
+            columns.SizeChanged += delegate { fit(); };
+            submit.SizeChanged += delegate { fit(); };
+            summary.SizeChanged += delegate { fit(); };
+            result.SizeChanged += delegate { fit(); };
+            syncProject();
+            fit();
             return columns;
         }
 
         private DarkInput InstrumentField(string label, string value)
         {
-            var row = new Panel { Dock = DockStyle.Top, Height = 72, Padding = new Padding(0, 0, 0, 8) };
+            var row = new Panel { Dock = DockStyle.Top, Height = WorkbenchPixels(68), Padding = new Padding(0, 0, 0, WorkbenchPixels(6)) };
             var caption = TextLabel(label, 9, false, _p.TextDim);
             caption.Dock = DockStyle.Top;
-            caption.Height = 22;
+            caption.Height = Math.Max(WorkbenchPixels(22), caption.Font.Height + 2);
             var field = Input(label);
             field.Text = value;
             field.AccessibleName = label;
             field.Dock = DockStyle.Top;
-            field.Height = 35;
+            field.Height = WorkbenchPixels(35);
             row.Controls.Add(field);
             row.Controls.Add(caption);
             return field;
@@ -208,13 +277,13 @@ namespace DeskBox.UI
 
         private ReferenceCard InstrumentPanel(string title, string subtitle, Control content)
         {
-            var card = new ReferenceCard(_p) { Dock = DockStyle.Fill, Padding = new Padding(14), Margin = new Padding(5, 0, 5, 0) };
+            var card = new ReferenceCard(_p) { Dock = DockStyle.Fill, Padding = new Padding(WorkbenchPixels(12)), Margin = new Padding(5, 0, 5, 0) };
             var heading = TextLabel(title, 12, true);
             heading.Dock = DockStyle.Top;
-            heading.Height = 27;
+            UiKit.FitWrappedLabel(heading);
             var hint = TextLabel(subtitle, 9, false, _p.TextDim);
             hint.Dock = DockStyle.Top;
-            hint.Height = 25;
+            UiKit.FitWrappedLabel(hint);
             card.Controls.Add(content);
             card.Controls.Add(hint);
             card.Controls.Add(heading);
