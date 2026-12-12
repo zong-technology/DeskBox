@@ -185,6 +185,6 @@ alpha.6.4 已归档的 Windows 日志有交互断言和界面截图。Windows �
 
 ## R3.1 后的 Alpha 业务修复
 
-DBX-T02 的未提交需求已按当前桌面会话、ProjectId 及 AI 环境隔离。窗体重建时仅恢复对应输入。离开项目继续取消旧工作并丢弃原工程绑定。显式保存使用原有文件名及格式。DBX-T01 的旧工程记录归属及 DBX-T07 的 FHX 编码一致性仍分别跟踪。[实现](../src/Application/TiaRequirementDrafts.cs) · [回归用例](../tools/v5-context-accept.cs)
+DBX-T02 的未提交需求已按当前桌面会话、ProjectId 及 AI 环境隔离。窗体重建时仅恢复对应输入。离开项目继续取消旧工作并丢弃原工程绑定。显式保存使用原有文件名及格式。DBX-T01 的旧工程记录归属仍需单独核查。[实现](../src/Application/TiaRequirementDrafts.cs) · [回归用例](../tools/v5-context-accept.cs)
 
 DBX-T07 已实现项目范围内的有界原文读取。文件预览、FHX 解析与来源摘录共用编码判定。文件列表与原文按可用宽度并排或单独展开，切换工程清除旧资料。[读取服务](../src/Application/EngineeringDocuments.cs) · [离线编码回归](../tools/v5-engineering-data-accept.cs) · [原生交互回归](../tools/v5-context-accept.cs)

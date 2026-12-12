@@ -610,6 +610,7 @@ public static class V5ContextAcceptance
             var caption = (Label)Find(workspace, "dcs-preview-source");
             var charset = (DarkSelect)Find(workspace, "dcs-text-encoding");
             var header = Find(workspace, "engineering-header");
+            var rail = (Panel)Find(workspace, "engineering-navigation");
             var toolbar = (FlowLayoutPanel)Find(workspace, "dcs-actions");
             var back = Find(workspace, "dcs-return-files");
             string name = Path.GetFileName(dcsFile);
@@ -618,6 +619,7 @@ public static class V5ContextAcceptance
             files.CurrentCell = files.Rows[0].Cells[0];
             files.Focus();
             CheckHeaderLayout(header, form.Size);
+            CheckNavigationBounds(rail, form.Size);
             Check(SelectLabelsFit(charset), "DCS encoding selector fits every encoding name and the dropdown arrow");
             CheckDcsLayout(toolbar, files);
             CaptureWindow(form, Path.Combine(output, "dcs-files-compact-dpi" + dpi + ".png"));
@@ -647,6 +649,7 @@ public static class V5ContextAcceptance
                 Check(source.Visible && files.Visible == sideBySide && back.Visible != sideBySide &&
                     source.Text == decoded && source.Top >= caption.Bottom, "resizing preserves open DCS text at " + size);
                 CheckHeaderLayout(header, size);
+                CheckNavigationBounds(rail, size);
                 CheckDcsLayout(toolbar, files);
                 if (size.Width == 800)
                 {
@@ -721,6 +724,16 @@ public static class V5ContextAcceptance
             visible.SelectMany((left, index) => visible.Skip(index + 1).Select(right => !left.Bounds.IntersectsWith(right.Bounds))).All(ok => ok),
             "header contained and no overlaps at " + size);
         Check(SelectLabelsFit((DarkSelect)Find(header, "engineering-mode")), "all engineering mode names fit beside the arrow at " + size);
+    }
+
+    private static void CheckNavigationBounds(Panel rail, Size size)
+    {
+        var viewport = rail.RectangleToScreen(rail.ClientRectangle);
+        var buttons = ReferenceWorkspace.ReferencePages.Select(id => Find(rail, "nav-" + id)).ToArray();
+        Check(!rail.VerticalScroll.Visible && buttons.All(button => button.Visible && button.Height >= button.Font.Height &&
+            viewport.Contains(button.RectangleToScreen(button.ClientRectangle))) &&
+            buttons.Zip(buttons.Skip(1), (above, below) => above.Bottom <= below.Top).All(clear => clear),
+            "all twelve navigation labels fit in order above the status bar at " + size);
     }
 
     private static void CheckDcsLayout(FlowLayoutPanel toolbar, DataGridView files)
@@ -957,10 +970,7 @@ public static class V5ContextAcceptance
                 Check((rail.Width >= 140 * dpi / 96) == (workspace.ClientSize.Width >= 1170 * dpi / 96),
                     "primary navigation adapts labels to logical width at " + size);
             var destinations = ReferenceWorkspace.ReferencePages.Select(id => (DarkButton)Find(rail, "nav-" + id)).ToArray();
-            if (rail.ClientSize.Height * 96L >= 400L * dpi)
-                Check(!rail.VerticalScroll.Visible && destinations.All(button =>
-                    rail.RectangleToScreen(rail.ClientRectangle).Contains(button.RectangleToScreen(button.ClientRectangle))),
-                    "all twelve destinations fit the navigation viewport at " + size);
+            if (rail.ClientSize.Height * 96L >= 400L * dpi) CheckNavigationBounds(rail, size);
             if (rail.Width < 140 * dpi / 96)
                 Check(destinations.All(button => TextRenderer.MeasureText((string)Field(button, "ShortNavigationText"), button.Font,
                     Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width + 34 * dpi / 96 <= button.Width),
