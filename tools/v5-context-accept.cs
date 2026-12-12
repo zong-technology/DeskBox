@@ -868,8 +868,8 @@ public static class V5ContextAcceptance
                     Descendants(panel).OfType<DarkButton>().All(button =>
                         TextRenderer.MeasureText(button.Text, button.Font).Width <= button.ClientSize.Width),
                     "settings controls fit their full names and prompt buttons do not overlap at " + width);
-                VerifyComposerActions(workspace, width, marker);
                 if (width != 1366) CaptureWindow(form, Path.Combine(output, "agent-options-" + width + "-dpi" + dpi + ".png"));
+                VerifyComposerActions(workspace, width, marker);
                 panel.AutoScrollPosition = new Point(0, panel.VerticalScroll.Maximum);
                 Pump();
                 Check(safety.Bottom <= panel.ClientRectangle.Bottom && safety.Bottom > 0 &&
@@ -883,8 +883,8 @@ public static class V5ContextAcceptance
             Pump();
             Check(!panel.Visible && options.Text == "会话设置" && Find(workspace, "ai-history-pane").Visible,
                 "compact history restores the correct settings action");
-            VerifyComposerActions(workspace, 800, marker);
             CaptureWindow(form, Path.Combine(output, "agent-history-compact-dpi" + dpi + ".png"));
+            VerifyComposerActions(workspace, 800, marker);
             Press(history, Keys.Enter);
             Press(options, Keys.Enter);
             Pump();
@@ -912,13 +912,28 @@ public static class V5ContextAcceptance
             .Where(control => control.Name != "ai-compose-shortcuts" || control.Text.Length > 0).ToArray();
         var composer = Find(workspace, "ai-composer");
         var boundary = composer.RectangleToScreen(composer.ClientRectangle);
+        var board = Find(workspace, "ai-message-board");
+        var viewport = board.RectangleToScreen(board.ClientRectangle);
+        var visible = boundary;
+        for (Control ancestor = composer.Parent; ancestor != null; ancestor = ancestor.Parent)
+            visible.Intersect(ancestor.RectangleToScreen(ancestor.ClientRectangle));
+        Check(visible == boundary && board.Visible && viewport.Height > 0 && !boundary.IntersectsWith(viewport),
+            "whole composer is on screen and separate from conversation at " + width +
+            " composer " + boundary + " visible " + visible + " conversation " + viewport);
         var areas = controls.Select(control => control.RectangleToScreen(control.ClientRectangle)).ToArray();
+        string hints = string.Join(" ", controls.OfType<Label>().Select(label => label.Text));
         Check(editor.Text == draft && controls.All(item => item.Visible) && areas.All(boundary.Contains) &&
             areas.SelectMany((area, index) => areas.Skip(index + 1).Select(other => !area.IntersectsWith(other))).All(clear => clear) &&
-            controls.OfType<Label>().All(label => label.Width >= TextRenderer.MeasureText(label.Text, label.Font).Width + label.Padding.Horizontal) &&
-            controls.OfType<DarkButton>().All(button => button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width),
+            hints.Contains("Enter 发送") && hints.Contains("Shift+Enter 换行") &&
+            controls.OfType<DarkSelect>().All(SelectLabelsFit) &&
+            controls.Where(item => item is Label || item is DarkButton).All(item => {
+                var size = TextRenderer.MeasureText(item.Text, item.Font);
+                return item.ClientSize.Width >= size.Width + item.Padding.Horizontal &&
+                    item.ClientSize.Height >= size.Height + item.Padding.Vertical;
+            }),
             "composer retains the draft and clear action bounds with a side pane at " + width + " " +
-            string.Join(" ", controls.Select(item => item.Name + item.Bounds)));
+            string.Join(" ", controls.Select(item => item.Name + item.Bounds + "/" +
+                TextRenderer.MeasureText(item.Text, item.Font))));
     }
 
     private static void VerifyAiAttachmentUi(MainForm form, ReferenceWorkspace workspace, ChatService chat, string output, uint dpi)

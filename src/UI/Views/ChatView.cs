@@ -366,7 +366,9 @@ namespace DeskBox.UI.Views
             _ctxInfo.Text = "Enter 发送 · Shift+Enter 换行";
             _composerFooter.Controls.Clear();
             _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
-            _composer.Resize += delegate { FitComposerHints(); };
+            // A bottom-docked child cannot change its own height during its Resize
+            // without leaving its bottom edge outside the parent's layout pass.
+            _chatCenter.Resize += delegate { FitComposerHints(); };
             _input.TabIndex = 1;
             _composerFooter.TabIndex = 2;
 
@@ -482,8 +484,13 @@ namespace DeskBox.UI.Views
             bool compactHeight = Body.ClientSize.Height < px(440);
             bool showHistory = (_showHistory ?? width >= px(1040)) && !(_paramsOpen && width < px(760));
             bool showContext = _paramsOpen || (_showContext && width >= px(showHistory ? 760 : 610));
-            int minEditor = MinimumActionWidths().Sum() + px(36);
-            int rightPadding = px(_paramsOpen ? 4 : 10);
+            bool compactWidth = width < px(530);
+            int centerInset = px(compactWidth ? 3 : 8);
+            int inputInset = px(compactWidth ? 4 : 10);
+            _intentSelect.Width = Math.Max(px(compactWidth ? 92 : 108), _intentSelect.MeasureItemsWidth());
+            int minHeader = _intentSelect.Width + TextRenderer.MeasureText(NewLineHint, _ctxInfo.Font).Width;
+            int minEditor = Math.Max(minHeader, MinimumActionWidths().Sum()) + 2 * (centerInset + inputInset);
+            int rightPadding = px(_paramsOpen ? (compactWidth ? 2 : 4) : 10);
             int minContext = _paramsOpen ? _modeSel.MeasureItemsWidth() + SystemInformation.VerticalScrollBarWidth +
                 2 * (rightPadding + px(4)) : px(145);
             int maxHistoryWidth = Math.Max(px(110), Math.Min(width - (showContext ? px(535) : px(330)),
@@ -499,7 +506,7 @@ namespace DeskBox.UI.Views
             _referenceRight.Visible = _contextDivider.Visible = showContext;
             _sessionHost.Padding = new Padding(px(8));
             _referenceRight.Padding = new Padding(rightPadding);
-            _chatCenter.Padding = new Padding(px(8), 0, px(8), 0);
+            _chatCenter.Padding = new Padding(centerInset, 0, centerInset, 0);
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
             _conversationCaption.Visible = !compactHeight;
             _conversationCaption.Padding = new Padding(px(10), 0, 0, 0);
@@ -514,8 +521,7 @@ namespace DeskBox.UI.Views
             SizeReadouts();
             _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
 
-            _composer.Padding = new Padding(px(10), px(compactHeight ? 3 : 6), px(10), px(compactHeight ? 4 : 8));
-            _intentSelect.Width = Math.Max(px(108), _intentSelect.MeasureItemsWidth());
+            _composer.Padding = new Padding(inputInset, px(compactHeight ? 3 : 6), inputInset, px(compactHeight ? 4 : 8));
             _composerFooter.Padding = new Padding(0, px(compactHeight ? 4 : 8), 0, 0);
             _ctxInfo.Padding = new Padding(px(8), 0, px(4), 0);
             FitComposerHints();
@@ -608,11 +614,12 @@ namespace DeskBox.UI.Views
                 button == _btnSend ? "发送中…" : button.Text, button.Font).Width + TiaWorkbenchStyle.Pixels(this, 4)).ToArray();
         }
 
+        private const string NewLineHint = "Shift+Enter 换行";
         private bool _fittingComposer;
         private void FitComposerHints()
         {
             if (_fittingComposer || _composerTitle == null || _referenceAttach == null) return;
-            int width = _composer.ClientSize.Width - _composer.Padding.Horizontal;
+            int width = _chatCenter.DisplayRectangle.Width - _composer.Padding.Horizontal;
             if (width <= 0) return;
             _fittingComposer = true;
             try
@@ -625,7 +632,7 @@ namespace DeskBox.UI.Views
                 for (int i = 0; i < actions.Length; i++)
                     actions[i].Width = tight ? minimum[i] : Math.Max(px(88), minimum[i]);
 
-                const string send = "Enter 发送", newline = "Shift+Enter 换行", both = send + " · " + newline;
+                const string send = "Enter 发送", both = send + " · " + NewLineHint;
                 string title = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0 ? "输入工程问题" : "工程问题";
                 int left = _referenceAttach.Width + _referenceModel.Width;
                 int gap = Math.Max(0, width - left - _btnSend.Width);
@@ -636,9 +643,9 @@ namespace DeskBox.UI.Views
                 {
                     bool showSend = TextRenderer.MeasureText(send, _ctxInfo.Font).Width <= space;
                     footer = showSend ? send : "";
-                    string combined = title + " · " + newline;
-                    title = !showSend ? send + "\r\n" + newline :
-                        TextRenderer.MeasureText(combined, _composerTitle.Font).Width <= titleWidth ? combined : newline;
+                    string combined = title + " · " + NewLineHint;
+                    title = !showSend ? send + "\r\n" + NewLineHint :
+                        TextRenderer.MeasureText(combined, _sessionCaption.Font).Width <= titleWidth ? combined : NewLineHint;
                 }
                 _composerTitle.Font = TextRenderer.MeasureText(title, _sessionCaption.Font).Width <= titleWidth
                     ? _sessionCaption.Font : _ctxInfo.Font;
