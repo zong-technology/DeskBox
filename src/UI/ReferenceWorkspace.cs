@@ -214,6 +214,7 @@ namespace DeskBox.UI
                 var main = FindForm() as MainForm;
                 if (main != null) main.ShowCommandPalette();
             }, false, 116);
+            commands.Name = "workspace-commands";
             commands.AccessibleName = "全局命令 Ctrl+K";
             DarkButton more = null;
             more = Button("工具", () => ShowMore(more), false, 68);

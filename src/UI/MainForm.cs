@@ -1361,6 +1361,8 @@ namespace DeskBox.UI
                 new CommandItem { Icon="◆", Name="项目中心", Hint="PLC / DCS / CSV 项目根目录", Execute=delegate { SwitchView("projects"); } },
                 new CommandItem { Icon="▣", Name="PLC Studio · 博图 AI 工程师", Hint="TIA 工程读取、SCL 草稿和副本验证", Execute=delegate { SwitchView("tia"); } },
                 new CommandItem { Icon="▣", Name="DCS Studio", Hint="浏览项目内 DeltaV 工程导出资料", Execute=delegate { SwitchView("dcs"); } },
+                new CommandItem { Icon="▤", Name="统一工程 Tag 台账", Hint="按系统和位号查看字段、版本和来源", Execute=delegate { EngineeringDataForm.Open(this, () => _projectScope); } },
+                new CommandItem { Icon="⇄", Name="跨系统 Tag 核对", Hint="选择两个系统比较位号，核验 A/B 来源", Execute=delegate { EngineeringDataForm.Open(this, () => _projectScope, compare: true); } },
                 new CommandItem { Icon="☑", Name="验证中心", Hint="查看阶段、资料与验证模板", Execute=delegate { SwitchView("validation"); } },
                 new CommandItem { Icon="▣", Name="工程截图 · 当前屏幕", Hint="截取鼠标所在屏幕，可圈选范围并归档", Execute=delegate { OpenScreenshot(ScreenEvidenceMode.Display); } },
                 new CommandItem { Icon="▣", Name="工程截图 · 所有屏幕", Hint="截取完整桌面 · Ctrl+Alt+Shift+D", Execute=delegate { OpenScreenshot(ScreenEvidenceMode.Desktop); } },
@@ -1377,7 +1379,11 @@ namespace DeskBox.UI
                 new CommandItem { Icon="🔔", Name="通知中心", Hint="任务与自动化提醒", Execute=delegate { SwitchView("notifications"); } },
                 new CommandItem { Icon="⚙", Name="设置中心", Hint="AI、天气、隐私、通知与系统", Execute=delegate { SwitchView("settings"); } }
             };
-            using (var f = new CommandPaletteForm(commands, Palette, BuildDynamicCommands)) f.ShowDialog(this);
+            using (var f = new CommandPaletteForm(commands, Palette, BuildDynamicCommands))
+            {
+                f.EnableTagSearch(() => _projectScope, tag => EngineeringDataForm.Open(this, () => _projectScope, selection: tag));
+                f.ShowDialog(this);
+            }
         }
 
         private List<CommandItem> BuildDynamicCommands(string query)
@@ -1451,7 +1457,7 @@ namespace DeskBox.UI
             if (q == "开始今天工作" || q == "继续昨天")
                 result.Insert(0, new CommandItem { Icon = "◫", Name = q + " · Today's Mission", Hint = "打开驾驶舱、最近项目和未完成任务", Execute = delegate { SwitchView("home"); } });
 
-            result.Add(new CommandItem { Icon = "◈", Name = "询问 AI&SI", Hint = q, Execute = delegate { SwitchView("ai"); if (_chatView != null) _chatView.SetPrompt(q); } });
+            result.Add(new CommandItem { Icon = "◈", Name = "询问 AI&SI", Hint = q, IsFallback = true, Execute = delegate { SwitchView("ai"); if (_chatView != null) _chatView.SetPrompt(q); } });
             return result;
         }
 

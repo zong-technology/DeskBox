@@ -562,6 +562,7 @@ public static class V5ContextAcceptance
             "Tag local report opens on the comparison rather than source hashes, at " +
             boardScroll + " / " + answerTop + " limit " + scrollLimit + " " + pairModel.Text);
         CaptureWindow(form, Path.Combine(output, "tag-comparison-answer-dpi" + dpi + ".png"));
+        VerifyCommandLookup(workspace, scopes.Context, output, dpi);
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
             Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
@@ -1359,6 +1360,86 @@ public static class V5ContextAcceptance
             throw;
         }
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
+    }
+
+    private static void VerifyCommandLookup(Control workspace, ProjectContext project, string output, uint dpi)
+    {
+        var entry = Find(workspace, "workspace-commands");
+        var target = new TagCenter().SearchNames(project, "位号末尾", 20, CancellationToken.None).Items.Single(t => t.SystemId == "PLC-A");
+        UseDialog(entry, "command-palette", panel =>
+        {
+            var query = (TextBox)Find(panel, "command-query");
+            var rows = (DarkList)Find(panel, "command-results");
+            var detail = (TextBox)Find(panel, "command-detail");
+            Check(query.Focused && rows.RowCount > 5, "command palette opens with keyboard focus and existing commands");
+            query.SelectedText = "跨系统";
+            Check(rows.SelectedRow.Cells[0].Contains("跨系统 Tag 核对"), "typing in the native command editor filters real actions");
+            query.Text = "Tag P-";
+            Press(query, Keys.Enter);
+            Check(panel.Visible && rows.RowCount == 0, "early Enter cannot submit a pending Tag search to an AI session");
+            WaitFor(() => detail.Text.Contains("仅显示前"), "bounded command hits", true);
+            Check(rows.RowCount == 20 && detail.Text.Contains("位号 105"), "command hits disclose the bounded total including both systems " + detail.Text);
+            query.Text = "位号：P-OK";
+            query.Text = "Tag NO_MATCH";
+            WaitFor(() => detail.Text.Contains("未找到匹配位号"), "empty name lookup", true);
+            Check(rows.RowCount == 0 && !detail.Text.Contains(target.TagId), "new command query clears the prior list and detail");
+            query.Text = "位号末尾";
+            WaitFor(() => rows.RowCount >= 2 && detail.Text.Contains("DCS-B"), "ordinary keyword lookup", true);
+            Check(rows.SelectedRow.Cells[0].Contains(target.TagName) && detail.Text.Contains("DCS-B"),
+                "unprefixed command search offers matching current-project records");
+            query.Text = "Tag 位号末尾";
+            WaitFor(() => rows.RowCount == 2 && detail.Text.Contains("DCS-B"), "two same-name command hits", true);
+            Press(query, Keys.Down);
+            Check(rows.SelectedIndex == 1 && detail.Text.Contains(target.TagName) && detail.Text.Contains(target.TagId) &&
+                detail.Text.Contains("PLC-A") && !detail.Text.Contains("DCS-B"), "command arrow keys distinguish identical names and preserve the full system ID");
+            foreach (int width in new[] { panel.Width, 560 })
+            {
+                if (width == 560) panel.ClientSize = new Size(width, 420);
+                Pump();
+                var search = Find(panel, "command-search");
+                var title = Find(panel, "command-title");
+                var hint = Find(panel, "command-keys");
+                var controls = new[] { title, hint, search, rows, detail };
+                Check(controls.All(c => c.Visible && c.Parent.ClientRectangle.Contains(c.Bounds)) &&
+                    !controls.Any(c => controls.Any(other => other != c && c.Bounds.IntersectsWith(other.Bounds))) &&
+                    hint.Width >= hint.PreferredSize.Width && title.Width >= title.PreferredSize.Width &&
+                    search.ClientRectangle.Contains(query.Bounds) && rows.Height >= 2 * rows.RowHeight &&
+                    detail.ClientSize.Height >= 3 * detail.Font.Height && detail.Text.Contains(target.TagId),
+                    "command controls fit and retain selection at " + width + " " +
+                    string.Join(" ", controls.Select(c => c.Name + " " + c.Bounds)));
+                CaptureWindow(panel, Path.Combine(output, "command-tag-" + (width == 560 ? "compact" : "normal") + "-dpi" + dpi + ".png"));
+            }
+            detail.Focus();
+            Press(detail, Keys.End);
+            detail.Select(detail.TextLength, 0);
+            detail.ScrollToCaret();
+            Pump();
+            Check(detail.ClientRectangle.Contains(detail.GetPositionFromCharIndex(detail.TextLength - 1)),
+                "command result text is selectable to the last ID digit");
+            query.Focus();
+            UseDialog(query, "engineering-data-dialog", ledger =>
+            {
+                var table = (ListView)Find(ledger, "engineering-tags-list");
+                var fields = (TextBox)Find(ledger, "engineering-tag-details");
+                WaitFor(() => table.SelectedItems.Count == 1, "command opens the selected Tag", true);
+                Check(table.Items.Count == 1 && ((EngineeringTag)table.SelectedItems[0].Tag).TagId == target.TagId &&
+                    fields.Text.Contains(target.TagName) && fields.Text.Contains(target.SourceSha256) && fields.Text.Contains("PLC-A"),
+                    "command opens the exact Tag revision, system and source without choosing the other system");
+                CaptureWindow(ledger, Path.Combine(output, "command-tag-ledger-dpi" + dpi + ".png"));
+            });
+        });
+        UseDialog(entry, "command-palette", panel =>
+        {
+            var query = (TextBox)Find(panel, "command-query");
+            query.Text = "跨系统";
+            UseDialog(query, "engineering-data-dialog", ledger =>
+            {
+                var left = (ComboBox)Find(ledger, "tag-left-system");
+                WaitFor(() => left.Visible && left.Items.Count == 2, "command opens the comparison tab", true);
+                Check(Find(ledger, "tag-compare").Enabled && ((ListView)Find(ledger, "tag-matches")).Items.Count == 0,
+                    "direct comparison command selects the page without starting a comparison");
+            });
+        });
     }
 
     private static void VerifyTagPairUi(Form panel, ProjectContext project, ChatService chat, string output, uint dpi)

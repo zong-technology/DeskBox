@@ -99,6 +99,46 @@ namespace DeskBox.AppServices
             });
         }
 
+        // Rank the entire project snapshot before limiting quick results. A normal ledger page
+        // also finds descriptions and addresses, and can put an exact name beyond the first page.
+        public TagPage SearchNames(ProjectContext project, string keyword, int limit, CancellationToken token)
+        {
+            string query = (keyword ?? "").Trim();
+            if (query.Length == 0) throw new ArgumentException("请输入需要查找的位号。");
+            var page = Snapshot(project, token);
+            var found = new List<EngineeringTag>();
+            foreach (var tag in page.Items)
+            {
+                token.ThrowIfCancellationRequested();
+                if (tag.TagName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) found.Add(tag);
+            }
+            page.Total = found.Count;
+            page.Items = found.OrderBy(tag => string.Equals(tag.TagName, query, StringComparison.OrdinalIgnoreCase) ? 0 :
+                    tag.TagName.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 1 : 2)
+                .ThenBy(tag => tag.TagName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(tag => tag.SystemId, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(tag => tag.TagId, StringComparer.Ordinal)
+                .Take(Math.Max(1, Math.Min(limit, 500))).ToList();
+            token.ThrowIfCancellationRequested();
+            return page;
+        }
+
+        public TagPage Locate(ProjectContext project, EngineeringTag selection, CancellationToken token)
+        {
+            string projectId = Require(project);
+            if (selection == null || selection.ProjectId != projectId || string.IsNullOrEmpty(selection.TagId))
+                throw new ArgumentException("当前项目与所选位号不匹配，请重新搜索。");
+            var page = Snapshot(project, token);
+            var item = page.Items.SingleOrDefault(tag => tag.TagId == selection.TagId);
+            token.ThrowIfCancellationRequested();
+            if (item == null || item.Revision != selection.Revision ||
+                item.TagName != selection.TagName || item.SystemId != selection.SystemId)
+                throw new InvalidOperationException("所选位号已变更或已移除，请重新搜索。");
+            page.Items = new List<EngineeringTag> { item };
+            page.Total = 1;
+            return page;
+        }
+
         public List<EngineeringTag> History(ProjectContext project, string id, CancellationToken token)
         {
             var scope = Require(project);

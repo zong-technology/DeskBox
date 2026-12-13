@@ -338,10 +338,35 @@ AREA NAME=""Line 1"" {
         Throws<ArgumentException>(() => service.CompareSystems(b, "ALPHA", "BETA", None), "missing systems never become invented one-sided results");
         Throws<UnauthorizedAccessException>(() => service.CompareSystems(null, "ALPHA", "BETA", None), "comparison requires project scope");
         Throws<OperationCanceledException>(() => service.CompareSystems(a, "ALPHA", "BETA", new CancellationToken(true)), "cancel comparison before ledger access");
+        var exact = service.SearchNames(a, " off_509 ", 2, None);
+        Check(exact.Total == 2 && exact.Items[0].SystemId == "ALPHA" && exact.Items[1].SystemId == "BETA" &&
+            exact.Items[1].TagId == result.Rows.Single(row => row.Name == "OFF_509").Right.TagId,
+            "command lookup reaches the two exact system IDs beyond the first 500 rows");
+        var bounded = service.SearchNames(a, "OFF_5", 1, None);
+        Check(bounded.Items.Count == 1 && bounded.Total == 22 && bounded.Items[0].TagName == "OFF_5",
+            "quick search ranks exact names before prefixes and keeps the full result count");
+        Check(service.SearchNames(a, "01", 20, None).Items.Any(tag => tag.TagName == "TEMP-01") &&
+            service.SearchNames(a, "%ID10", 20, None).Total == 0 && service.SearchNames(b, "OFF_509", 20, None).Total == 0,
+            "command lookup matches name substrings without returning addresses or other projects");
+        var hit = exact.Items[1];
+        var selected = service.Locate(a, hit, None).Items.Single();
+        Check(selected.TagId == hit.TagId && selected.SystemId == "BETA" && selected.SourceSha256 == hit.SourceSha256 &&
+            !ReferenceEquals(selected, hit), "deep link reloads the selected system version and source");
+        Throws<ArgumentException>(() => service.Locate(b, hit, None), "command lookup cannot cross project IDs");
+        Throws<UnauthorizedAccessException>(() => service.SearchNames(null, "OFF", 20, None), "command lookup requires a project");
+        Throws<ArgumentException>(() => service.SearchNames(a, "  ", 20, None), "blank input does not enumerate the ledger");
+        Throws<OperationCanceledException>(() => service.SearchNames(a, "OFF", 20, new CancellationToken(true)), "command lookup can be cancelled");
+        var stale = service.SearchNames(b, "P-1", 1, None).Items.Single();
+        var edit = service.Locate(b, stale, None).Items.Single();
+        edit.Description = "changed after lookup";
+        service.Save(b, edit, edit.Revision, None);
+        Throws<InvalidOperationException>(() => service.Locate(b, stale, None), "a revised record invalidates the earlier command result");
         Check(File.ReadAllBytes(file).SequenceEqual(bytes), "comparison and cancellation leave exact ledger bytes untouched");
         service.Save(a, new EngineeringTag { SystemId = "ALPHA", TagName = "LATER", DataType = "BOOL" }, 0, None);
         File.WriteAllText(file, "{corrupt");
         var recovered = service.CompareSystems(a, "ALPHA", "BETA", None);
+        Check(service.SearchNames(a, "OFF_509", 2, None).Recovered && service.Locate(a, hit, None).Recovered,
+            "search and direct navigation both identify a backup without restoring it");
         Check(recovered.Recovered && recovered.LedgerStamp == result.LedgerStamp &&
             recovered.Rows.All(row => row.Name != "LATER") && File.ReadAllText(file) == "{corrupt",
             "backup comparison clearly identifies its snapshot and never restores automatically");

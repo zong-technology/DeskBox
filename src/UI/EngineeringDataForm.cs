@@ -41,7 +41,7 @@ namespace DeskBox.UI
         private const int PageSize = 100;
 
         internal static string Open(IWin32Window owner, Func<ProjectContext> context, string firstPath = null, string category = null,
-            string initialEncoding = "auto")
+            string initialEncoding = "auto", EngineeringTag selection = null, bool compare = false)
         {
             var scope = context();
             if (scope == null)
@@ -49,7 +49,7 @@ namespace DeskBox.UI
                 MessageBox.Show(owner, "请先选择工程项目。", "统一工程数据", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return initialEncoding;
             }
-            using (var form = new EngineeringDataForm(scope, context, firstPath, category, initialEncoding))
+            using (var form = new EngineeringDataForm(scope, context, firstPath, category, initialEncoding, selection, compare))
             {
                 var main = owner as MainForm;
                 if (main != null) form.EnableTagDraft(command => main.OpenTagDraft(scope, command));
@@ -60,7 +60,7 @@ namespace DeskBox.UI
         }
 
         internal EngineeringDataForm(ProjectContext scope, Func<ProjectContext> current, string initial, string category,
-            string initialEncoding = "auto")
+            string initialEncoding = "auto", EngineeringTag selection = null, bool compare = false)
         {
             project = scope;
             active = current;
@@ -101,6 +101,7 @@ namespace DeskBox.UI
             restore = ActionButton(tagActions, "恢复台账", RestoreTags);
             restore.Enabled = false;
             tagList.Name = "engineering-tags-list";
+            tagDetails.Name = "engineering-tag-details";
             tagList.ColumnClick += delegate(object sender, ColumnClickEventArgs args)
             {
                 var next = args.Column == 0 ? "system" : args.Column == 2 ? "equipment" : "name";
@@ -157,7 +158,9 @@ namespace DeskBox.UI
             Shown += delegate
             {
                 scopeTimer.Start();
-                if (tabs.SelectedTab == communicationTab) LoadCommunication();
+                if (compare) tabs.SelectedTab = comparisonTab;
+                else if (selection != null) LocateTag(selection);
+                else if (tabs.SelectedTab == communicationTab) LoadCommunication();
                 else if (tabs.SelectedIndex == 0) RefreshTags(0);
                 else if (!string.IsNullOrEmpty(path)) ReadDocument();
             };
@@ -219,13 +222,33 @@ namespace DeskBox.UI
             bool reverse = descending;
             Run("读取 Tag 台账", t => tags.Query(project, q, scope, column, reverse, start, PageSize, t), page =>
             {
-                offset = start;
-                restore.Enabled = page.Recovered;
-                Rows(tagList, page.Items.Select(tag => Entry(tag, tag.SystemId, tag.TagName, tag.EquipmentId, tag.DataType, tag.Address,
-                    tag.EngineeringUnit, tag.Revision.ToString(CultureInfo.InvariantCulture))));
-                tagDetails.Clear();
-                status.Text = (note == null ? "" : note + " · ") + "共 " + page.Total + " 条 · 本页 " + page.Items.Count +
-                    (page.Recovered ? " · 主文件损坏，已读取备份。恢复前禁止写入。" : "");
+                DisplayTags(page, start, note);
+            });
+        }
+
+        private void DisplayTags(TagPage page, int start, string note)
+        {
+            offset = start;
+            restore.Enabled = page.Recovered;
+            Rows(tagList, page.Items.Select(tag => Entry(tag, tag.SystemId, tag.TagName, tag.EquipmentId, tag.DataType, tag.Address,
+                tag.EngineeringUnit, tag.Revision.ToString(CultureInfo.InvariantCulture))));
+            tagDetails.Clear();
+            status.Text = (note == null ? "" : note + " · ") + "共 " + page.Total + " 条 · 本页 " + page.Items.Count +
+                (page.Recovered ? " · 主文件损坏，已读取备份。恢复前禁止写入。" : "");
+        }
+
+        private void LocateTag(EngineeringTag selection)
+        {
+            Run("定位所选位号", t => tags.Locate(project, selection, t), page =>
+            {
+                var item = page.Items.Single();
+                filter.Text = item.TagName;
+                systemFilter.Text = item.SystemId;
+                DisplayTags(page, 0, "已定位所选版本");
+                tagList.Items[0].Focused = tagList.Items[0].Selected = true;
+                tagDetails.Focus();
+                tagDetails.Select(0, 0);
+                tagDetails.ScrollToCaret();
             });
         }
 
