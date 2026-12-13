@@ -237,11 +237,23 @@ public static class RecoveryDesktopAccept
                     explorer.Kill();
                     Check(explorer.WaitForExit(10000), "the verified Explorer process exited");
                     if (!SpinWait.SpinUntil(() => GetShellWindow() != IntPtr.Zero, 3000)) Process.Start(shellPath).Dispose();
+                    string lastObservation = null;
+                    var observed = Stopwatch.StartNew();
                     Wait(() =>
                     {
                         uint newShell;
                         GetWindowThreadProcessId(GetShellWindow(), out newShell);
-                        return newShell != 0 && newShell != originalShell && OwnsHiddenIcons(app);
+                        bool replacement = newShell != 0 && newShell != originalShell;
+                        var view = replacement ? FindIcons() : IntPtr.Zero;
+                        string state = !replacement ? "waiting for shell" : view == IntPtr.Zero ? "waiting for view" :
+                            Win32.IsWindowVisible(view) ? "visible" :
+                            GetProp(view, Marker) == new IntPtr(app.Id) ? "held by DeskBox" : "not visible, no matching lease";
+                        if (state != lastObservation)
+                        {
+                            Console.WriteLine("Explorer replacement +" + observed.ElapsedMilliseconds + " ms: " + state);
+                            lastObservation = state;
+                        }
+                        return replacement && OwnsHiddenIcons(app);
                     }, "only the replacement Explorer icon view is taken over after Explorer restarts");
                 }
                 finally

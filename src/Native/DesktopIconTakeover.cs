@@ -137,6 +137,8 @@ namespace DeskBox.Native
 
         private static void Watch(Process owner, EventWaitHandle stop)
         {
+            var readiness = new ExplorerViewReadiness();
+            var clock = Stopwatch.StartNew();
             IntPtr lastWindow = IntPtr.Zero;
             uint lastShell = 0;
             IntPtr owned = IntPtr.Zero;
@@ -154,7 +156,11 @@ namespace DeskBox.Native
                         lastWindow = window;
                         lastShell = shell;
                         RestoreMarkedWindow(window);
-                        if (window != IntPtr.Zero && Win32.IsWindowVisible(window) && ReadShowIcons() == true &&
+                        readiness.NewView(window == IntPtr.Zero ? 0 : shell, clock.ElapsedMilliseconds);
+                    }
+                    if (readiness.Pending)
+                    {
+                        if (readiness.Observe(Win32.IsWindowVisible(window), ReadShowIcons(), clock.ElapsedMilliseconds) &&
                             GetProp(window, Marker) == IntPtr.Zero && !owner.HasExited && !stop.WaitOne(0) &&
                             SetProp(window, Marker, new IntPtr(owner.Id)))
                         {
@@ -165,6 +171,7 @@ namespace DeskBox.Native
                                 RemoveProp(window, Marker);
                                 owned = IntPtr.Zero;
                             }
+                            else readiness.Acquired(shell);
                         }
                     }
                     else if (owned != IntPtr.Zero && (HasVisibleStyle(owned) || ReadShowIcons() == false))
@@ -172,6 +179,7 @@ namespace DeskBox.Native
                         // An explicit Explorer visibility change releases the lease for this window.
                         RemoveProp(owned, Marker);
                         owned = IntPtr.Zero;
+                        readiness.Released(shell);
                     }
                     if (stop.WaitOne(350)) break;
                 }
