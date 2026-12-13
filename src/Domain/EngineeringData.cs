@@ -7,6 +7,7 @@ namespace DeskBox.Domain
     {
         public string Type = "", Document = "", Sha256 = "", Version = "", Encoding = "";
         public long Bytes;
+        internal EngineeringSource CopyForImport() { return (EngineeringSource)MemberwiseClone(); }
     }
 
     public sealed class EngineeringTextPreview
@@ -73,6 +74,17 @@ namespace DeskBox.Domain
         public int Revision;
         public List<TagSourceLink> Sources = new List<TagSourceLink>();
         public List<TagRelation> Relations = new List<TagRelation>();
+
+        internal EngineeringTag CopyForImport()
+        {
+            // Imports receive a source link at commit. A preview cannot supply its own links.
+            if (Sources == null || Relations == null || Sources.Count != 0 || Relations.Count != 0)
+                throw new InvalidOperationException("导入预览的关联信息已变化。请重新预览。");
+            var copy = (EngineeringTag)MemberwiseClone();
+            copy.Sources = new List<TagSourceLink>();
+            copy.Relations = new List<TagRelation>();
+            return copy;
+        }
     }
 
     public sealed class TagImportRow

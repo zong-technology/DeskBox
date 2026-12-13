@@ -262,7 +262,7 @@ namespace DeskBox.AppServices
                 }
                 var preview = new TagImportPreview { ProjectId = id, Source = source, Rows = items.AsReadOnly(), Issues = issues.AsReadOnly(),
                     StoreStamp = ledger.Stamp, SourcePath = full };
-                preview.PayloadHash = PlanHash(preview);
+                preview.PayloadHash = PlanHash(preview, token);
                 return preview;
             });
         }
@@ -271,8 +271,13 @@ namespace DeskBox.AppServices
         {
             string id = Require(project);
             if (preview == null || preview.ProjectId != id) throw new UnauthorizedAccessException("导入预览超出当前工程范围。");
-            if (preview.Issues.Any(issue => issue.Blocking) || PlanHash(preview) != preview.PayloadHash)
-                throw new InvalidOperationException("导入预览存在阻塞错误或已变化。请重新预览。");
+            if (preview.Issues.Any(issue => issue.Blocking))
+                throw new InvalidOperationException("导入预览存在阻塞错误。请核对诊断后重新预览。");
+            // Take a private copy before checking the seal. A caller can still edit the public
+            // preview while the source is re-opened or this import waits for the ledger lock.
+            preview = CaptureImport(preview, token);
+            if (PlanHash(preview, token) != preview.PayloadHash)
+                throw new InvalidOperationException("导入预览内容已变化。请重新预览。");
             EngineeringSource source;
             using (EngineeringFiles.Open(project, preview.SourcePath, preview.Source.Type, preview.Source.Version, 128L * 1024 * 1024, token, out source))
             {
@@ -288,7 +293,7 @@ namespace DeskBox.AppServices
                         token.ThrowIfCancellationRequested();
                         if (row.ExistingId.Length == 0)
                         {
-                            var next = Copy(row.Value);
+                            var next = row.Value;
                             next.Sources.Add(SourceLink(next, preview.Source.Encoding));
                             Put(ledger, null, next);
                             result.TagIds.Add(next.TagId);
@@ -382,9 +387,42 @@ namespace DeskBox.AppServices
             return doc;
         }
 
-        private static string PlanHash(TagImportPreview plan)
+        private static TagImportPreview CaptureImport(TagImportPreview plan, CancellationToken token)
         {
-            return PlcEngineering.Hash(Json.ToJson(new { plan.Source, Rows = plan.Rows.Select(row => new { row.Value, row.State, row.ExistingId, row.Fields }), plan.Issues }));
+            token.ThrowIfCancellationRequested();
+            var rows = new List<TagImportRow>(plan.Rows.Count);
+            foreach (var row in plan.Rows)
+            {
+                token.ThrowIfCancellationRequested();
+                if (row.Value == null) throw new InvalidOperationException("导入预览缺少位号。请重新预览。");
+                rows.Add(new TagImportRow { Value = row.Value.CopyForImport(), State = row.State,
+                    ExistingId = row.ExistingId, Fields = new List<string>(row.Fields) });
+            }
+            return new TagImportPreview
+            {
+                ProjectId = plan.ProjectId, StoreStamp = plan.StoreStamp, SourcePath = plan.SourcePath,
+                Source = plan.Source.CopyForImport(), PayloadHash = plan.PayloadHash, Rows = rows.AsReadOnly(),
+                Issues = plan.Issues.Select(i => new EngineeringIssue
+                    { Blocking = i.Blocking, Location = i.Location, Message = i.Message }).ToList().AsReadOnly()
+            };
+        }
+
+        private static string PlanHash(TagImportPreview plan, CancellationToken token)
+        {
+            // Hash positional values only. Reflection order for fields and anonymous properties
+            // is not a contract on .NET Framework. This seal is never persisted in the ledger.
+            var source = plan.Source;
+            var rows = plan.Rows.Select(row =>
+            {
+                token.ThrowIfCancellationRequested();
+                var tag = row.Value;
+                return new object[] { row.State, row.ExistingId, row.Fields, tag.ProjectId, tag.TagId, tag.Revision,
+                    tag.CreatedAt, tag.UpdatedAt, tag.SourceType, tag.SourceDocument, tag.SourceLocation,
+                    tag.SourceVersion, tag.SourceSha256, FieldNames.Select(field => Value(tag, field)) };
+            });
+            var issues = plan.Issues.Select(i => new object[] { i.Blocking, i.Location, i.Message });
+            return PlcEngineering.Hash(Json.ToJson(new object[] { plan.ProjectId, plan.StoreStamp, plan.SourcePath,
+                source.Type, source.Document, source.Sha256, source.Version, source.Encoding, source.Bytes, rows, issues }));
         }
 
         private static EngineeringTag FromSource(string id, EngineeringSource source, string location, string defaultSystem)

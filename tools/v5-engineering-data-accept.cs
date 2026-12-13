@@ -254,6 +254,9 @@ AREA NAME=""Line 1"" {
         Check(bad.Issues.Count(issue => issue.Blocking) >= 3 && bad.Issues.Any(issue => issue.Message.Contains("自定义")),
             "duplicate, malformed range, missing system and unknown datatype reported");
         Throws<InvalidOperationException>(() => service.Commit(a, bad, true, None), "blocking import rolls back all rows");
+        foreach (var issue in bad.Issues) issue.Blocking = false;
+        Throws<InvalidOperationException>(() => service.Commit(a, bad, true, None),
+            "changing the displayed diagnostics cannot override the sealed findings");
 
         var latest = service.Preview(a, v2, "repeat", "", None, mapping);
         service.Save(a, new EngineeringTag { TagName = "Manual", SystemId = "QA", DataType = "REAL" }, 0, None);
@@ -350,6 +353,18 @@ AREA NAME=""Line 1"" {
         string xml = Path.Combine(a.Root, "tags.xml");
         string fhx = Write(a, "pair-review.fhx",
             "MODULE_INSTANCE NAME=\"Sensing\" {\r\n  TAG NAME=\"P101\" SYSTEM_ID=DeltaV DATA_TYPE=DINT ENG_UNITS=kPa {}\r\n}", Encoding.Unicode);
+        var edited = service.Preview(a, xml, "XML R1", "PLC", None);
+        var item = edited.Rows.Single().Value;
+        string original = item.TagName;
+        item.TagName = "OTHER";
+        Throws<InvalidOperationException>(() => service.Commit(a, edited, false, None), "edited Tag field cannot be committed");
+        item.TagName = original;
+        item.Relations.Add(new TagRelation { Kind = "test", EntityId = "unreviewed" });
+        Throws<InvalidOperationException>(() => service.Commit(a, edited, false, None), "unreviewed Tag relation cannot be imported");
+        item.Relations.Clear();
+        edited.Source.Version = "changed";
+        Throws<InvalidOperationException>(() => service.Commit(a, edited, false, None), "changed source version invalidates the seal");
+        Check(service.SystemIds(a, None).Length == 0, "rejected imports leave the project ledger empty");
         var left = CommitSourceFixture(service, xml, "XML R1", "PLC", "PLC");
         var right = CommitSourceFixture(service, fhx, "FHX R2", "DCS fallback", "DeltaV");
         var result = service.CompareSystems(a, "PLC", "DeltaV", None);
@@ -382,7 +397,11 @@ AREA NAME=""Line 1"" {
             plan.Rows[0].Value.SystemId == system, version + " preview resolves the expected system and one Tag " +
             string.Join(", ", plan.Rows.Select(item => item.Value.SystemId + "/" + item.Value.TagName)) +
             " " + string.Join(", ", issues));
-        return service.Commit(a, plan, false, None);
+        GC.Collect();
+        var result = service.Commit(a, plan, false, None);
+        Check(plan.Rows[0].Value.TagId == "" && plan.Rows[0].Value.Sources.Count == 0 &&
+            result.TagIds.Single().Length > 0, version + " commit does not mutate the reviewed plan");
+        return result;
     }
 
     private static void TestCommunications()
