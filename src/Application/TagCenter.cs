@@ -14,7 +14,7 @@ using DeskBox.Integration;
 
 namespace DeskBox.AppServices
 {
-    public sealed class TagCenter
+    public sealed partial class TagCenter
     {
         private static readonly Dictionary<string, string[]> Aliases = new Dictionary<string, string[]>
         {

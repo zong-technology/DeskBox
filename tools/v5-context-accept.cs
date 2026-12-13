@@ -516,6 +516,7 @@ public static class V5ContextAcceptance
             WaitFor(() => list.Items.Count == 1, "project Tag ledger loads", true);
             Check(list.Items[0].SubItems[1].Text == "A-MANUAL", "project route queries actual project Tag data");
             CaptureWindow(panel, Path.Combine(output, "project-tags-dpi" + dpi + ".png"));
+            VerifyTagPairUi(panel, scopes.Context, output, dpi);
         });
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
@@ -1314,6 +1315,108 @@ public static class V5ContextAcceptance
             throw;
         }
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
+    }
+
+    private static void VerifyTagPairUi(Form panel, ProjectContext project, string output, uint dpi)
+    {
+        var tabs = Descendants(panel).OfType<TabControl>().Single(item => item.TabPages.ContainsKey("tag-comparison-page"));
+        tabs.SelectedTab = tabs.TabPages["tag-comparison-page"];
+        Pump();
+        var left = (ComboBox)Find(panel, "tag-left-system");
+        var right = (ComboBox)Find(panel, "tag-right-system");
+        var start = (Button)Find(panel, "tag-compare");
+        var list = (ListView)Find(panel, "tag-matches");
+        var details = (TextBox)Find(panel, "tag-match-details");
+        var status = Find(panel, "engineering-data-status");
+        var keyword = (TextBox)Find(panel, "tag-match-name");
+        var state = (ComboBox)Find(panel, "tag-match-filter");
+        var back = (Button)Find(panel, "tag-match-previous");
+        var forward = (Button)Find(panel, "tag-match-next");
+        WaitFor(() => left.Items.Count == 1, "one registered system in the ledger", true);
+        Check(!start.Enabled && status.Text.Contains("至少两个系统") && list.Items.Count == 0,
+            "one system alone cannot start or simulate a match");
+        var service = new TagCenter();
+        string longName = "原料温度_" + new string('W', 68) + "_位号末尾";
+        var csv = new StringBuilder("Tag,system,type,unit,low,high,Address\n");
+        csv.AppendLine(longName + ",PLC-A,REAL,°C,0,80,%ID32");
+        csv.AppendLine(longName + ",DCS-B,REAL,K,0,100,CHANNEL2");
+        csv.AppendLine("P-OK,PLC-A,BOOL,,,,");
+        csv.AppendLine("P-OK,DCS-B,Bool,,,,");
+        csv.AppendLine("P-REVIEW,PLC-A,REAL,bar,0,2,");
+        csv.AppendLine("P-REVIEW,DCS-B,REAL,,0,2,");
+        csv.AppendLine("P-ONLY,DCS-B,INT,,,,");
+        for (int i = 0; i < 100; i++) csv.AppendLine("P-" + i.ToString("000") + ",PLC-A,INT,,,,");
+        string path = Path.Combine(project.Root, "cross-system-qa.csv");
+        File.WriteAllText(path, csv.ToString(), new UTF8Encoding(false));
+        var imported = service.Commit(project, service.Preview(project, path, "UI-R1", "", CancellationToken.None), false, CancellationToken.None);
+        var expected = service.CompareSystems(project, "PLC-A", "DCS-B", CancellationToken.None);
+        var first = expected.Rows.Single(row => row.Name == longName);
+        ((Button)Find(panel, "tag-reload-systems")).PerformClick();
+        WaitFor(() => left.Items.Count == 2 && right.Items.Count == 2, "reload real ledger system IDs", true);
+        left.SelectedItem = right.SelectedItem = "PLC-A";
+        Check(!start.Enabled && list.Items.Count == 0, "choosing the same system twice disables the comparison");
+        right.SelectedItem = "DCS-B";
+        Check(start.Enabled && start.Focus(), "a distinct pair makes the keyboard compare action available");
+        Press(start, Keys.Space);
+        WaitFor(() => list.Items.Count > 0 || status.Text.Contains("失败"), "actual comparison finishes", true);
+        Check(list.Items.Count == 100 && forward.Enabled && !back.Enabled && status.Text.Contains("位号 105") &&
+            status.Text.Contains("字段差异 1") && status.Text.Contains("资料不足 1") && status.Text.Contains("仅 A 101") &&
+            status.Text.Contains("仅 B 1") && status.Text.Contains("可比字段相同 1"), "whole comparison totals are independent of the current page " + status.Text);
+        Check(list.Items[0].SubItems[1].Text == longName && details.Text.Contains(first.Left.TagId) &&
+            details.Text.Contains(first.Right.TagId) && details.Text.Contains(imported.Source.Sha256) &&
+            details.Text.Contains(expected.LedgerStamp) && details.Text.Contains("RangeHigh") && details.Text.Contains("EngineeringUnit"),
+            "selected Tag difference has both revisions, source digest and same snapshot as the service");
+        foreach (int width in new[] { 1180, 600 })
+        {
+            panel.Bounds = new Rectangle(0, 0, width, width == 600 ? 470 : 748);
+            Pump();
+            CaptureWindow(panel, Path.Combine(output, "tag-comparison-" + width + "-dpi" + dpi + ".png"));
+            var selectors = Find(panel, "tag-comparison-systems");
+            var filters = Find(panel, "tag-comparison-filters");
+            var controls = new[] { selectors, filters, list, details, status };
+            var areas = controls.Select(item => item.RectangleToScreen(item.ClientRectangle)).ToArray();
+            var window = panel.RectangleToScreen(panel.ClientRectangle);
+            Check(controls.All(item => item.Visible && item.Height > 0) && areas.All(window.Contains) &&
+                areas.SelectMany((box, i) => areas.Skip(i + 1).Select(other => !box.IntersectsWith(other))).All(clear => clear) &&
+                new[] { selectors, filters }.All(bar => {
+                    var actions = bar.Controls.Cast<Control>().ToArray();
+                    return actions.All(control => bar.ClientRectangle.Contains(control.Bounds)) &&
+                        actions.SelectMany((control, index) => actions.Skip(index + 1)
+                            .Select(other => !control.Bounds.IntersectsWith(other.Bounds))).All(clear => clear) &&
+                        actions.Where(item => item is Button || item is Label).All(item =>
+                            TextRenderer.MeasureText(item.Text, item.Font).Width <= item.ClientSize.Width);
+                }) && status.Height >= status.GetPreferredSize(new Size(status.Width, 0)).Height,
+                "Tag selectors, filters, list, details and summary fit without overlap at " + width +
+                " " + string.Join(" ", areas.Select(area => area.ToString())));
+            Check(list.Columns[1].Width >= TextRenderer.MeasureText(longName, list.Font).Width &&
+                details.ReadOnly && details.WordWrap && details.Text.Contains("_位号末尾") && list.Focus(),
+                "full Tag label and always-readable detail survive resizing to " + width);
+            Press(list, Keys.Enter);
+            Pump();
+            details.Select(details.TextLength - 1, 0);
+            details.ScrollToCaret();
+            Pump();
+            Check(details.Focused && details.ClientRectangle.Contains(details.GetPositionFromCharIndex(details.TextLength - 1)) &&
+                details.Text.EndsWith(imported.Source.Sha256), "keyboard reaches final Tag source digit at " + width);
+            if (width == 600) CaptureWindow(panel, Path.Combine(output, "tag-comparison-source-dpi" + dpi + ".png"));
+        }
+        forward.PerformClick();
+        Check(list.Items.Count == 5 && back.Enabled && !forward.Enabled && status.Text.Contains("101–105"),
+            "next page reaches the last five real matches");
+        back.PerformClick();
+        state.SelectedItem = "资料不足";
+        Check(list.Items.Count == 1 && details.Text.Contains("P-REVIEW") && details.Text.Contains("待补 EngineeringUnit"),
+            "missing data filter preserves the actual missing field");
+        keyword.Text = "not-present";
+        Check(list.Items.Count == 0 && details.Text.Contains("没有符合") && !details.Text.Contains(first.Left.TagId),
+            "empty filtered results clear the previous Tag details");
+        keyword.Text = "位号末尾";
+        state.SelectedIndex = 0;
+        Check(list.Items.Count == 1 && details.Text.Contains(first.Left.TagId), "suffix search returns the complete matching name");
+        right.SelectedItem = "PLC-A";
+        Check(!start.Enabled && list.Items.Count == 0 && !details.Text.Contains(first.Left.TagId) &&
+            expected.LedgerStamp == service.CompareSystems(project, "PLC-A", "DCS-B", CancellationToken.None).LedgerStamp,
+            "changing systems drops the stale comparison and leaves the ledger untouched");
     }
 
     private static void VerifyPlcTabs(MainForm form, TiaEngineerView view, string output, uint dpi)

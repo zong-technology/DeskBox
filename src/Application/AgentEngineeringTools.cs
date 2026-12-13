@@ -15,6 +15,7 @@ namespace DeskBox.AppServices
     internal static class AgentEngineeringTools
     {
         private const string CompareTool = "engineering.compare", TagTool = "engineering.tags", McpTool = "mcp.read";
+        internal const string CompareTagsTool = "engineering.compare_tags";
         private static readonly HashSet<string> ReadOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "fs.search", "fs.read", "fs.list", "doc.read", "doc.search", "doc.summarize", "doc.ocr",
@@ -23,7 +24,10 @@ namespace DeskBox.AppServices
         };
 
         internal static bool NeedsConfirmation(IAiTool tool) { return tool.RequiresConfirm || !ReadOnly.Contains(tool.Name); }
-        internal static bool ContainsLocalProjectData(string name) { return name == AgentValidationTools.Name || name == AgentFaultCaseTools.Name; }
+        internal static bool ContainsLocalProjectData(string name)
+        {
+            return name == AgentValidationTools.Name || name == AgentFaultCaseTools.Name || name == CompareTagsTool;
+        }
         internal static bool Handles(string name) { return name == CompareTool || name == TagTool || name == McpTool || ContainsLocalProjectData(name); }
 
         internal static List<McpAgentTool> Advertise(AiChatRequest prompt, ProjectContext project, AiProvider provider)
@@ -38,6 +42,7 @@ namespace DeskBox.AppServices
             {
                 text.AppendLine(AgentValidationTools.Description);
                 text.AppendLine(AgentFaultCaseTools.Description);
+                text.AppendLine("engineering.compare_tags 参数 {left,right,tag?}。使用用户指定的两个系统 ID，按位号核对当前工程的 Tag 台账。可用 tag 指定完整位号。只报告台账字段、缺项和资料不足，不能推断设备状态。");
                 try
                 {
                     foreach (var tool in new McpGateway().AgentTools(project.Id))
@@ -78,7 +83,7 @@ namespace DeskBox.AppServices
                 if (ContainsLocalProjectData(call.Name))
                 {
                     if (!validationAllowed) { kind = "permission"; return ToolResult.Fail("此项目资料查询仅对本机模型开放。"); }
-                    var queryResult = call.Name == AgentValidationTools.Name ? AgentValidationTools.Run(call, context, token) : AgentFaultCaseTools.Run(call, context, token);
+                    var queryResult = LocalQuery(call, context, token);
                     if (!queryResult.Ok) kind = "arguments";
                     return queryResult;
                 }
@@ -135,6 +140,50 @@ namespace DeskBox.AppServices
                 kind = "tool_error";
                 return ToolResult.Fail("工程资料工具失败 · " + error.Message);
             }
+        }
+
+        internal static ToolResult LocalQuery(ToolCall call, ToolContext context, CancellationToken token)
+        {
+            if (call.Name == AgentValidationTools.Name) return AgentValidationTools.Run(call, context, token);
+            if (call.Name == AgentFaultCaseTools.Name) return AgentFaultCaseTools.Run(call, context, token);
+            if (call.Name != CompareTagsTool || context.Project == null) return ToolResult.Fail("请选择工程项目。");
+            if (call.Args.Keys.Except(new[] { "left", "right", "tag" }).Any())
+                return ToolResult.Fail("跨系统 Tag 核对仅接受 left、right 和可选的 tag。");
+            string name = Get(call, "tag").Trim();
+            if (call.Args.ContainsKey("tag") && name.Length == 0) return ToolResult.Fail("指定 tag 时请填写完整位号。");
+            TagSystemComparison report;
+            try { report = new TagCenter().CompareSystems(context.Project, Get(call, "left"), Get(call, "right"), token); }
+            catch (ArgumentException error) { return ToolResult.Fail(error.Message); }
+            var rows = report.Rows.Where(row => name.Length == 0 ||
+                string.Equals(row.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)).Take(10).ToList();
+            if (rows.Count == 0) return ToolResult.Fail("所选两个系统的台账中未找到指定的完整位号。");
+            var output = new StringBuilder();
+            output.AppendLine("A  " + report.LeftSystem + "    B  " + report.RightSystem + " · 台账快照 " + report.LedgerStamp);
+            output.AppendLine("两系统全表 · " + TagComparisonText.Summary(report));
+            output.AppendLine("仅核对台账可比字段。地址和描述不参与判定。");
+            int shown = 0;
+            foreach (var row in rows)
+            {
+                token.ThrowIfCancellationRequested();
+                string findings = TagComparisonText.Findings(row);
+                string line = row.Name + " · " + TagComparisonText.State(row.State) +
+                    (findings.Length == 0 ? "" : " · " + findings) +
+                    "\r\n" + Json.ToJson(new { A = TagEvidence(row.Left), B = TagEvidence(row.Right) });
+                if (output.Length + line.Length > 15000) break;
+                output.AppendLine(line);
+                shown++;
+            }
+            if (shown == 0) return ToolResult.Fail("单条位号的资料过长，请在统一工程 Tag 中查看详情。");
+            if (name.Length == 0 && shown < report.Rows.Count)
+                output.AppendLine("仅列出前 " + shown + " 项。请指定 tag 或在统一工程 Tag 中查看其余项。");
+            return ToolResult.Success(output.ToString().TrimEnd());
+        }
+
+        private static object TagEvidence(EngineeringTag tag)
+        {
+            if (tag == null) return null;
+            return new { tag.TagId, tag.Revision, tag.EquipmentId, tag.DataType, tag.SignalType,
+                tag.EngineeringUnit, tag.RangeLow, tag.RangeHigh, tag.SourceDocument, tag.SourceLocation, tag.SourceSha256 };
         }
 
         private static string Authorize(ToolContext context, string path)

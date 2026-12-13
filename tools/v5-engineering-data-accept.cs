@@ -37,6 +37,7 @@ public static class EngineeringDataAcceptance
             TestTextPreview();
             TestPlc();
             TestTags();
+            TestSystemComparison();
             TestCommunications();
             Console.WriteLine("PASS " + checks + " engineering data checks using isolated offline engineering-format fixtures.");
             return 0;
@@ -282,6 +283,64 @@ AREA NAME=""Line 1"" {
         Throws<IOException>(() => new TagCenter(badDisk).Save(a, new EngineeringTag { TagName = "X", SystemId = "S" }, 0, None),
             "storage I/O error prevents mutation");
         Check(File.ReadAllText(badDisk) == "held", "storage error retains existing bytes");
+    }
+
+    private static void TestSystemComparison()
+    {
+        var directory = Path.Combine(root, "comparison");
+        var service = new TagCenter(directory);
+        var csv = new StringBuilder("Tag,system,type,unit,low,high,Address\n");
+        csv.AppendLine("TEMP-01,ALPHA,REAL,°C,0,10,%ID10");
+        csv.AppendLine("temp-01,BETA,Real,°C,0.000,10.00,OTHER");
+        csv.AppendLine("FLOW,ALPHA,REAL,mA,0,10,");
+        csv.AppendLine("FLOW,BETA,REAL,MA,,20,");
+        csv.AppendLine("INCOMPLETE,ALPHA,,,,,");
+        csv.AppendLine("INCOMPLETE,BETA,,,,,");
+        csv.AppendLine("LIMIT,ALPHA,INT,,0,,");
+        csv.AppendLine("LIMIT,BETA,INT,,0,,");
+        csv.AppendLine("P-1,ALPHA,BOOL,,,,");
+        csv.AppendLine("P1,BETA,BOOL,,,,");
+        csv.AppendLine("IGNORE,OTHER,BOOL,,,,");
+        for (int i = 0; i < 510; i++) csv.AppendLine("OFF_" + i + ",ALPHA,INT,,,,");
+        csv.AppendLine("OFF_509,BETA,DINT,,,,");
+        var path = Write(a, "system-tags.csv", csv.ToString());
+        var added = service.Commit(a, service.Preview(a, path, "rev-01", "", None), false, None);
+        service.Save(b, new EngineeringTag { SystemId = "BETA", TagName = "P-1", DataType = "BOOL" }, 0, None);
+        Check(service.SystemIds(a, None).SequenceEqual(new[] { "ALPHA", "BETA", "OTHER" }) &&
+            service.SystemIds(b, None).SequenceEqual(new[] { "BETA" }), "system choices are distinct, ordered and project scoped");
+        string file = Path.Combine(directory, "engineering-tags", PlcEngineering.Hash(a.Id) + ".json");
+        var bytes = File.ReadAllBytes(file);
+        var result = service.CompareSystems(a, " alpha ", "beta", None);
+        Check(result.ProjectId == a.Id && !result.Recovered && result.LedgerStamp.Length > 0 &&
+            result.Rows.Count == 516 && result.Rows.All(row => row.Name != "IGNORE"), "comparison uses only the selected systems in one snapshot");
+        var match = result.Rows.Single(row => row.State == TagMatchState.SameFields);
+        Check(match.Name == "TEMP-01" && match.Left.TagId != match.Right.TagId && match.Left.Revision == 1 &&
+            match.Right.SourceSha256 == added.Source.Sha256 && match.Left.SourceLocation != match.Right.SourceLocation,
+            "name case, decimal precision and different addresses retain both exact source identities");
+        var change = result.Rows.Single(row => row.Name == "FLOW");
+        Check(change.State == TagMatchState.Different && change.Changed.SequenceEqual(new[] { "EngineeringUnit", "RangeHigh" }) &&
+            change.Missing.SequenceEqual(new[] { "RangeLow" }), "case-sensitive units, changed bounds and missing fields are all reported");
+        Check(result.Rows.Single(row => row.Name == "INCOMPLETE").Missing.SequenceEqual(new[] { "DataType" }) &&
+            result.Rows.Single(row => row.Name == "LIMIT").Missing.SequenceEqual(new[] { "EngineeringUnit", "RangeHigh" }) &&
+            result.Rows.Count(row => row.State == TagMatchState.Incomplete) == 2, "missing type or incomplete range cannot prove agreement");
+        Check(result.Rows.Single(row => row.Name == "P-1").State == TagMatchState.LeftOnly &&
+            result.Rows.Single(row => row.Name == "P1").State == TagMatchState.RightOnly &&
+            result.Rows.Single(row => row.Name == "OFF_509").Changed.Single() == "DataType",
+            "punctuation remains significant and counterparts beyond a 500-item query page are compared");
+        var reverse = service.CompareSystems(a, "BETA", "ALPHA", None);
+        Check(reverse.LedgerStamp == result.LedgerStamp && reverse.Rows.Single(row => row.Name == "P1").State == TagMatchState.LeftOnly &&
+            reverse.Rows.Single(row => row.Name == "FLOW").Right.TagId == change.Left.TagId, "reversing the selection exchanges sides without changing IDs");
+        Throws<ArgumentException>(() => service.CompareSystems(a, "ALPHA", "alpha", None), "same systems cannot be compared");
+        Throws<ArgumentException>(() => service.CompareSystems(b, "ALPHA", "BETA", None), "missing systems never become invented one-sided results");
+        Throws<UnauthorizedAccessException>(() => service.CompareSystems(null, "ALPHA", "BETA", None), "comparison requires project scope");
+        Throws<OperationCanceledException>(() => service.CompareSystems(a, "ALPHA", "BETA", new CancellationToken(true)), "cancel comparison before ledger access");
+        Check(File.ReadAllBytes(file).SequenceEqual(bytes), "comparison and cancellation leave exact ledger bytes untouched");
+        service.Save(a, new EngineeringTag { SystemId = "ALPHA", TagName = "LATER", DataType = "BOOL" }, 0, None);
+        File.WriteAllText(file, "{corrupt");
+        var recovered = service.CompareSystems(a, "ALPHA", "BETA", None);
+        Check(recovered.Recovered && recovered.LedgerStamp == result.LedgerStamp &&
+            recovered.Rows.All(row => row.Name != "LATER") && File.ReadAllText(file) == "{corrupt",
+            "backup comparison clearly identifies its snapshot and never restores automatically");
     }
 
     private static void TestCommunications()

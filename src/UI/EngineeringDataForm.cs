@@ -18,7 +18,7 @@ namespace DeskBox.UI
         private readonly ProjectContext project;
         private readonly Func<ProjectContext> active;
         private readonly TagCenter tags = new TagCenter();
-        private readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill };
+        private readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill, Multiline = true };
         private readonly Label status = new Label { Name = "engineering-data-status", Dock = DockStyle.Bottom, Padding = new Padding(6), UseMnemonic = false };
         private readonly Button stop = new Button { Text = "取消当前任务", AutoSize = true, Enabled = false, Name = "engineering-data-cancel" };
         private readonly ListView tagList = Grid("工程 Tag", "系统", "位号", "设备", "数据类型", "地址", "单位", "版本");
@@ -144,6 +144,8 @@ namespace DeskBox.UI
             tabs.TabPages.Add(communicationTab);
             var historianTab = CreateHistorianTab(category == "PI/UFL" ? initial : null);
             tabs.TabPages.Add(historianTab);
+            var comparisonTab = CreateTagComparisonTab();
+            tabs.TabPages.Add(comparisonTab);
             path = category == "PI/UFL" ? null : initial;
             if (category == "PI/UFL") tabs.SelectedTab = historianTab;
             else if (category == "通信资料") tabs.SelectedTab = communicationTab;
@@ -160,7 +162,8 @@ namespace DeskBox.UI
             tabs.SelectedIndexChanged += delegate
             {
                 if (work != null) return;
-                if (tabs.SelectedTab == communicationTab && !communicationLoaded) LoadCommunication();
+                if (tabs.SelectedTab == comparisonTab) LoadComparisonSystems();
+                else if (tabs.SelectedTab == communicationTab && !communicationLoaded) LoadCommunication();
                 else if (tabs.SelectedIndex == 0) RefreshTags(0);
             };
         }

@@ -479,6 +479,36 @@ internal static class V5RuntimeAccept
         Check(run.State == "succeeded" && fixture.SawComparison && evidence != null && evidence.Ok && evidence.Output.Contains("L2"),
             "model selects engineering compare and receives deterministic source positions and hashes");
 
+        var tags = new TagCenter();
+        var source = tags.Commit(project, tags.Preview(project, before, "source", "", None), false, None);
+        var linked = tags.Save(project, new EngineeringTag { TagName = "P101", SystemId = "DCS", DataType = "REAL", EngineeringUnit = "bar" }, 0, None);
+        for (int i = 0; i < 10; i++)
+            tags.Save(project, new EngineeringTag { TagName = "P" + i, SystemId = "PLC", DataType = "BOOL" }, 0, None);
+        model.Model = "tag-pair";
+        evidence = null;
+        run = runtime.Run(request, None, toolResult: (name, result) => evidence = result);
+        Check(run.State == "succeeded" && evidence != null && evidence.Ok && fixture.SawTagPair &&
+            evidence.Output.Contains(linked.TagId) && evidence.Output.Contains(source.Source.Sha256) &&
+            run.Steps.Single(step => step.Kind == "tool.call").Name == "engineering.compare_tags",
+            "the loopback model receives differences with real Tag IDs, stamped source and both values");
+        var localPair = new AgentRunRequest { Project = project, SessionId = "local-comparison",
+            Text = "工具 " + Json.ToJson(new { name = "engineering.compare_tags", args = new { left = "PLC", right = "DCS" } }),
+            Provider = new AiProvider { Id = "remote", BaseUrl = "https://example.invalid/v1", Model = "unused" },
+            BuildPrompt = () => { throw new Exception("no model for an explicit Tag command"); } };
+        string pairText = "";
+        run = runtime.Run(localPair, None, reply: (answer, error, kind) => pairText = answer);
+        Check(run.Mode == "local" && run.State == "succeeded" && run.Steps.Single().Name == "engineering.compare_tags" &&
+            pairText.Contains("位号 11") && pairText.Contains("仅列出前 10 项") && pairText.Contains(linked.TagId),
+            "local Tag comparison reports whole-ledger counts and discloses its bounded result");
+        localPair.Text = "工具 " + Json.ToJson(new { name = "engineering.compare_tags", args = new { left = "PLC", right = "DCS", tag = "P9" } });
+        run = runtime.Run(localPair, None, reply: (answer, error, kind) => pairText = answer);
+        Check(run.State == "succeeded" && pairText.Contains("P9 · 仅 A") && !pairText.Contains(linked.TagId),
+            "exact Tag selection returns a row beyond the summary limit without unrelated records");
+        localPair.Text = "工具 " + Json.ToJson(new { name = "engineering.compare_tags", args = new { left = "PLC", right = "DCS", update = true } });
+        run = runtime.Run(localPair, None);
+        Check(run.State == "failed" && tags.History(project, linked.TagId, None).Count == 1,
+            "Tag comparison rejects unknown arguments without adding revisions");
+
         var validation = new ValidationService(root);
         var requirement = (ValidationRequirement)validation.Save(project, new ValidationRequirement
             { Number = "AI-URS-01", Title = "Document pressure", Stage = "URS", Description = "Actual fixture requirement" }, 0, None);
@@ -595,7 +625,7 @@ internal static class V5RuntimeAccept
         internal readonly ManualResetEventSlim CallWaiting = new ManualResetEventSlim(), ModelWaiting = new ManualResetEventSlim();
         internal volatile bool AgentSawTool, SawSession, SchemaDrift, ReorderSchema;
         internal volatile string CallMode = "", WriteTarget = "", AgentServerId = "";
-        internal volatile bool SawComparison, SawAgentMcp, SawValidation, SawFaultCase;
+        internal volatile bool SawComparison, SawTagPair, SawAgentMcp, SawValidation, SawFaultCase;
         internal volatile string AgentRequirementId = "";
         internal int Calls, Initializes, Deletes, RetryRequests;
         internal readonly string Base;
@@ -709,6 +739,19 @@ internal static class V5RuntimeAccept
                     Respond(stream, "200 OK", "text/event-stream", Delta(Tool(Json.ToJson(new
                     {
                         name = "engineering.compare", args = new { before = "original.csv", after = "after.csv" }
+                    }))) + "data: [DONE]\n\n");
+                    return;
+                case "tag-pair":
+                    if (text.Contains("fixture result:"))
+                    {
+                        SawTagPair = text.Contains("P101") && text.Contains("EngineeringUnit") &&
+                            text.Contains("kPa") && text.Contains("bar") && text.Contains("original.csv");
+                        break;
+                    }
+                    if (!text.Contains("engineering.compare_tags")) throw new Exception("Tag comparison unavailable to local model.");
+                    Respond(stream, "200 OK", "text/event-stream", Delta(Tool(Json.ToJson(new
+                    {
+                        name = "engineering.compare_tags", args = new { left = "PLC", right = "DCS", tag = "P101" }
                     }))) + "data: [DONE]\n\n");
                     return;
                 case "a4-validation": case "a4-mutate":

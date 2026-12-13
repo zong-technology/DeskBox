@@ -105,4 +105,21 @@ namespace DeskBox.Domain
         public bool Recovered;
         public List<EngineeringTag> Items = new List<EngineeringTag>();
     }
+
+    public enum TagMatchState { Different, Incomplete, LeftOnly, RightOnly, SameFields }
+
+    public sealed class TagMatch
+    {
+        public EngineeringTag Left, Right;
+        public string Name { get { return (Left ?? Right).TagName; } }
+        public TagMatchState State;
+        public readonly List<string> Changed = new List<string>(), Missing = new List<string>();
+    }
+
+    public sealed class TagSystemComparison
+    {
+        public string ProjectId, LeftSystem, RightSystem, LedgerStamp;
+        public bool Recovered;
+        public IReadOnlyList<TagMatch> Rows { get; internal set; }
+    }
 }

@@ -403,7 +403,7 @@ namespace DeskBox.AppServices
             }
             string tool = "file-name-index";
             if (command)
-                tool = call != null && call.Name == AgentFaultCaseTools.Name ? call.Name : "engineering-calculator";
+                tool = call != null && AgentEngineeringTools.ContainsLocalProjectData(call.Name) ? call.Name : "engineering-calculator";
             var step = BeginStep(task, command ? "local.tool" : "local.search", tool, persist);
             token.ThrowIfCancellationRequested();
             var context = GetContext(request, token);
@@ -429,8 +429,8 @@ namespace DeskBox.AppServices
 
         private static ToolResult LocalTool(ToolCall call, ToolContext context)
         {
-            if (call != null && call.Name == AgentValidationTools.Name) return AgentValidationTools.Run(call, context, context.Cancellation);
-            if (call != null && call.Name == AgentFaultCaseTools.Name) return AgentFaultCaseTools.Run(call, context, context.Cancellation);
+            if (call != null && AgentEngineeringTools.ContainsLocalProjectData(call.Name))
+                return AgentEngineeringTools.LocalQuery(call, context, context.Cancellation);
             if (call == null || !new[] { "eng.scale_4_20", "eng.s7_address", "eng.modbus_float" }.Contains(call.Name))
                 return ToolResult.Fail("请输入受支持的本地工具命令。格式为 工具 后接包含 name 与 args 的 JSON 对象。");
             return ToolRegistry.Instance.Invoke(call.Name, call.Args, context);

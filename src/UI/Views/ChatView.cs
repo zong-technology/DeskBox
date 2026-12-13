@@ -761,6 +761,9 @@ namespace DeskBox.UI.Views
                     if (AgentEngineeringTools.PermitsValidation(provider)) lines.Add("项目验证、故障案例和已授权 MCP · 本机模型，MCP 调用须确认");
                 }
             }
+            if (_chat.Project != null)
+                lines.Add("跨系统 Tag 核对 · 本机只读。可在统一工程 Tag 中选择两个系统，或输入本地命令。\r\n" +
+                    "工具 {\"name\":\"engineering.compare_tags\",\"args\":{\"left\":\"系统 A 的 ID\",\"right\":\"系统 B 的 ID\"}}");
             using (var dialog = new Form { Text = "当前模式的工具与授权", ClientSize = new Size(560, 360),
                 StartPosition = FormStartPosition.CenterParent, AutoScaleMode = AutoScaleMode.Dpi })
             {
