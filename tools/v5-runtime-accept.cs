@@ -514,6 +514,7 @@ internal static class V5RuntimeAccept
         run = runtime.Run(localPair, None, reply: (answer, error, kind) => pairText = answer);
         Check(run.State == "succeeded" && pairText.Contains("工程单位 (EngineeringUnit)    A  kPa    B  bar") &&
             pairText.Contains("版本 1") && pairText.Contains("SHA-256 " + source.Source.Sha256) &&
+            pairText.IndexOf("工程单位", StringComparison.Ordinal) < pairText.IndexOf("两系统全表", StringComparison.Ordinal) &&
             !pairText.Contains("参考地址") && !pairText.Contains("P9 ·"),
             "selected Tag returns the changed A and B values and their real source without unrelated fields");
         linked.EngineeringUnit = "MPa";

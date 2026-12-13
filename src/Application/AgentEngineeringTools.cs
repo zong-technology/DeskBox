@@ -169,20 +169,23 @@ namespace DeskBox.AppServices
                 string.Equals(row.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)).Take(10).ToList();
             if (rows.Count == 0) return ToolResult.Fail("所选两个系统的台账中未找到指定的完整位号。");
             var output = new StringBuilder();
-            output.AppendLine("A  " + report.LeftSystem + "    B  " + report.RightSystem + " · 台账快照 " + report.LedgerStamp);
-            output.AppendLine("两系统全表 · " + TagComparisonText.Summary(report));
-            output.AppendLine("仅核对台账可比字段。地址和描述不参与判定。");
+            output.AppendLine((report.Recovered ? "备份快照 · " : "") + "A  " + report.LeftSystem + "    B  " + report.RightSystem);
+            string summary = "两系统全表 · " + TagComparisonText.Summary(report) +
+                "\r\n仅核对台账可比字段。地址和描述不参与判定。\r\n台账快照 " + report.LedgerStamp;
+            // A selected pair opens on its own values. Keep the whole-ledger totals below the evidence.
+            if (name.Length == 0) output.AppendLine(summary);
             int shown = 0;
             foreach (var row in rows)
             {
                 token.ThrowIfCancellationRequested();
                 string line = TagComparisonText.QueryResult(row);
-                if (output.Length + line.Length > 15000) break;
+                if (output.Length + line.Length + (name.Length == 0 ? 0 : summary.Length + 2) > 15000) break;
                 if (shown > 0) output.AppendLine();
                 output.AppendLine(line);
                 shown++;
             }
             if (shown == 0) return ToolResult.Fail("单条位号的资料过长，请在统一工程 Tag 中查看详情。");
+            if (name.Length != 0) output.AppendLine().AppendLine(summary);
             if (name.Length == 0 && shown < report.Rows.Count)
                 output.AppendLine("仅列出前 " + shown + " 项。请指定 tag 或在统一工程 Tag 中查看其余项。");
             return ToolResult.Success(output.ToString().TrimEnd());

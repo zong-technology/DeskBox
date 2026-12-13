@@ -101,8 +101,11 @@ namespace DeskBox.UI
             matches.Name = "tag-matches";
             matches.SelectedIndexChanged += delegate
             {
-                prepareTagDraft.Enabled = comparison != null && matches.SelectedItems.Count == 1;
-                LoadMatchSources(prepareTagDraft.Enabled ? (TagMatch)matches.SelectedItems[0].Tag : null);
+                // The toolbar is still disabled while the initial result selection is populated.
+                var row = comparison != null && matches.SelectedItems.Count == 1
+                    ? (TagMatch)matches.SelectedItems[0].Tag : null;
+                prepareTagDraft.Enabled = row != null;
+                LoadMatchSources(row);
             };
             matches.KeyDown += (sender, args) =>
             {

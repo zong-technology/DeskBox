@@ -552,12 +552,15 @@ public static class V5ContextAcceptance
             "explicit Tag submission records a real local task with its own visible receipt");
         var pairBoard = Find(workspace, "ai-message-board");
         var answer = pairChat.Current.Messages.Last();
+        int answerTop = (int)Field(pairBoard, "_lastMessageTop");
+        int boardScroll = (int)Field(pairBoard, "_scroll");
+        int scrollLimit = Math.Max(0, (int)Field(pairBoard, "_contentH") - pairBoard.ClientSize.Height);
         Check(answer.ToolName == "engineering.compare_tags" && answer.Content.Contains("工程单位 (EngineeringUnit)") &&
             answer.Content.Contains("量程上限 (RangeHigh)") && pairModel.Text.Contains("未调用模型") &&
             pairChat.Current.Title.StartsWith("Tag 核对") &&
-            (int)Field(pairBoard, "_scroll") == (int)Field(pairBoard, "_lastMessageTop"),
+            boardScroll == Math.Min(answerTop, scrollLimit) && answerTop - boardScroll + pairEditor.Font.Height <= pairBoard.ClientSize.Height,
             "Tag local report opens on the comparison rather than source hashes, at " +
-            Field(pairBoard, "_scroll") + " / " + Field(pairBoard, "_lastMessageTop") + " " + pairModel.Text);
+            boardScroll + " / " + answerTop + " limit " + scrollLimit + " " + pairModel.Text);
         CaptureWindow(form, Path.Combine(output, "tag-comparison-answer-dpi" + dpi + ".png"));
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
@@ -1449,14 +1452,17 @@ public static class V5ContextAcceptance
             toolbar.ClientRectangle.Contains(sourcePicker.Bounds) && toolbar.ClientRectangle.Contains(verifySource.Bounds) &&
             !sourcePicker.Bounds.IntersectsWith(verifySource.Bounds) && !sourcePicker.Bounds.IntersectsWith(stop.Bounds) &&
             TextRenderer.MeasureText(verifySource.Text, verifySource.Font).Width <= verifySource.ClientSize.Width &&
-            !toolbar.Bounds.IntersectsWith(tabs.Bounds), "Tag source picker fits the narrow header and starts in field view");
+            !toolbar.Bounds.IntersectsWith(tabs.Bounds), "Tag source picker fits the narrow header and starts in field view " +
+            sourcePicker.Items.Count + " options, enabled " + sourcePicker.Enabled + ", " +
+            toolbar.Bounds + " " + sourcePicker.Bounds + " " + verifySource.Bounds);
         sourcePicker.SelectedIndex = 1;
         Check(verifySource.Enabled && details.Text.Contains("A 来源 1") && details.Text.Contains(" · L2") &&
             !details.Text.Contains("文件摘要与台账一致"), "Tag source metadata alone never claims a verified file");
         verifySource.PerformClick();
         WaitFor(() => !stop.Enabled, "finish A source lookup", true);
         Check(details.Text.Contains("文件摘要与台账一致") && details.Text.Contains(imported.Source.Sha256) &&
-            details.Text.Contains("PLC-A,REAL,°C,0,80,%ID32") && details.Focused, "Tag source A opens the exact CSV location and digest");
+            details.Text.Contains("PLC-A,REAL,°C,0,80,%ID32") && details.Focused, "Tag source A opens the exact CSV location and digest " +
+            status.Text.Replace("\r\n", " ") + ", focused " + details.Focused);
         sourcePicker.SelectedIndex = 2;
         Check(!details.Text.Contains("文件摘要与台账一致") && !details.Text.Contains("%ID32") && details.Text.Contains(" · L3"),
             "Tag source change clears the previous excerpt before any read");
