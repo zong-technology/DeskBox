@@ -46,7 +46,6 @@ namespace DeskBox.UI
             colors = palette;
             item = incident;
             version = expectedVersion;
-            savedText = Json.ToJson(item);
             showMedia = focusAttachments;
             Name = "incident-editor";
             Text = version == 0 ? "新建现场事件" : "现场事件 · 调查与处理";
@@ -125,7 +124,7 @@ namespace DeskBox.UI
                 var fixedProject = Entry("project", project.Name, true);
                 fixedProject.ReadOnly = true;
                 fixedProject.Height = Font.Height * 2 + Px(7);
-                fixedProject.ScrollBars = ScrollBars.None;
+                fixedProject.ScrollBars = ScrollBars.Vertical;
                 AddField(editor, 0, 0, 2, "关联项目", fixedProject);
             }
             AddField(editor, 1, 0, 1, "设备 / 位号", equipment);
@@ -136,6 +135,9 @@ namespace DeskBox.UI
             AddField(editor, 4, 0, 2, "调查 / 根因", cause);
             AddField(editor, 5, 0, 2, "处理措施（解决或关闭时必填）", solution);
             fields.Controls.Add(editor);
+            // Compare controls against the values actually rendered. Opening an older event to
+            // attach a file must not normalize whitespace or change a synchronized text revision.
+            savedText = Json.ToJson(Draft());
             media = BuildMedia();
             content.Controls.AddRange(new Control[] { fields, media });
             Controls.AddRange(new Control[] { content, heading, footer });
@@ -160,9 +162,12 @@ namespace DeskBox.UI
             FormClosing += delegate(object sender, FormClosingEventArgs args)
             {
                 if (work != null) { args.Cancel = true; CancelWork(); return; }
-                if (!closingForScope && DialogResult != DialogResult.OK && pending.Count > 0 &&
-                    MessageBox.Show(this, "离开将放弃尚未保存的附件选择。已经保存的事件与归档不受影响。", "放弃待存附件？",
-                        MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                if (closingForScope || DialogResult == DialogResult.OK) return;
+                bool changed = Json.ToJson(Draft()) != savedText;
+                if (!changed && pending.Count == 0) return;
+                var edits = changed ? (pending.Count == 0 ? "文字修改" : "文字修改和附件选择") : "附件选择";
+                if (MessageBox.Show(this, "离开将放弃尚未保存的" + edits + "。已经保存的事件与归档不受影响。", "放弃未保存的内容？",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                     args.Cancel = true;
             };
             RefreshActions();
@@ -173,6 +178,7 @@ namespace DeskBox.UI
         private DarkButton Command(string text, string id, bool primary = false)
         {
             return new DarkButton(text) { Name = id, AccessibleName = text, Palette = colors, Primary = primary, Font = Font,
+                BackColor = Color.Transparent,
                 Width = ButtonWidth(text), Height = Math.Max(Px(34), Font.Height + Px(12)),
                 Margin = new Padding(Px(4), Px(3), Px(4), Px(3)), Anchor = AnchorStyles.Left };
         }
@@ -302,9 +308,8 @@ namespace DeskBox.UI
             }
         }
 
-        private async Task SaveAsync()
+        private IncidentDto Draft()
         {
-            if (work != null || !SameScope()) return;
             var draft = Json.FromJson<IncidentDto>(Json.ToJson(item));
             draft.ProjectId = project == null ? projectIds[Math.Max(0, projectList.SelectedIndex)] : project.Id;
             draft.Equipment = equipment.Text.Trim();
@@ -314,6 +319,13 @@ namespace DeskBox.UI
             draft.Description = description.Text.Trim();
             draft.Cause = cause.Text.Trim();
             draft.Solution = solution.Text.Trim();
+            return draft;
+        }
+
+        private async Task SaveAsync()
+        {
+            if (work != null || !SameScope()) return;
+            var draft = Draft();
             if (draft.Description.Length == 0 || ((draft.Status == "closed" || draft.Status == "resolved") && draft.Solution.Length == 0))
             {
                 Switch(false);

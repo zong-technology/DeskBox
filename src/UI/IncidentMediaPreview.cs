@@ -41,7 +41,8 @@ namespace DeskBox.UI
             return path;
         }
 
-        internal static Bitmap Photo(ValidationService service, ProjectContext project, IncidentMediaFile draft, Evidence record, CancellationToken token)
+        internal static Bitmap Photo(ValidationService service, ProjectContext project, IncidentMediaFile draft, Evidence record,
+            CancellationToken token, int maxEdge = 1920)
         {
             var path = PathFor(service, project, draft, record, token);
             using (var input = File.OpenRead(path))
@@ -51,7 +52,7 @@ namespace DeskBox.UI
                 if ((long)original.Width * original.Height > 64000000)
                     throw new InvalidDataException("原图尺寸较大，请导出原件查看。");
                 var max = Math.Max(original.Width, original.Height);
-                double ratio = Math.Min(1d, 1920d / max);
+                double ratio = Math.Min(1d, (double)maxEdge / max);
                 var output = new Bitmap(Math.Max(1, (int)(original.Width * ratio)), Math.Max(1, (int)(original.Height * ratio)));
                 try
                 {

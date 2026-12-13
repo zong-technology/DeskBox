@@ -36,6 +36,9 @@ public static class V5ContextAcceptance
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr key, IntPtr data);
+    [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] private static extern IntPtr GetDlgItem(IntPtr dialog, int id);
     [DllImport("user32.dll", EntryPoint = "SendMessageW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern IntPtr ReadListText(IntPtr window, uint message, IntPtr key, StringBuilder text);
     [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
@@ -2560,6 +2563,25 @@ public static class V5ContextAcceptance
                 Press(save, Keys.Enter);
                 Check(message.Text.Contains("现象") && sync.Incidents.Count == original, "empty description cannot create an event");
                 Find(dialog, "incident-description").Text = description;
+                using (var cancelDiscard = new System.Windows.Forms.Timer { Interval = 65 })
+                {
+                    bool asked = false;
+                    cancelDiscard.Tick += delegate
+                    {
+                        // Only drive the No button of this test editor's own native confirmation.
+                        var prompt = GetActiveWindow();
+                        if (prompt == IntPtr.Zero || GetWindow(prompt, 4) != dialog.Handle) return;
+                        var no = GetDlgItem(prompt, 7);
+                        if (no == IntPtr.Zero) return;
+                        cancelDiscard.Stop();
+                        asked = true;
+                        SendMessage(prompt, 0x0111, (IntPtr)7, no);
+                    };
+                    cancelDiscard.Start();
+                    Press(Find(dialog, "incident-back"), Keys.Enter);
+                    Check(asked && dialog.Visible && Find(dialog, "incident-description").Text == description &&
+                        sync.Incidents.Count == original, "declining discard keeps text-only incident draft without saving");
+                }
                 Find(dialog, "incident-equipment").Text = "TEST-A";
                 Find(dialog, "incident-owner").Text = "本机测试";
                 DropMedia(grid, movie, shot, shot);
@@ -2605,9 +2627,7 @@ public static class V5ContextAcceptance
                 if (!dialog.IsDisposed && dialog.Visible && dialog.DialogResult != DialogResult.OK)
                 {
                     // Do not leave an unattended discard prompt if a UI assertion fails.
-                    dialog.DialogResult = DialogResult.Cancel;
-                    ((System.Collections.IList)Field(dialog, "pending")).Clear();
-                    dialog.Close();
+                    dialog.Dispose();
                 }
             }
         }, true);
@@ -2618,8 +2638,20 @@ public static class V5ContextAcceptance
             "retry creates no duplicate or redundant incident revision and selects by id");
         File.Delete(movie);
         File.Delete(shot);
+        var selected = (DarkList)Find(page, "project-incident-list");
+        var summary = Find(page, "incident-selected-media");
+        var thumbnail = (PictureBox)Find(page, "incident-selected-photo");
+        WaitFor(() => thumbnail.Image != null, "incident inspector loads the verified local photo", true);
+        Check(summary.Text.Contains("照片 1") && summary.Text.Contains("视频 1") && summary.Visible && thumbnail.Visible,
+            "selected incident shows attachment counts and verified photo after the source files are gone");
+        int index = selected.SelectedIndex;
+        selected.SelectIndex(index == 0 ? 1 : 0);
+        Check(thumbnail.Image == null && !thumbnail.Visible && !summary.Visible, "other incident clears previous image and counts immediately");
+        selected.SelectIndex(index);
+        WaitFor(() => thumbnail.Image != null, "selected incident restores its own image", true);
         CaptureWindow(main, Path.Combine(output, "incident-list-dpi" + dpi + ".png"));
-        UseDialog(Find(page, "incident-media-open-editor"), "incident-editor", dialog =>
+        var entry = dpi == 120 ? summary : Find(page, "incident-media-open-editor");
+        UseDialog(entry, "incident-editor", dialog =>
         {
             var grid = (DataGridView)Find(dialog, "incident-media-list");
             var photo = (PictureBox)Find(dialog, "incident-media-preview");
@@ -2641,7 +2673,10 @@ public static class V5ContextAcceptance
             UseDialog(open, "incident-media-viewer", viewer =>
             {
                 var state = Find(viewer, "incident-playback-status").Text;
+                Console.WriteLine("Windows media components: " + string.Join(", ", new[] { "mfplay.dll", "mfplat.dll", "mciqtz32.dll" }
+                    .Select(file => file + "=" + File.Exists(Path.Combine(Environment.SystemDirectory, file)))));
                 Console.WriteLine("Incident video renderer: " + state);
+                CaptureWindow(viewer, Path.Combine(output, "incident-video-dpi" + dpi + ".png"));
                 Check(state.Contains("播放") || state.Contains("导出原件"), "video viewer reports native player or explicit codec limitation");
             }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "video viewer closed", true);

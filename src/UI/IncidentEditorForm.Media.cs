@@ -84,6 +84,19 @@ namespace DeskBox.UI
                 ReadOnly = true, WordWrap = true, ScrollBars = ScrollBars.Vertical, Height = Font.Height * 3 + Px(9) };
             var preview = new Panel { Dock = DockStyle.Bottom, Padding = new Padding(0, Px(7), 0, Px(7)) };
             preview.Controls.Add(picture);
+            files.Paint += delegate(object sender, PaintEventArgs args)
+            {
+                if (files.Rows.Count != 0 || preview.Visible) return;
+                var bounds = files.ClientRectangle;
+                bounds.Y = files.ColumnHeadersHeight;
+                bounds.Height -= bounds.Y;
+                if (bounds.Height < Font.Height) return;
+                var hint = project == null ? "请先打开所属工程" : "从当前项目添加照片或视频";
+                if (project != null && bounds.Height >= Font.Height * 3)
+                    hint += "\r\n支持多选或拖入，每个文件最多 512 MiB";
+                TextRenderer.DrawText(args.Graphics, hint, Font, bounds, colors.TextDim,
+                    TextFormatFlags.NoPrefix | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
+            };
             var center = new Panel { Dock = DockStyle.Fill };
             center.Controls.Add(files);
             center.Controls.Add(preview);
@@ -248,7 +261,7 @@ namespace DeskBox.UI
                 previewWork = request;
                 try
                 {
-                    var image = await Task.Run(() => IncidentMediaPreview.Photo(service, project, draft, record, request.Token), request.Token);
+                    var image = await Task.Run(() => IncidentMediaPreview.Photo(service, project, draft, record, request.Token, 960), request.Token);
                     if (request != previewWork || IsDisposed || !SameScope()) { image.Dispose(); return; }
                     picture.Image = image;
                     previewHint.Visible = false;

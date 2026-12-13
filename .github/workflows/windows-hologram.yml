@@ -199,7 +199,7 @@ jobs:
       - name: Verify Engineering OS project isolation and capture native WinForms routes
         id: v5_ui
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 7
         shell: powershell
         run: |
           $env:DESKBOX_MCP_TEST_PYTHON = (Get-Command python).Source
@@ -296,6 +296,7 @@ jobs:
             dist/v5-qa/incident-*.png
             dist/v5-qa/dashboard-populated-dpi*.png
             dist/v5-qa/primary-visual/*/*-incidents.png
+            dist/v5-qa/primary-visual/*.log
             dist/v5-qa/context-accept-*.log
             dist/v5-qa/screenshot-evidence-accept.log
           if-no-files-found: ignore

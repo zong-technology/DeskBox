@@ -9,7 +9,7 @@ using DeskBox.Sync;
 
 namespace DeskBox.UI.Views
 {
-    public class IncidentsView : ViewBase
+    public partial class IncidentsView : ViewBase
     {
         private readonly LocalSyncCoordinator _sync;
         private readonly WorkspaceStore _projects;
@@ -54,12 +54,15 @@ namespace DeskBox.UI.Views
             _detailText.ForeColor = Palette.Text;
             _summary.BackColor = Palette.HeaderBg;
             _summary.ForeColor = Palette.TextDim;
+            attachmentSummary.Palette = Palette;
+            attachmentPhoto.BackColor = Palette.HeaderBg;
         }
 
         private void ShowSelection()
         {
             var row = _list.SelectedRow == null ? null : _list.SelectedRow.Tag as SyncRecord;
             var item = row == null ? null : Json.FromJson<IncidentDto>(row.Json);
+            ShowAttachments(item);
             if (item == null) { _detailText.Text = "请选择事件，查看现象与处理措施。"; return; }
             _detailText.Text = StateText(item.Status) + "   /   " + item.Severity + "   ·   版本 " + row.Version
                 + "\r\n\r\n现象描述\r\n" + item.Description
@@ -169,6 +172,7 @@ namespace DeskBox.UI.Views
                 Font = UiKit.CachedFont("Microsoft YaHei UI", 10, FontStyle.Regular), Multiline = true, ReadOnly = true, WordWrap = true,
                 ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, AccessibleName = "当前事件完整详情" };
             inspector.Controls.Add(_detailText);
+            AddAttachmentSummary();
             results = new Panel { Dock = DockStyle.Fill, BackColor = Palette.Bg };
             results.Controls.AddRange(new Control[] { _list, inspector });
             results.SizeChanged += delegate { FitResults(); };
@@ -214,7 +218,8 @@ namespace DeskBox.UI.Views
             _summary.Text="共 "+rows.Count+" 项 · 待处理 "+rows.Count(x=>x.Item.Status=="open")+" · 调查中 "+rows.Count(x=>x.Item.Status=="investigating")+" · 已关闭 "+rows.Count(x=>x.Item.Status=="closed")+" · 影像仅存本机";
             if (selectedIndex >= 0) _list.SelectIndex(selectedIndex);
             else if (_detailText != null && _list.RowCount > 0) _list.SelectIndex(0);
-            else if (_detailText != null) _detailText.Text = "当前范围没有匹配的现场事件";
+            else if (_detailText != null) _detailText.Text = rows.Count == 0
+                ? "暂无现场事件。\r\n\r\n新建事件后，可以附上现场照片或视频。" : "没有匹配的事件，请检查搜索词或状态。";
         }
         private void Edit(SyncRecord record, bool focusAttachments = false)
         {
@@ -235,6 +240,14 @@ namespace DeskBox.UI.Views
         }
         private void Changed(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(ReloadData));}catch{}}else ReloadData();}
         protected override void OnActivated(){ReloadData();}
-        protected override void Dispose(bool disposing){if(disposing)_sync.Changed-=Changed;base.Dispose(disposing);}
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _sync.Changed -= Changed;
+                ClearAttachmentPreview();
+            }
+            base.Dispose(disposing);
+        }
     }
 }
