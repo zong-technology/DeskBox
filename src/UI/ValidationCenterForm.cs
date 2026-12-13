@@ -392,6 +392,23 @@ namespace DeskBox.UI
             }
         }
 
+        private void FitEvidenceColumn(DataGridViewTextBoxColumn column, int index)
+        {
+            column.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            column.MinimumWidth = TextRenderer.MeasureText(column.HeaderText + " ▲", grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font).Width;
+            if (index == 1 || index == 5)
+            {
+                column.CellTemplate = new EvidenceTextCell();
+                column.FillWeight = index == 1 ? 47 : 53;
+                return;
+            }
+            // Only the two long columns participate in Fill. Combining Fill with
+            // competing minimum widths on all six columns can overflow a narrow grid.
+            string sample = index == 0 ? "截图标注副本" : index == 2 ? "FAT" : index == 3 ? "999" : "已归档";
+            column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            column.Width = Math.Max(column.MinimumWidth, TextRenderer.MeasureText(sample, grid.DefaultCellStyle.Font ?? grid.Font).Width + 6);
+        }
+
         private void Display(string[] headers, IEnumerable<GridRow> rows, bool evidence = false)
         {
             grid.SuspendLayout();
@@ -403,14 +420,7 @@ namespace DeskBox.UI
                 for (int i = 0; i < headers.Length; i++)
                 {
                     var column = new DataGridViewTextBoxColumn { Name = "col" + i, HeaderText = headers[i], SortMode = DataGridViewColumnSortMode.Automatic };
-                    if (evidence)
-                    {
-                        bool identifier = i == 1 || i == 5;
-                        if (identifier) column.CellTemplate = new EvidenceTextCell();
-                        column.FillWeight = identifier ? 32 : i == 0 ? 13 : 8;
-                        column.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-                        column.MinimumWidth = TextRenderer.MeasureText(headers[i] + " ▲", grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font).Width;
-                    }
+                    if (evidence) FitEvidenceColumn(column, i);
                     grid.Columns.Add(column);
                 }
                 int count = 0;

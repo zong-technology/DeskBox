@@ -2641,6 +2641,7 @@ public static class V5ContextAcceptance
             table.ClientSize, full, visible, needed, string.Join("/", table.Columns.Cast<DataGridViewColumn>().Select(column => column.Width)));
         Check(visible.Top == full.Top && visible.Height == full.Height && full.Height >= needed && full.Top >= table.ColumnHeadersHeight &&
             table.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) <= table.ClientSize.Width &&
+            !table.Controls.OfType<HScrollBar>().Any(bar => bar.Visible) &&
             row.Cells[1].InheritedStyle.WrapMode == DataGridViewTriState.True && row.Cells[5].InheritedStyle.WrapMode == DataGridViewTriState.True,
             "selected evidence row fits its measured text and available width at " + table.Width + " px");
         foreach (var cell in new[] { row.Cells[1], row.Cells[5] })
