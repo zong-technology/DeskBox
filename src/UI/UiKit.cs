@@ -87,9 +87,9 @@ namespace DeskBox.UI
                 if (Focused) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Math.Max(1, Width - 7), Math.Max(1, Height - 7)), ink, background);
                 return;
             }
-            Color bg = Primary ? p.Accent : p.PanelAlt;
-            if (_hover) bg = Primary ? UiKit.Mix(p.Accent, Color.Black, 0.12) : p.Hover;
-            if (_down) bg = Primary ? UiKit.Mix(p.Accent, Color.Black, 0.24) : UiKit.Mix(p.Hover, Color.Black, 0.2);
+            Color bg = Primary ? p.CommandFill : p.PanelAlt;
+            if (_hover) bg = Primary ? UiKit.Mix(p.CommandFill, Color.Black, 0.12) : p.Hover;
+            if (_down) bg = Primary ? UiKit.Mix(p.CommandFill, Color.Black, 0.24) : UiKit.Mix(p.Hover, Color.Black, 0.2);
             var r = new Rectangle(0, 0, Width - 1, Height - 1);
             Palette.FillRounded(g, bg, r, Radius);
             if (!Primary) Palette.DrawRounded(g, p.Line, r, Radius, 1f);

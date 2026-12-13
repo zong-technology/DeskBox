@@ -94,6 +94,14 @@ namespace DeskBox.UI
                 preview.Visible = preview.Height >= Px(88);
             };
             area.Controls.AddRange(new Control[] { center, information, bar, fileCount });
+            area.SizeChanged += delegate
+            {
+                // On a short display, preserve the grid first. The tab already gives the attachment count.
+                int reserve = files.ColumnHeadersHeight + Font.Height * 5 + Px(36);
+                int room = area.ClientSize.Height - area.Padding.Vertical - bar.Height;
+                fileCount.Visible = room >= reserve + information.Height + fileCount.Height;
+                information.Visible = room >= reserve + information.Height;
+            };
             foreach (var surface in new Control[] { area, files, picture, previewHint })
             {
                 surface.AllowDrop = true;
@@ -196,6 +204,7 @@ namespace DeskBox.UI
             string label = "照片与视频  " + (archived.Count + pending.Count);
             mediaTab.Text = mediaTab.AccessibleName = label;
             mediaTab.Width = ButtonWidth(label);
+            switches.Width = mediaTab.Width + editTab.Width + mediaTab.Margin.Horizontal + editTab.Margin.Horizontal + Px(6);
         }
 
         private void ReleasePreview()

@@ -2556,7 +2556,8 @@ public static class V5ContextAcceptance
                 Pump();
                 Press(Find(dialog, "incident-media-tab"), Keys.Enter);
                 Pump();
-                Check(grid.Visible && !Find(dialog, "incident-fields").Visible && grid.DisplayedRowCount(true) > 0,
+                Check(grid.Visible && !Find(dialog, "incident-fields").Visible && grid.DisplayedRowCount(false) > 0 &&
+                    grid.GetRowDisplayRectangle(grid.CurrentCell.RowIndex, true).Height >= grid.CurrentRow.Height,
                     "compact media tab keeps a reachable file list");
                 CheckMediaCommands(dialog);
                 CaptureWindow(dialog, Path.Combine(output, "incident-media-compact-dpi" + dpi + ".png"));
@@ -2577,12 +2578,13 @@ public static class V5ContextAcceptance
                     sync.Incidents.Count == original + 1, "failed attachment keeps picks and identifies already committed text");
                 File.Copy(Path.Combine("tools", "fixtures", "incident-test.mp4"), movie, true);
                 Press(save, Keys.Enter);
-                WaitFor(() => !dialog.Visible || save.Enabled, "save photos and video", true);
-                Check(!dialog.Visible, "media retry completed: " + message.Text);
+                // The modal loop can only hide the form after this timer callback returns.
+                WaitFor(() => dialog.DialogResult == DialogResult.OK || save.Enabled, "save photos and video", true);
+                Check(dialog.DialogResult == DialogResult.OK, "media retry returns a success receipt: " + message.Text);
             }
             finally
             {
-                if (!dialog.IsDisposed && dialog.Visible)
+                if (!dialog.IsDisposed && dialog.Visible && dialog.DialogResult != DialogResult.OK)
                 {
                     // Do not leave an unattended discard prompt if a UI assertion fails.
                     dialog.DialogResult = DialogResult.Cancel;
@@ -2632,6 +2634,17 @@ public static class V5ContextAcceptance
             Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
                 .SetEquals(new[] { "现场照片", "现场视频" }), "distinct photo and video types on existing incident evidence route");
             CaptureWindow(dialog, Path.Combine(output, "incident-evidence-dpi" + dpi + ".png"));
+            var query = Find(dialog, "incident-evidence-search");
+            query.Text = "短片.mp4";
+            Press(query, Keys.Enter);
+            WaitFor(() => table.RowCount == 1, "media filename filter", true);
+            Check(((Evidence)table.Rows[0].Tag).FileName == Path.GetFileName(movie), "related evidence can be found by the archived filename");
+            query.Text = "附图.png";
+            Press(query, Keys.Enter);
+            Pump();
+            UseDialog(Descendants(dialog).OfType<Button>().Single(button => button.Text == "预览或定位原件…"), "incident-media-viewer",
+                viewer => Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null),
+                    "photo preview also works from the original evidence list"));
         });
     }
 

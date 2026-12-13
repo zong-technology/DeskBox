@@ -374,6 +374,22 @@ namespace DeskBox.UI
         {
             var record = SelectedRecord as Evidence;
             if (record == null) return;
+            if (IncidentMediaFile.IsMedia(record) && !IncidentMediaPreview.NeedsCodec(record.FileName))
+            {
+                var palette = FieldWindowStyle.Colors(this);
+                if (record.Source.Type == IncidentMediaFile.Video)
+                    Run("核对现场视频", token => service.EvidencePath(project, record, token), path =>
+                    {
+                        using (var viewer = new IncidentMediaPreview(record.FileName, null, path, palette)) viewer.ShowDialog(this);
+                    });
+                else
+                    Run("读取现场照片", token => IncidentMediaPreview.Photo(service, project, null, record, token), photo =>
+                    {
+                        using (photo)
+                        using (var viewer = new IncidentMediaPreview(record.FileName, photo, "", palette)) viewer.ShowDialog(this);
+                    });
+                return;
+            }
             Run("读取归档文件", token =>
             {
                 var path = service.EvidencePath(project, record, token);

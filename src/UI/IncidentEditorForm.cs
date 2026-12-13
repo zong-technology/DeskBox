@@ -61,7 +61,7 @@ namespace DeskBox.UI
 
             var heading = new AlpineBand { Name = "incident-editor-banner", Dock = DockStyle.Top, Height = Px(68),
                 Padding = new Padding(Px(18), 0, Px(8), 0) };
-            var title = new Label { Text = Text, ForeColor = AlpineBand.TitleInk, BackColor = Color.Transparent,
+            var title = new Label { Text = version == 0 ? Text : "调查与处理", ForeColor = AlpineBand.TitleInk, BackColor = Color.Transparent,
                 Font = UiKit.CachedFont("Microsoft YaHei UI", 15, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill };
             heading.Controls.Add(title);
             var footer = new TableLayoutPanel { Name = "incident-editor-footer", Dock = DockStyle.Bottom, ColumnCount = 3,
@@ -82,13 +82,19 @@ namespace DeskBox.UI
             footer.Controls.Add(back, 1, 0);
             footer.Controls.Add(save, 2, 0);
 
-            switches = new FlowLayoutPanel { Dock = DockStyle.Top, Name = "incident-tabs", Height = Px(44), WrapContents = false,
-                Padding = new Padding(Px(8), Px(2), 0, 0), BackColor = colors.HeaderBg };
+            switches = new FlowLayoutPanel { Dock = DockStyle.Right, Name = "incident-tabs", WrapContents = false,
+                Width = Px(242), BackColor = Color.Transparent };
             editTab = Command("事件信息", "incident-edit-tab");
             mediaTab = Command("照片与视频", "incident-media-tab");
             editTab.Click += delegate { Switch(false); };
             mediaTab.Click += delegate { Switch(true); };
             switches.Controls.AddRange(new Control[] { editTab, mediaTab });
+            heading.Controls.Add(switches);
+            switches.SizeChanged += delegate
+            {
+                int top = Math.Max(0, (switches.Height - editTab.Height - editTab.Margin.Vertical) / 2);
+                switches.Padding = new Padding(0, top, 0, 0);
+            };
 
             content = new Panel { Dock = DockStyle.Fill, BackColor = colors.Bg };
             fields = new Panel { Name = "incident-fields", AutoScroll = true, BackColor = colors.CardBg };
@@ -105,8 +111,7 @@ namespace DeskBox.UI
                 names = names.Concat(new[] { "原项目 · " + item.ProjectId }).ToArray();
             }
             if (project != null) { projectIds = new[] { project.Id }; names = new[] { project.Name }; }
-            projectList = Choice("project", names, Array.IndexOf(projectIds, item.ProjectId));
-            projectList.Enabled = project == null;
+            if (project == null) projectList = Choice("project", names, Array.IndexOf(projectIds, item.ProjectId));
             equipment = Entry("equipment", item.Equipment);
             owner = Entry("owner", item.Owner);
             severity = Choice("severity", Severity, Array.IndexOf(Severity, item.Severity));
@@ -114,7 +119,15 @@ namespace DeskBox.UI
             description = Entry("description", item.Description, true);
             cause = Entry("cause", item.Cause, true);
             solution = Entry("solution", item.Solution, true);
-            AddField(editor, 0, 0, 2, "关联项目", projectList);
+            if (projectList != null) AddField(editor, 0, 0, 2, "关联项目", projectList);
+            else
+            {
+                var fixedProject = Entry("project", project.Name, true);
+                fixedProject.ReadOnly = true;
+                fixedProject.Height = Font.Height * 2 + Px(7);
+                fixedProject.ScrollBars = ScrollBars.None;
+                AddField(editor, 0, 0, 2, "关联项目", fixedProject);
+            }
             AddField(editor, 1, 0, 1, "设备 / 位号", equipment);
             AddField(editor, 1, 1, 1, "负责人", owner);
             AddField(editor, 2, 0, 1, "严重程度", severity);
@@ -125,7 +138,7 @@ namespace DeskBox.UI
             fields.Controls.Add(editor);
             media = BuildMedia();
             content.Controls.AddRange(new Control[] { fields, media });
-            Controls.AddRange(new Control[] { content, switches, heading, footer });
+            Controls.AddRange(new Control[] { content, heading, footer });
             content.SizeChanged += delegate { ArrangePanels(); };
             SizeChanged += delegate { heading.Height = Px(ClientSize.Height < Px(528) ? 46 : 68); };
             scopeTimer.Tick += delegate
@@ -199,7 +212,8 @@ namespace DeskBox.UI
         {
             showMedia = attachments;
             ArrangePanels();
-            if (!attachments) description.Focus(); else if (addFiles.Enabled) addFiles.Focus();
+            if (!attachments) editTab.Focus();
+            else if (addFiles.Enabled) addFiles.Focus();
         }
 
         private void ArrangePanels()
@@ -239,6 +253,9 @@ namespace DeskBox.UI
         private void Report(string message, bool error = false)
         {
             status.Text = message;
+            var required = TextRenderer.MeasureText(message, status.Font, new Size(Math.Max(1, status.Width - 8), int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl);
+            status.ScrollBars = required.Height > status.Height ? ScrollBars.Vertical : ScrollBars.None;
             status.ForeColor = error ? TiaWorkbenchStyle.Error(colors) : colors.TextDim;
             status.SelectionStart = 0;
             status.ScrollToCaret();
@@ -289,7 +306,7 @@ namespace DeskBox.UI
         {
             if (work != null || !SameScope()) return;
             var draft = Json.FromJson<IncidentDto>(Json.ToJson(item));
-            draft.ProjectId = projectIds[Math.Max(0, projectList.SelectedIndex)];
+            draft.ProjectId = project == null ? projectIds[Math.Max(0, projectList.SelectedIndex)] : project.Id;
             draft.Equipment = equipment.Text.Trim();
             draft.Owner = owner.Text.Trim();
             draft.Severity = Severity[severity.SelectedIndex];

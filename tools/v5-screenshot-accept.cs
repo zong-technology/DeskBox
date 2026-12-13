@@ -258,8 +258,9 @@ public static class V5ScreenshotAcceptance
             !validation.Read(a, Token).All<Evidence>().Any(IncidentMediaFile.IsMedia), "failed and cancelled batches roll back new blobs and links");
 
         var saved = validation.AttachIncidentMedia(a, incident.Id, 1, batch.Concat(batch), Token);
-        Check(saved.Count == 2 && validation.AttachIncidentMedia(a, incident.Id, 1, batch, Token).Count == 0,
-            "same content within and across batches does not duplicate incident media");
+        string stamp = validation.Read(a, Token).Stamp;
+        Check(saved.Count == 2 && validation.AttachIncidentMedia(a, incident.Id, 1, batch, Token).Count == 0 &&
+            validation.Read(a, Token).Stamp == stamp, "duplicate batch leaves both incident media and ledger version unchanged");
         var all = reader.ReadIncidentEvidence(a, incident.Id, Token).All<Evidence>().ToList();
         Check(all.Count == 4 && all.Count(IncidentMediaFile.IsMedia) == 2 && saved.All(x =>
             x.ProjectId == a.Id && x.ExecutionId == "" && x.ParentEvidenceId == "" && x.Status == "archived"),
@@ -272,6 +273,9 @@ public static class V5ScreenshotAcceptance
         File.Delete(image);
         var stored = new ValidationService();
         Check(saved.All(x => stored.VerifyEvidence(a, x, Token) == "verified"), "archived copies survive source removal and service restart");
+        var backup = DataBackupService.CreateBackup("incident-media");
+        Check(backup.Ok && saved.All(row => Directory.GetFiles(ProjectDirectory(backup.Directory, a.Id),
+            row.StoredPath, SearchOption.AllDirectories).Any()), "profile backup includes both linked originals after source deletion");
         var export = Path.Combine(a.Root, "original.mp4");
         var recorded = saved.Single(x => x.Source.Type == IncidentMediaFile.Video);
         stored.ExportEvidence(a, recorded, export, Token);

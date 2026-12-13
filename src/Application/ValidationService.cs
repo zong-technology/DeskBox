@@ -489,8 +489,10 @@ namespace DeskBox.AppServices
                 var added = new List<Evidence>();
                 try
                 {
+                    int before = snapshot.Records.Count;
                     var saved = change(snapshot, directory, added);
-                    store.Save(directory, snapshot, token);
+                    // Archive transactions are append-only. An idempotent retry must not rotate the last backup.
+                    if (snapshot.Records.Count != before) store.Save(directory, snapshot, token);
                     return saved;
                 }
                 catch

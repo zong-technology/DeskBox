@@ -12,6 +12,16 @@ namespace DeskBox.UI
         /// <summary>是否浅色主题（用于半透明底板/描边的明暗选择）</summary>
         public bool IsLight { get; private set; }
 
+        // Separate the primary action from cyan engineering status indicators. Keep custom accents intact.
+        internal Color CommandFill
+        {
+            get
+            {
+                return Accent.ToArgb() == Color.FromArgb(65, 217, 255).ToArgb()
+                    ? Color.FromArgb(184, 174, 255) : Accent;
+            }
+        }
+
         public static Palette For(string theme, string accentHex)
         {
             var p = new Palette();

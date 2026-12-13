@@ -81,7 +81,11 @@ namespace DeskBox.UI
                 MessageBox.Show(owner, "请先选择工程项目。", "验证工作台", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
-            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents, incidentId, initialRecordType)) form.ShowDialog(owner);
+            using (var form = new ValidationCenterForm(project, activeProject, tasks, incidents, incidentId, initialRecordType))
+            {
+                if (incidentId.Length > 0) FieldWindowStyle.Apply(form, owner, "现场事件  /  关联证据");
+                form.ShowDialog(owner);
+            }
         }
 
         private ValidationCenterForm(ProjectContext project, Func<ProjectContext> activeProject,
@@ -112,6 +116,11 @@ namespace DeskBox.UI
             Add(top, "查找", RefreshRows);
             Add(top, "重新读取", () => LoadSnapshot());
             if (!incidentEvidence) Add(top, "恢复备份…", Restore);
+            else
+            {
+                search.Name = "incident-evidence-search";
+                search.AccessibleName = "按文件名、类型、记录 ID 或哈希筛选";
+            }
             top.Controls.Add(cancel);
             var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, Panel1MinSize = 90, Panel2MinSize = 90 };
             split.Panel1.Controls.Add(grid);
@@ -166,16 +175,16 @@ namespace DeskBox.UI
             try
             {
                 var value = await Task.Run(() => operation(cancellation.Token), cancellation.Token);
-                if (!IsDisposed && project.SameScope(activeProject()))
+                if (IsDisposed || !project.SameScope(activeProject()) || cancellation.IsCancellationRequested)
                 {
-                    if (!cancellation.IsCancellationRequested)
-                    {
-                        work = null;
-                        status.Text = activity + "完成。";
-                        display(value);
-                    }
-                    else status.Text = "任务已取消。";
+                    var unused = value as IDisposable;
+                    if (unused != null) unused.Dispose();
+                    if (!IsDisposed && cancellation.IsCancellationRequested) status.Text = "任务已取消。";
+                    return;
                 }
+                work = null;
+                status.Text = activity + "完成。";
+                display(value);
             }
             catch (OperationCanceledException) { if (!IsDisposed) status.Text = "任务已取消。"; }
             catch (Exception error) { if (!IsDisposed) status.Text = activity + "失败 · " + error.Message; }
@@ -248,7 +257,7 @@ namespace DeskBox.UI
         private bool RecordsMatch(ValidationRecord row)
         {
             var term = search.Text.Trim();
-            return term.Length == 0 || new[] { row.Number, row.Title, row.Id, row.Description, row.Stage, row.Status, row.SystemId, row.EquipmentId, Summary(row) }
+            return term.Length == 0 || new[] { row.Number, row.Title, row.Id, row.Description, row.Stage, row.Status, row.SystemId, row.EquipmentId, DisplayTitle(row), Summary(row) }
                 .Any(value => (value ?? "").IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0);
         }
 
@@ -339,8 +348,6 @@ namespace DeskBox.UI
 
         private static GridRow Row(object data, params string[] values) { return new GridRow { Item = data, Values = values }; }
 
-        // WinForms word wrapping leaves a continuous digest wider than the cell.
-        // Break only the displayed text. Sorting, copying and verification use the stored value.
         private void FitEvidenceColumn(DataGridViewTextBoxColumn column, int index)
         {
             column.DefaultCellStyle.WrapMode = DataGridViewTriState.True;

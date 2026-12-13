@@ -53,7 +53,11 @@ namespace DeskBox.UI
         {
             var project = active();
             if (project == null) return;
-            using (var form = new FaultCaseForm(project, active, initialId)) form.ShowDialog(owner);
+            using (var form = new FaultCaseForm(project, active, initialId))
+            {
+                FieldWindowStyle.Apply(form, owner, "现场事件  /  故障案例");
+                form.ShowDialog(owner);
+            }
         }
 
         private FaultCaseForm(ProjectContext project, Func<ProjectContext> active, string initialId)
