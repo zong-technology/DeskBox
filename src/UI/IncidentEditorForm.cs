@@ -170,7 +170,7 @@ namespace DeskBox.UI
                 FlatStyle = FlatStyle.Flat, BackColor = colors.PanelAlt, ForeColor = colors.Text };
             control.Items.AddRange(options);
             control.SelectedIndex = Math.Max(0, index);
-            control.DropDownWidth = Math.Min(Screen.FromPoint(Cursor.Position).WorkingArea.Width - Px(40), options.Max(ButtonWidth) + Px(24));
+            control.DropDownWidth = Math.Min(Screen.FromPoint(Cursor.Position).WorkingArea.Width - Px(40), options.Max(option => ButtonWidth(option)) + Px(24));
             return control;
         }
 
