@@ -1370,20 +1370,25 @@ public static class V5ContextAcceptance
         editor.Text = "保留草稿 · Ctrl+K";
         workspace.FindForm().Activate();
         editor.Focus();
+        Form palette = null;
         UseDialog(editor, "command-palette", panel =>
         {
+            palette = panel;
             var query = (TextBox)Find(panel, "command-query");
             Check(query.Focused && query.TextLength == 0, "Ctrl+K opens the command editor from a focused AI draft");
             query.Text = "Tag P-";
-            Press(query, Keys.Escape);
-            Check(!panel.Visible, "Escape closes command search while lookup is pending");
-        }, trigger: delegate
+            keybd_event((byte)Keys.Escape, 0, 0, UIntPtr.Zero);
+            keybd_event((byte)Keys.Escape, 0, 2, UIntPtr.Zero);
+            WaitFor(() => panel.DialogResult == DialogResult.Cancel, "Escape requests cancellation", true);
+        }, allowSelfClose: true, trigger: delegate
         {
             byte[] keys = { (byte)Keys.ControlKey, (byte)Keys.K };
             foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
             foreach (byte key in keys.Reverse()) keybd_event(key, 0, 2, UIntPtr.Zero);
         });
         Pump();
+        Check(palette != null && !palette.Visible && !Application.OpenForms.Cast<Form>().Contains(palette),
+            "Escape closes command search while lookup is pending");
         Check(editor.Text == "保留草稿 · Ctrl+K", "command shortcut preserves the active AI draft");
         editor.Clear();
         UseDialog(entry, "command-palette", panel =>

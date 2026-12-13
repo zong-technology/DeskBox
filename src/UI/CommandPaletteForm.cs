@@ -52,7 +52,6 @@ namespace DeskBox.UI
             ClientSize = new Size(720, 520);
             BackColor = palette.Bg;
             Padding = new Padding(2);
-            KeyPreview = true;
 
             _shell = new Panel { Dock = DockStyle.Fill, BackColor = palette.CardBg };
             _shell.Paint += delegate(object s, PaintEventArgs e)
@@ -90,10 +89,15 @@ namespace DeskBox.UI
                 _query.Inner.Focus();
                 ReloadData();
             };
-            KeyDown += delegate(object s, KeyEventArgs e)
-            {
-                if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; Close(); }
-            };
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData != Keys.Escape) return base.ProcessCmdKey(ref msg, keyData);
+            CancelSearch();
+            DialogResult = DialogResult.Cancel;
+            Close();
+            return true;
         }
 
         internal void EnableTagSearch(Func<ProjectContext> current, Action<EngineeringTag> openTag)
@@ -262,6 +266,7 @@ namespace DeskBox.UI
             var command = SelectedCommand;
             if (command == null || command.Execute == null) return;
             var owner = Owner;
+            CancelSearch();
             Close();
             try { command.Execute(); }
             catch (Exception error)
