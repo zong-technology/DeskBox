@@ -347,3 +347,15 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `654c0da45a10e00b5282bd8030c00909b8d7d07f51f7db3102d20165cebf25ce` |
 | `DeskBox-Windows-Setup` 归档 | `ed67ab8ecd7849f3879938820bf8035e0888bdfb52586121839d64b6c7067497` |
 | `DeskBox-V5-Engineering-UI` 归档 | `fa0aba16be77a1b2aece90472a0625d9894c6649725988f2c5ab14facf463a13` |
+
+## Alpha 跨系统 Tag 核对验收构建
+
+2026-12-13 受测源码 `5c08a4b8e7215528f96693d66131468f8ac00495`，Windows 运行 [49069056727](https://github.com/zong-technology/DeskBox/actions/runs/49069056727)。前一轮文档和证据提交为 `eac772b`。版本字段沿用 `5.0.0-recovery.r3.1`。本次选择 `publish=false`，仅供 QA。已核对 GitHub 两份归档摘要、构建清单、单件哈希、便携包内程序及两次独立启动回执。[安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16656609414) · [截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16657800274) · [操作记录](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `2b9f7aeb6d1a14d1145fa2c5bc04be5ea5cf6927e420fdb914105222fa7b5b57` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `1dd1c83a7329313e1af39f280bbb2de15e08a6a300a2f337186e89a2cf5edbbe` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `8e94533fe667ac7453c66a4fe798447edc2ae779c90ed4d75f845197ad8dd072` |
+| `DeskBox-Windows-Setup` 归档 | `3c7825d208b136ecfda6470e9f298dd896e929d67a32228bbc532972add56f31` |
+| `DeskBox-V5-Engineering-UI` 归档 | `e7a4e5e9b889bc522dcb0bbefc41d3ae11cc4303cfb1c4578f50b8ae997c7357` |

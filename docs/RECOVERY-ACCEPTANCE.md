@@ -289,3 +289,48 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 [无界面回归](../tools/v5-runtime-accept.cs)在回环 HTTP/SSE 和独立 stdio 测试服务上通过 97 项，包括拒绝、授权、部分失败、取消、MCP 回执和项目隔离。未使用外部模型、第三方生产服务或真实设备。原生程序通过 138 项，安装、升级和回退通过 85 项，解压便携包两次启动并正常退出，测试配置保留。
 
 环境为 Windows Server 2025 单屏 1920×1080。2K、4K 显示请求返回 -2，200% 不可用。175%、跨屏与 Windows 10/11 工程电脑尚待复测。以上均为 Alpha 运行记录，两张已确认设计图的[原件登记](UI-DESIGN-V5/references/README.md)单独维护。
+
+## Alpha 跨系统 Tag 核对
+
+在隔离目录创建测试项目和资料，走实际 WinForms、台账、文件读取与本机 Agent 路径。界面里的系统、位号和任务来自测试数据。测试不接入 PLC、DCS 或实际生产系统。没有由图二的示意状态生成执行记录。
+
+### 复现与修正
+
+- [首轮核对](https://github.com/zong-technology/DeskBox/actions/runs/49043423272)与[会话转入](https://github.com/zong-technology/DeskBox/actions/runs/49044320739)在三档缩放通过。复看 150% 截图发现本机回复中的换行被合并，命令编辑框下沿只显示部分文字。随后按整行分配编辑高度，本机回复按原文显示，首次展开从判定开始阅读。
+- [来源联合用例](https://github.com/zong-technology/DeskBox/actions/runs/49045245652)在提交预览时中止。[分段诊断](https://github.com/zong-technology/DeskBox/actions/runs/49045589318)确认 XML 已生成一条无阻塞错误的预览，随后原摘要复核失败。新实现按固定顺序计算预览值的摘要并从已校验的私有副本写入。保留预览的项目、原件 SHA-256、诊断、映射、字段及并发版本校验。测试没有降低导入条件。
+- [首次加载来源](https://github.com/zong-technology/DeskBox/actions/runs/49068577820)已通过 122 项离线工程数据检查，窗口测试在 96 DPI 第一次选择位号后发现来源菜单禁用。填充首行时工具栏整体仍处于加载状态。现从列表选中对象建立来源菜单，单条命令先返回所选记录与双方取值，随后给出全表统计。
+
+### Windows 实测与操作
+
+2026-12-13 受测源码 `5c08a4b8e7215528f96693d66131468f8ac00495`。[原生运行 49069056727](https://github.com/zong-technology/DeskBox/actions/runs/49069056727) · [全部工程 UI 截图和日志](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16657800274) · [安装与便携测试包](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16656609414) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-跨系统-tag-核对验收构建) · [操作指南](UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)
+
+| 实际操作 | 检查结果 | Windows 原图 |
+| --- | --- | --- |
+| 当前项目选择 A、B 两个系统，比较 105 个测试位号 | 字段差异 1，资料不足 1，仅 A 101，仅 B 1，可比字段相同 1。首批显示 100 个，下一页 5 个。切换系统或筛选为空时清除旧详情。 | [1180×748，125%](recovery-evidence/alpha-tag-comparison-1180-dpi120.png) |
+| 缩到 600×470 后选中长位号，按 Enter 查看详情 | 系统、筛选、翻页、转入会话、列表和统计各有可用空间。列表可横向滚动，详情可换行、复制，用键盘可到达末位。 | [窄窗，150%](recovery-evidence/alpha-tag-comparison-600-dpi144.png) |
+| 选择 A、B 的不同来源，先查记录，再核验原件 | 记录只显示来源元数据。核验后显示所选文件和行号。切换来源清空旧摘录，文件发生变化时再次核验撤下先前的结果。 | [来源记录](recovery-evidence/alpha-tag-comparison-source-dpi144.png) · [核验结果](recovery-evidence/alpha-tag-comparison-proof-dpi144.png) |
+| 从所选行转到 AI 核对，切回原会话，再打开核对草稿 | 未发附件受保护。原草稿可继续编辑，新命令未自动发送。输入框可读最后一行，长命令可滚动。 | [待发送，150%](recovery-evidence/alpha-tag-comparison-draft-dpi144.png) |
+| 手动提交受限命令，核对回执 | 本机工具生成任务 ID 与执行结果。回执从判定和双方取值开始，长位号保留原文。未调用模型。 | [本机回执，150%](recovery-evidence/alpha-tag-comparison-answer-dpi144.png) |
+
+| 缩放 | 工程上下文 | 其中跨系统 Tag / AI 交互 | 一级页面深色 / 浅色 |
+| --- | --- | --- | --- |
+| 100%（96 DPI） | 489 通过 | 31 / 48 | 96 / 96 通过 |
+| 125%（120 DPI） | 491 通过 | 31 / 48 | 97 / 97 通过 |
+| 150%（144 DPI） | 490 通过 | 31 / 48 | 98 / 98 通过 |
+
+每档工程上下文均为零失败。Tag 与 AI 是其中的操作子集，不重复累加。工程 UI 归档共 453 张 PNG，其中跨系统核对 18 张。上表的六张操作原图由该归档逐字节复制。截图反映隔离测试下的实际 WinForms 窗口，与[两张设计基准图的原件登记](UI-DESIGN-V5/references/README.md)分开维护。
+
+- [离线工程数据](../tools/v5-engineering-data-accept.cs)通过 122 项，包含 516 行双系统核对、项目范围、取消、备份只读、原始台账字节不变、导入预览篡改，以及 PLC XML 和 DeltaV FHX 的来源复核。
+- [Agent 与 MCP](../tools/v5-runtime-accept.cs)在回环 HTTP/SSE 和独立 stdio 测试服务上通过 103 项，覆盖受限命令、单项查询、快照失效、参数约束与模型访问边界。
+- 原生程序通过 138 项，安装、升级和回退通过 85 项。解压便携包后在程序目录外启动两次，均正常退出并保留测试配置。此构建未正式发布。
+
+本次为 Windows Server 2025 单屏 1920×1080。请求 2560×1440 与 3840×2160 均返回 -2，200% 缩放不可用。175%、多屏、Windows 10/11 工程电脑和实际工业环境仍待验证。各窗口尺寸是本次运行的布局用例，不能代替完整显示矩阵。
+
+### 补充字段组合复核
+
+在 Linux 上使用 .NET 8 加载上述 Windows 包内 `DeskBox.exe` 的托管程序集，仅调用内存判定与文本生成逻辑。独立按字段计算缺项和差异集合，并交换两侧重新核对每个结果。每侧 648 种输入来自以下取值的笛卡尔积。
+
+- 类型为空、BOOL、Bool 或 DINT。单位为空、kPa 或 KPa。信号为空、AI 或 ai。设备编号为空、P01 或 p01。
+- 上下限取均空、只有下限 0、只有上限 1、0 至 1、0.000 至 1.00 或 0 至 2。
+
+419,904 组配对中，296,424 组字段差异、122,895 组资料不足、585 组可比字段相同。另测 1,296 条单侧记录。含中文与特殊符号的 512 字符位号在详情和本机结果中均完整保留，本机结果未带出测试地址和自由描述。该项补充检查不涉及 Windows 绘制、设备在线状态或生产数据。

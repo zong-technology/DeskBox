@@ -16,6 +16,7 @@
 | `EngineeringDocuments.Read / Excerpt / Compare / ExportDiff` | 项目、来源文件、版本和取消。返回结构化记录、原文、确定性差异或报告。以文件哈希核对来源定位。 |
 | `TagCenter.Query / Save / History / CompareRevisions` | 项目、筛选、稳定 TagId 或预期修订。返回分页、台账记录或版本差异。 |
 | `TagCenter.Preview / Commit / Export / Restore` | 映射列、确认模式、项目及来源。先预览，再原子提交或导出。恢复前复核备份。 |
+| `TagCenter.SystemIds / CompareSystems` | 读取当前项目系统清单，按两个系统 ID 从同一台账快照获取[逐项核对结果](UI-HANDOFF/DATA-MODELS.md#跨系统-tag-判据)。仅内存计算。 |
 | `ValidationService.Read / Save / Link / WithdrawLink` | 项目、实体、预期修订或双方 ID。校验实体类型和项目后保存。 |
 | `ValidationService.RecordExecution / Review / CloseDeviation / AssessImpact` | 记录执行步骤、人工结果、对应修订和意见。审核、关闭及影响评估还校验当前账户权限。 |
 | `ValidationService.ArchiveEvidence / VerifyEvidence / ExportEvidence / RestoreEvidence` | 归档或核对项目文件，返回证据状态。恢复要求大小和 SHA‑256 均与记录相符。 |
@@ -59,6 +60,7 @@
 | `McpGateway.Discover / Invoke / InvokeForAgent` | 先注册和实际发现，再按项目授权调用。Agent 路径检查 Schema、实时授权和人工确认。 |
 | `validation.query` | 只读当前项目的需求、执行、RTM、证据、偏差、历史、影响与交付资料。限本机模型或显式本地调用。 |
 | `engineering.compare / engineering.tags` | 读取获授权工程资料或查询当前项目 Tag。使用确定性计算，返回来源及定位。 |
+| `engineering.compare_tags` | 只读当前项目两个系统的 Tag。可选完整位号及快照标记，限本机模型或显式本地调用。[参数及上限](UI-HANDOFF/COMMANDS.md#跨系统-tag-命令) |
 | `TiaOpenness.Run / PlcEngineering.ReadExports` | 区分 TIA 真实作业回执与本机导出文件分析。实际设备、用途和工具需匹配作业授权。 |
 
 [命令参数](UI-HANDOFF/COMMANDS.md) · [事件](UI-HANDOFF/EVENTS.md) · [错误](UI-HANDOFF/ERROR-STATES.md)

@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准，最新 Windows 候选为 R3.1。 [仓库指令](../AGENTS.md) · [当前状态与下载](#recovery-r31)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) · [R3.1 基线](#recovery-r31)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -37,6 +37,8 @@ DBX-T05 已统一现场工程工具目录，保留量程、仪表、PLC / Modbus
 PLC Studio 已补充硬件与网络拓扑的自适应布局。机架按模块名留出空间，清单按当前资料测量列宽。工作区较窄时画布、清单和详情上下排列，选中连接后的端点操作保留在滚动区外。受测源码 `dcf490a` 的三档工程操作回归分别通过 409、411、410 项。1600×900 的实际点击及跳转已通过，安装回退和便携版已复测。[QA 构建](V5-BUILD-PROVENANCE.md#alpha-plc-硬件与拓扑验收构建) · [查看完整名称和路径](UI-HANDOFF/USER-FLOWS.md#plc-studio-硬件与拓扑) · [原生截图及实测范围](RECOVERY-ACCEPTANCE.md#alpha-plc-硬件与拓扑)
 
 Alpha 已补充 DBX-A02 执行回执。会话与执行记录区分取消请求、终态和远端结果未知。长工具回执支持键盘展开与翻页，短窗口优先留出完整回复末行和可编辑草稿。受测源码 `85f0a35` 在 96、120、144 DPI 下分别通过 458、460、459 项工程回归，回环 Agent / MCP 通过 97 项。[操作](UI-HANDOFF/USER-FLOWS.md#核对和停止-agent-任务) · [Windows 证据](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执) · [QA 包与校验](V5-BUILD-PROVENANCE.md#alpha-agent-执行回执验收构建)
+
+2026-12-13 Alpha 增加[跨系统 Tag 核对](UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)。同一项目下按位号查看两侧字段、版本和原件，支持本机核对草稿与快照过期保护。导入保留现有数据格式。受测源码 `5c08a4b` 在 96、120、144 DPI 下通过 489、491、490 项工程上下文检查。离线工程数据通过 122 项，回环 Agent / MCP 通过 103 项。[操作与截图](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) · [本轮 QA 包](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16656609414) · [SHA-256](V5-BUILD-PROVENANCE.md#alpha-跨系统-tag-核对验收构建)
 
 ## Recovery R0
 

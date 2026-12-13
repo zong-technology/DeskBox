@@ -26,9 +26,12 @@
 | EngineeringTag | TagId、ProjectId、TagName、SystemId、EquipmentId、Description、DataType、SignalType、EngineeringUnit、RangeLow/RangeHigh、Address、来源、时间和 Revision。 |
 | TagSourceLink / TagRelation | 来源类型、原文、版本、哈希和编码。Relation 预留 instrument、requirement、test、incident、document 的稳定 ID。 |
 | TagImportPreview / TagImportResult | 带锁定源和台账版本的候选行、冲突/错误、写入结果统计和 TagIds。 |
+| TagSystemComparison / TagMatch | 两个系统共用一个 ProjectId、LedgerStamp 和 Recovered 标记。每行保留双方 EngineeringTag、判定、Changed、Missing。仅凭内存快照查看，不创建新台账或合并 TagId。 |
 | McpGrant / AgentStep | 增加明确授权的 AllowAgent 与批准时实际 Schema。AgentStep.ReceiptId 关联执行时的网关回执。 |
 
 台账 `engineering-tags/` 分项目存储，带校验和、版本、原子写入和上一版。备份只读、修复明确确认。旧会话、项目文件、TIA 和 MCP 手动配置沿用。
+
+`TagImportPreview` 是临时预览。核对摘要按固定顺序覆盖项目、台账版本、来源、行、映射字段、原始值和诊断。提交时复制预览并从副本重新计算，拒绝外加来源与关联。校验和写入使用同一副本。该摘要不会替代来源文件的 SHA-256，也不会写入旧版台账。
 
 ## alpha.4 验证领域
 
@@ -99,3 +102,16 @@
 旧版和全局目录共用 `tia-requirement[-local].json`、`tia-programming[-local]/<任务 ID>/task.json` 与 `tia-jobs/<作业 ID>/`。需求只有文本。编程记录按 AI 环境区分，作业回执沿用共用目录。作业读取同目录 `approved-operation.json` 与 `result.json`，没有结果时只读核对 `write-started.json`。
 
 人工确认按记录在数据目录 `tia-legacy-links/<Key>.json` 原子新建关联，保留 `ProjectId`、区分类型和环境的 `Key`、原文件 `Sha256`、可选的请求文件 `RequestSha256` 和 `ConfirmedUtc`。原始哈希包含 UTF-8 BOM。关联不存正文，随原数据目录一起备份。原路径和原文件须保留，缺失或校验不通过时不能根据名称重建归属。这些字段不具备电子签名效力。
+
+## 跨系统 Tag 判据
+
+按台账已有的位号规则配对，忽略首尾空格和大小写。标点、前导零、内部空格均保留。系统 ID 要在该项目中真实存在，重复位号导致配对不唯一时拒绝给出结果。两个系统整体统计采用互斥分类。
+
+| 判定 | 依据 |
+| --- | --- |
+| 仅 A、仅 B | 另一系统无同名位号。保留已有一侧的记录。 |
+| 字段差异 | 两边都有值的可比字段中至少一项不同。如果另有缺失字段，在同一行同时列出。 |
+| 资料不足 | 没有已确认差异，但数据类型缺失、字段仅在一侧有值，或任一端已填量程而上下限或单位未齐。 |
+| 可比字段相同 | 不属于以上情况。双方都空的可选字段不作推断。 |
+
+核对设备编号、数据类型、信号类型、工程单位和量程上下限。数据类型忽略大小写，单位、设备编号、信号类型保留大小写差异。量程按十进制数值比较。地址、描述、来源只作核查信息。不转换单位或猜测厂商类型别名。备份快照使用自身版本并明确标注。[实现](../../src/Application/TagSystemComparison.cs)

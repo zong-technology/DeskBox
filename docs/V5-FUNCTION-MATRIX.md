@@ -2,7 +2,16 @@
 
 Recovery 期间的历史对照、优先级和修复状态见 [新旧功能矩阵](RECOVERY-FUNCTION-MATRIX.md)。本文件保留各 V5 功能的交付与验收记载。
 
-alpha.6 和 alpha.5 表记录最新工程增量，alpha.4、alpha.3 与 alpha.2 保留各阶段历史状态。历史基线与 alpha.1 条目保留供追溯。VERIFIED 表示在列出的环境经验证，IMPLEMENTED 表示已经接通，PARTIAL 表示覆盖不完整，BLOCKED 表示受测试环境限制。MISSING、UI_ONLY、MOCK、BROKEN 用于记录缺少实现、仅有界面、回归夹具或缺陷。
+R3.1 后续 Alpha 记录当前工程增量。此前基线与 alpha.1 至 alpha.6 保留各自阶段的结果。VERIFIED 表示在列出的环境经验证，IMPLEMENTED 表示已经接通，PARTIAL 表示覆盖不完整，BLOCKED 表示受测试环境限制。MISSING、UI_ONLY、MOCK、BROKEN 用于记录缺少实现、仅有界面、回归夹具或缺陷。
+
+## Recovery R3.1 后续 Alpha
+
+| 功能 | 状态 | 操作与核查范围 |
+| --- | --- | --- |
+| Agent 执行回执与 MCP | VERIFIED | 会话与历史记录区分活动、等待审批、停止请求、终态与远端结果未知。键盘可展开长工具正文并读到末行。[Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执) |
+| 跨系统 Tag 与来源 | VERIFIED | 同一项目内按两个系统的位号核对，支持筛选、分页、只读来源核验和文件变更提示。XML、FHX 预览与导入使用同一组校验值。[操作](UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对) |
+| Tag 本机核对草稿 | VERIFIED | 保留原会话草稿，手动发送时复查台账版本，过期时拒绝执行。本机工具直接返回差异与缺项。[Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) |
+| 双模式工作空间 | PARTIAL | 已确认两种视觉基准。Alpha 保留可操作的 WinForms 工作台。完整重构与工作空间验收排在 Beta／RC。[阶段范围](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md) |
 
 ## V5.0-alpha.5 仪表资产首批增量
 

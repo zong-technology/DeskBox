@@ -4,6 +4,9 @@
 
 ## 未发布
 
+- 统一工程 Tag 新增[跨系统核对](docs/UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)。在同一份项目台账里选择两个系统，按位号查看字段差异、缺项和单侧记录。可直接核验 A/B 来源，或将所选项转到本机受保护的 AI 草稿。手动发送时复查快照，结果按原文换行显示。
+- Tag 导入改为核验固定顺序的预览值后写入私有副本，防止正常预览被误拒或提交后改变预览内容。已有台账、来源和备份格式保持兼容。[Windows 操作记录](docs/RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对)
+
 - AI 会话与执行记录同步显示任务、审批、取消请求及终态。MCP 送达结果不确定时保留回执提示。会话设置、历史搜索、输入框和快捷提示按窗口调整，长回执可以展开后用键盘阅读。[操作说明](docs/UI-HANDOFF/USER-FLOWS.md#核对和停止-agent-任务) · [Windows 证据](docs/RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执)
 
 - 按产品负责人提供的两张内嵌图整理专业工程工作空间与沉浸式 AI 指挥中心的视觉基准，补充助手与任务链的真实状态来源、小窗口重排和文字防遮挡用例。[双图对照](docs/UI-DESIGN-V5/VISUAL-BASELINE.md) · [原件接收状态](docs/UI-DESIGN-V5/references/README.md)

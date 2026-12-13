@@ -8,6 +8,7 @@
 | `ChatService.Send(string)`、`Regenerate()`、`Cancel()` | 当前会话消息或活动操作 | 会话通过 Changed、MessageDelta、StatusChanged 反馈。忙时拒绝第二个文本请求。 |
 | `ChatService.LatestProjectTask`、`ActiveTask`、`ReadAgentTask`、`ListAgentTasks` | 运行快照、指定回执或当前项目历史 | LatestProjectTask 受当前工程和环境限制。ActiveTask 再限定到选中会话。单条读取校验会话，跨项目或环境查询返回空值或空列表。 |
 | `ChatService.CanCancelAgentTask`、`TryCancelAgentTask` | 选中的 AgentTask | 服务再次核对工程、AI 环境、会话、活动任务 ID 和状态。仅向对应操作发取消请求。返回 true 表示请求已发出，最终结果仍以任务回执为准。 |
+| `ChatService.CheckLocalQuerySession / NewLocalQuerySession` | 当前工程范围、当前 AI 环境 | 预检后显示会话页，创建前再次核验。拒绝任务占用或未处理的附件。新会话立即继承本机资料保护，只填入草稿。 |
 | [AgentRunStatus.Phase](../../src/Application/AgentRunStatus.cs) | AgentTask 和该次运行的取消请求标志 | 按已落盘的任务及最近步骤判断可见阶段。已知终态优先。无可确认步骤时沿用运行中或未知，禁止从对话文字推断。 |
 | `AgentRuntime.Run(AgentRunRequest, CancellationToken, …)` | Text、SessionId、Project、Provider、Model、ToolRounds、可选 BuildPrompt / CreateToolContext / ConfirmTool | AgentTask、步骤记录、状态与文本回调。未传工具上下文时仅有直接文本及受限的本地工具。BuildPrompt 会在每轮模型请求前重建。持久化失败向调用方抛出。 |
 | `AgentRuntime.ProbeModel(AiProvider, CancellationToken)` | 模型服务商快照与取消令牌 | ModelProbe。以一个短流式请求检测文本增量和终止帧。未检测能力保持未知。 |
@@ -34,9 +35,12 @@
 | `EngineeringDocuments.Compare(project,beforePath,afterPath,token,…)` | 两份授权资料，版本、工作表、映射 | EngineeringDiff。保留源哈希、差异计数和字段位置。阻塞诊断时返回诊断状态。 |
 | `EngineeringDocuments.ExportDiff(project,diff,destination,token)` | 当前项目的差异对象与新 JSON 路径 | 仅创建新文件。 |
 | `TagCenter.Preview(project,path,version,defaultSystem,token,mapping,worksheet,encoding)` | 授权来源，零基列映射，默认系统 | TagImportPreview、校验诊断、字段冲突与来源。 |
-| `TagCenter.Commit(project, preview, replaceExistingFields, token)` | 原预览、合并决定 | TagImportResult 和各 TagId。核对工程、源哈希、台账版本，单次原子写入。 |
+| `TagCenter.Commit(project, preview, replaceExistingFields, token)` | 原预览、合并决定 | TagImportResult 和各 TagId。复制待写记录，核对预览字段、诊断、映射、工程、源哈希、台账版本，单次原子写入。返回值与原预览隔离。 |
 | `TagCenter.Query / Save / History / CompareRevisions / Link` | 项目、查询/筛选/排序、TagId、预期版本或关联 ID | 查询分页、版本和关联。写入检查并发。 |
 | `TagCenter.Export / Restore` | 项目、新 CSV 或 XLSX 路径，或明确恢复请求 | 导出或恢复完成。恢复保留损坏原件。 |
+| `TagCenter.SystemIds(project,token)`、`CompareSystems(project,left,right,token)` | 工程快照、台账中的两个系统 ID | 全量去重系统列表，或一次读取两侧的 [TagSystemComparison](DATA-MODELS.md#跨系统-tag-判据)。保留快照标记与备份状态，支持取消。 |
+| `EngineeringDocuments.SourceLocation(project,link,token)` | 所选侧及版本的 TagSourceLink | 在工程范围内核验 SHA-256。返回来源和位置，有行号的文本最多摘录 16 行。摘要不符或文件无法访问时不返回旧内容。 |
+| `AgentEngineeringTools.TagComparisonCommand` | 核对结果与其中一行 | 生成含位号和快照的[本机命令](COMMANDS.md#跨系统-tag-命令)。人工发送后才由 Runtime 重新取数、校验并生成回执。 |
 | `TiaOpenness.Run / PlcEngineering.ReadExports` | 已有项目、已有授权任务或导出物、CancellationToken | 沿用真实 TIA 及离线服务。结构数据层复用同一 PLC 导出解析器。 |
 | `McpGateway.SetToolGrant(..., allowAgent) / AgentTools / InvokeForAgent` | 项目、真实工具目录、工具身份、JSON、单次审批 | 已授权工具目录、验证错误、真实 MCP 响应和执行回执。每次重新发现。 |
 

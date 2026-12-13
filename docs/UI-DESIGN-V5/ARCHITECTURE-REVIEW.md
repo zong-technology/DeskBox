@@ -34,3 +34,5 @@ DBX-T05 将旧路线统一到现场工程目录。离线计算仍复用 [Enginee
 [PLC 工作区标签](../../src/UI/Views/TiaWorkbenchChrome.cs)使用原生多行标签和自绘标题。Windows 在按钮样式下区分焦点与选中页。迁移时要同步键盘、辅助功能、可见正文和当前工程对象。用[安装版本操作](../../tools/DeskBoxInstallCapture.cs)核对页面切换及后续操作，单独设置控件的索引无法覆盖这条路径。
 
 DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunStatus.cs)从窗口文字中独立出来。[ChatService](../../src/Ai/ChatService.cs)校验历史读取范围和取消目标。执行记录与会话共用[状态文字和步骤格式](../../src/UI/AgentTaskText.cs)。[网关](../../src/Application/McpGateway.cs)的远端结果不确定性可以随步骤落盘。窗口仍负责跨线程刷新、焦点和可用空间。更换 UI 时按[已有信号](AI-INTERACTION.md)复用服务，补齐真实语音及规划事件后再呈现对应状态。
+
+[跨系统 Tag 核对](../UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)复用 [TagCenter](../../src/Application/TagSystemComparison.cs) 的快照配对与判定。核验文件走 `EngineeringDocuments.SourceLocation`，执行本地核对命令走 AgentRuntime。三者不依赖窗体控件。现有 [EngineeringDataForm](../../src/UI/EngineeringTagComparison.cs) 仍负责选择、翻页、来源视图和模态窗口交接，主窗体持有经典与当前工作区的 AI 视图。Beta 迁移时用宿主导航接口传递项目、系统、位号和快照，保留转入前预检、创建会话前复检、执行时快照检查和草稿隔离。不能通过换窗体直接把对象发送到模型。
