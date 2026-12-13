@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号) · [R3.1 基线](#recovery-r31)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) · [R3.1 基线](#recovery-r31)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -41,6 +41,8 @@ Alpha 已补充 DBX-A02 执行回执。会话与执行记录区分取消请求�
 2026-12-13 Alpha 增加[跨系统 Tag 核对](UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)。同一项目下按位号查看两侧字段、版本和原件，支持本机核对草稿与快照过期保护。导入保留现有数据格式。受测源码 `5c08a4b` 在 96、120、144 DPI 下通过 489、491、490 项工程上下文检查。离线工程数据通过 122 项，回环 Agent / MCP 通过 103 项。[操作与截图](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) · [本轮 QA 包](https://github.com/zong-technology/DeskBox/actions/runs/49069056727/artifacts/16656609414) · [SHA-256](V5-BUILD-PROVENANCE.md#alpha-跨系统-tag-核对验收构建)
 
 2026-12-13 Ctrl+K 支持[定位当前项目位号](UI-HANDOFF/USER-FLOWS.md#全局命令定位位号)，同名位号可按系统和修订辨认。缩窄命令窗口会优先保留全文和所选对象。受测源码 `b241cfe` 在 96、120、144 DPI 下通过 513、515、514 项工程检查。初次桌面重启用例出现间歇性失败，相同源码复跑通过。[原图与跟踪](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号) · [测试包及校验](V5-BUILD-PROVENANCE.md#alpha-全局命令定位位号验收构建)
+
+2026-12-13 DBX-D04 修复接管桌面重启 Explorer 时遗漏延迟显示的视图。测试保留了人工显示和预先隐藏的选择。源码 `b50ea53` 已在隔离 Windows 通过正常退出、强制终止和真实 Explorer 重启。[复现与验收](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) · [测试包和校验](V5-BUILD-PROVENANCE.md#alpha-dbx-d04-桌面恢复验收构建)
 
 ## Recovery R0
 

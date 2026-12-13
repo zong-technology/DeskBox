@@ -372,3 +372,16 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-Windows-Setup` 归档 | `f8e3e2f47a3f24fd951f8822431d51ada40057680a0dfcd17409104ad4ba88a6` |
 | `DeskBox-V5-Engineering-UI` 归档 | `b8900a59e70844ebf0c54528a4daad6a84059075d82e052fd51f04c4a2b21723` |
 | `DeskBox-Recovery-Desktop` 归档 | `9372027769a63be6f02cff2d720666fbb4d1c8428a975c3d9886b8478346b904` |
+
+## Alpha DBX-D04 桌面恢复验收构建
+
+2026-12-13 受测源码 `b50ea53b2084400567d37f4f8e4e65db96ab308c`，Windows 运行 [49096557897](https://github.com/zong-technology/DeskBox/actions/runs/49096557897)。前一轮文档和证据提交为 `135272e`。版本字段沿用 `5.0.0-recovery.r3.1`。本次选择 `publish=false`，仅供 QA。已核对 GitHub 归档摘要、构建清单、单件哈希、便携包内程序及两次独立启动回执。[安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16669361943) · [截图与日志](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16668444113) · [桌面恢复日志](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16668523831) · [操作记录](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `2ae63ca1169d7abd067d81e650c59cfbd77d49ca17e129ddb27f0dfa14973901` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `16e2cbe2198c0f518fef5c54a56b1cc94eecd12cb76654dd02f1b1d3e6e6e764` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `b93f5ed40f863bc927fdf9278883d13ddffeb5f64a921821ee0c15d505f4c0f2` |
+| `DeskBox-Windows-Setup` 归档 | `3a5700deeeed97e37eeea3715485516645ca93d1bc71a9a529a659719153523a` |
+| `DeskBox-V5-Engineering-UI` 归档 | `38f52ae84de807604ddeb62597102dfe54d3f0088a2601dee6560e654700bb78` |
+| `DeskBox-Recovery-Desktop` 归档 | `75784416ef85fff5308e8dde46d11173a952608af6ce67580079dd32675998f0` |

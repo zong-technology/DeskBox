@@ -194,3 +194,5 @@ DBX-T07 已实现项目范围内的有界原文读取。文件预览、FHX 解�
 DBX-T05 已将信号换算、PLC / Modbus、通信诊断和验证记录接入同一现场工程工具目录。原 `calculator` 与 `tool-workspace` 分别直达量程与 PLC / Modbus。窗口变窄时切换成顶部分类选择，输入与正文按宽度分行。同组导航复用控件，避免在键盘事件内销毁当前按钮。[入口与工具](../src/UI/ReferenceToolStudio.cs) · [操作回归](../tools/v5-context-accept.cs) · [Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-dbx-t05)
 
 DBX-A02 后续已将执行记录和会话绑定到同一持久化任务。将取消请求与终态分开，工具发送后未获确定结果时提示核对服务端。短窗口输入区按可用空间和字体留出行高，长工具输出可展开翻页。[状态判定](../src/Application/AgentRunStatus.cs) · [受测范围与截图](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执)
+
+DBX-D04 后续发现 Explorer 重启时可能先产生窗口、后显示图标。现单独检查新视图就绪条件，初始隐藏和手动显示不参与重试。首次失败的日志无法还原全部时序，后续保留实际观测记录。[复现、判据与原生验收](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)

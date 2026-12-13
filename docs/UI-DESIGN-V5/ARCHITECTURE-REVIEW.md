@@ -38,3 +38,5 @@ DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunSta
 [跨系统 Tag 核对](../UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)复用 [TagCenter](../../src/Application/TagSystemComparison.cs) 的快照配对与判定。核验文件走 `EngineeringDocuments.SourceLocation`，执行本地核对命令走 AgentRuntime。三者不依赖窗体控件。现有 [EngineeringDataForm](../../src/UI/EngineeringTagComparison.cs) 仍负责选择、翻页、来源视图和模态窗口交接，主窗体持有经典与当前工作区的 AI 视图。Beta 迁移时用宿主导航接口传递项目、系统、位号和快照，保留转入前预检、创建会话前复检、执行时快照检查和草稿隔离。不能通过换窗体直接把对象发送到模型。
 
 [命令窗口定位位号](../UI-HANDOFF/USER-FLOWS.md#全局命令定位位号)的排序、项目隔离与版本复查由 [TagCenter.SearchNames / Locate](../../src/Application/TagCenter.cs) 完成。窗体只组合结果、管理输入和跳转。旧的功能、文件、任务等命令仍通过 MainForm 路由。Beta.1 应复验搜索中改词、窗口关闭、工程切换和对象被更新这四种情形，避免延迟结果跳错对象。
+
+[DBX-D04 桌面恢复](../RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)将替换视图的等待条件拆入独立、可测试的 `ExplorerViewReadiness`。图标窗口身份、进程生命周期和归还仍依赖 Windows 原生服务。后续重构应分别读取用户选择与实际持有状态，保留异常退出后的恢复能力。

@@ -374,3 +374,48 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 [同一源码的首次运行](https://github.com/zong-technology/DeskBox/actions/runs/49072378889)通过了上述界面检查，在独立桌面测试中未能在时限内确认 Explorer 重启后的新图标窗口。[完整复跑的桌面记录](https://github.com/zong-technology/DeskBox/actions/runs/49073026732/artifacts/16658374061)通过了接管、恢复和偏好保持。该差异按 DBX-D04 间歇故障继续跟踪，不能仅凭复跑成功判为已修复。
 
 环境为 Windows Server 2025 单屏 1920×1080。2560×1440、3840×2160 的显示请求返回 -2。200% 不受支持，175% 未运行。Windows 10/11、多屏及工业实机仍待验证。
+
+## Alpha DBX-D04 桌面恢复
+
+### 复现范围
+
+同一受测源码 `b241cfe` 在[第一次运行](https://github.com/zong-technology/DeskBox/actions/runs/49072378889)通过正常退出、意外结束、手动显示与预先隐藏检查，但在 Explorer 重启后未能在 25 秒内确认 DeskBox 持有新窗口。[第二次运行](https://github.com/zong-technology/DeskBox/actions/runs/49073026732)完整通过。旧日志没有记录每次视图状态，无法唯一确定首次失败的触发时序。
+
+检查[旧实现](https://github.com/zong-technology/DeskBox/blob/b241cfe8ea85f9337cc85b31729ac5a73de896a4/src/Native/DesktopIconTakeover.cs)时发现一条会漏掉接管的路径。新 Explorer 图标列表句柄可以先于其父视图可见。若第一次观察时不可见，以后再变为可见，但进程和句柄都没变，旧代码不会重新判定。
+
+### 恢复边界
+
+- 仅在用户启用接管、旧视图曾被 DeskBox 接管、Explorer 进程已更换时等待新视图。同一视图须在相邻两次观察时可见。沿用 350 毫秒的检查间隔，单个替换视图最多等 5 秒。未发现窗口时不会实施操作。
+- 原视图首次不可见就不接管。人工显示后释放标记，同一 Explorer 进程即使重建视图也不抢回。系统偏好关闭、不可读取或等待超时，本视图停止尝试。
+- 保留已有进程归属、窗口标记、退出与停止检查。测试没有修改 Windows `HideIcons` 偏好，也没有放宽真实系统验收的等待上限。记录中将等待新进程、等待视图、可见和持有状态分开。常规使用不需要重启 Explorer。[用户操作](UI-HANDOFF/USER-FLOWS.md#桌面图标接管与恢复)
+- [就绪判定](../src/Native/ExplorerViewReadiness.cs)可脱离系统窗口单独测试。[确定性用例](../tools/desktop-readiness-accept.cs)覆盖首屏、延迟、可见性抖动、缺失视图、直接更换进程、更换窗口、人工显示、偏好不允许或不可读、超时。独立的[原生集成测试](../tools/recovery-desktop-accept.cs)仅在一次性 GitHub 托管 Windows 会话执行。
+
+### 原生窗口取证
+
+[首次复测](https://github.com/zong-technology/DeskBox/actions/runs/49095837900)的受测源码为 `7937ecf`。96 DPI 已读到同一事件关联的原图和标注副本，但现场证据窗口的 `PrintWindow` 抓取未通过空白帧检查。工程上下文停在 469 项通过和 1 项失败，桌面集成步骤没有运行。这次结果不计入通过。
+
+[验收程序调整](https://github.com/zong-technology/DeskBox/commit/b50ea53b2084400567d37f4f8e4e65db96ab308c)增加了表格可见性和两条完整记录的检查。空白帧只允许在同一可见窗口重绘后再采集两次，逐次记录。窗口换柄、关闭、系统调用失败或连续三次空白均中止。没有改变原有的内部对比度、有效行数和边缘数量门槛。原始失败帧未写入有效证据，无法从上一轮的图片推断该帧具体内容。
+
+### Windows 桌面与原始观察记录
+
+源码 `b50ea53` 的[原生运行](https://github.com/zong-technology/DeskBox/actions/runs/49096557897)在 Windows Server 2025 的独立会话完成。11 项就绪条件检查及真实 Explorer 流程通过。[桌面日志](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16668523831)显示，本次在启动替换进程后记录到以下变化。时间从开始观察计算，指采样时刻，不作为延迟承诺。
+
+| 经过时间 | 观察到的图标窗口 |
+| --- | --- |
+| 1 毫秒 | 已有新窗口，尚不可见，无匹配的接管标记 |
+| 89 毫秒 | 可见 |
+| 518 毫秒 | 由 DeskBox 持有 |
+
+退出后新窗口恢复可见，前后 `HideIcons` 值相同。意外终止、已隐藏的图标、手动显示和跨进程读取桌面偏好均通过。三份[窗口日志及原图](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16668444113)依次在 96、120、144 DPI 通过 514、516、515 项，均无失败及空白重试。
+
+### 独立复核和范围
+
+原生检查 138 项、安装升级与回退 85 项通过。便携包在应用目录外分别启动和正常退出两次，保留已有设置和探针文件。经 GitHub 归档摘要、包内清单、可执行文件和便携版逐项核验。[测试包](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16669361943) · [受测源码和 SHA-256](V5-BUILD-PROVENANCE.md#alpha-dbx-d04-桌面恢复验收构建)
+
+在 Linux 上用 .NET 8 从上述 Windows 包内的 `DeskBox.exe` 读取实际托管类型，独立检查 `ExplorerViewReadiness`。这是判定逻辑复核，真实窗口结果以 Windows 日志为准。
+
+- 初态取首次窗口、直接更换 Explorer、先失去窗口再更换进程、手动显示后同进程重建四种。采样间隔取 350 或 1251 毫秒。连续六次观察，逐次枚举可见或不可见与偏好打开、关闭、不可读的组合。
+- 首次窗口仅首样本可符合条件。手动释放的同进程不应符合。更换进程后，独立按完整序列查找 5 秒内的第一对连续可见样本，在首次不允许或偏好未知时停止。
+- 共核验 373,248 条序列、2,239,488 个采样点，21,934 条序列恰有一次符合条件，其余均为零次。未发现不一致。
+
+Windows Server 2025 单屏，1920×1080。2560×1440、3840×2160 的显示请求返回 -2。175% 未执行，200% 不受支持。Windows 10/11、多屏、混合 DPI、长时运行与工业实机环境仍待验证。测试仅使用独立夹具，未发布正式版本。

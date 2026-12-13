@@ -27,7 +27,7 @@
 | DBX-U06，显示工作详情 | 紧凑窗口先浏览文件，以键盘展开或收起项目和预览。关闭后重新启动保留手选状态。 | 已实现且真实验收 | 单屏 Windows，三档 DPI、深浅两主题，独立进程恢复。 [窗口实测对照](RECOVERY-R1-UI-REVIEW.md#r15-智能桌面实测) |
 | DBX-D02，TIA Portal / WinCC / DeltaV / Kepware | 智能桌面或驾驶舱点击对应按钮。沿用配置文件，目标程序实际启动。 | 已实现但尚未完整验收 | 隔离测试程序证明真实启动和配置映射。厂商程序及商业许可证待用户实机。 |
 | DBX-D03，重启恢复偏好 | 自定义桌面／工程模式、分类、列表视图后关闭并重新打开。 | 已实现且真实验收 | 原设置格式可读。独立 Windows 进程重启恢复，并验证经典桌面同一份偏好。 [桌面回归](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801696210) |
-| DBX-D04，恢复原 Explorer 桌面图标 | 在隔离 Explorer 上接管，正常退出、强退、重启 Explorer，再次启动。 | 已实现且真实验收 | 验证保持预先隐藏状态，人工显示后不再抢回，Explorer 重启后归还新窗口，`HideIcons` 保持原值。 [Explorer 运行日志](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801696210) |
+| DBX-D04，恢复原 Explorer 桌面图标 | 在隔离 Explorer 上接管，正常退出、强退、重启 Explorer，再次启动。 | 已实现且真实验收 | 验证保持预先隐藏状态，人工显示后不再抢回，Explorer 重启后归还新窗口，`HideIcons` 保持原值。 [Explorer 运行日志](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801696210) [后续重启时序复测](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) |
 | DBX-U01，小窗搜索 | 宽窗顶栏直接输入，小窗「搜索」定位知识库输入；全局 `Ctrl+Shift+F` 直达。 | 已实现且真实验收 | 原生 1366×768、100%／125%／150% 检查焦点和正确项目文件。 [前后图](recovery-evidence/r1-launch-search.jpg) |
 | DBX-U02，办公桌／知识库控件可读 | 按当前字体测量工具条并换行。工程模式的文件板及正文检索可达。 | 部分实现 | R1 优化核心路径。现场事件栏与其他低频控件的完整性继续依赖图像复核。 |
 | DBX-U04/U05，阶段数据与浅色图表 | 项目中心滚动查看八阶段，验证流程在日光主题可读。 | 已实现但尚未完整验收 | 入口和原生截图已核对。长阶段名及不同项目数据的文字边界仍待复查。 |

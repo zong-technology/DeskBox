@@ -4,6 +4,7 @@
 
 | 服务入口 | 输入 | 输出与错误 |
 | --- | --- | --- |
+| `DesktopIconTakeover.IsTakenOver`、`ExplorerViewReadiness` | 实际窗口、所属进程、可见性、系统偏好和单调时钟 | 接管状态独立于设置开关。仅对已接管后出现的新 Explorer 进程允许等待，先确认同一视图连续可见，最多观察 5 秒。初始隐藏、人工显示和未知偏好均须保留。[操作](USER-FLOWS.md#桌面图标接管与恢复) |
 | `ChatService.SetProjectContext(ProjectContext)` | 已选中的工程快照 | 选中该工程最近会话。权限或范围变化时取消旧运行，清除会话临时文件和目录授权。 |
 | `ChatService.Send(string)`、`Regenerate()`、`Cancel()` | 当前会话消息或活动操作 | 会话通过 Changed、MessageDelta、StatusChanged 反馈。忙时拒绝第二个文本请求。 |
 | `ChatService.LatestProjectTask`、`ActiveTask`、`ReadAgentTask`、`ListAgentTasks` | 运行快照、指定回执或当前项目历史 | LatestProjectTask 受当前工程和环境限制。ActiveTask 再限定到选中会话。单条读取校验会话，跨项目或环境查询返回空值或空列表。 |
