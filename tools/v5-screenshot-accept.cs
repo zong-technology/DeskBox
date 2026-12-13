@@ -194,6 +194,7 @@ public static class V5ScreenshotAcceptance
             Check(writeFailed, "ledger write failure is surfaced");
             Check(!Directory.GetFiles(blocked, "*.bin", SearchOption.AllDirectories).Any(), "failed save removes both newly staged blobs");
 
+            CheckIncidentMedia(a, b, local, incidentA, validation, service);
             incidentA.ProjectId = b.Id;
             local.SaveIncident(incidentA, 1);
             Expect<UnauthorizedAccessException>(() => service.ReadIncidentEvidence(a, incidentA.Id, Token),
@@ -202,6 +203,88 @@ public static class V5ScreenshotAcceptance
                 validation.VerifyEvidence(a, receipt.Original, Token) == "verified", "moving an event leaves evidence intact in the owning project");
         }
     }
+
+    private sealed class OnProgress : IProgress<string>
+    {
+        internal Action<int> Step;
+        private int count;
+        public void Report(string message) { Step(++count); }
+    }
+
+    private static void CheckIncidentMedia(ProjectContext a, ProjectContext b, LocalSyncCoordinator sync,
+        IncidentDto incident, ValidationService validation, ScreenEvidenceService reader)
+    {
+        string image = Path.Combine(a.Root, "巡检-点位-01.jpg");
+        string clip = Path.Combine(a.Root, "记录.MP4");
+        string foreign = Path.Combine(b.Root, "other.jpg");
+        string wrong = Path.Combine(a.Root, "wrong.mov");
+        using (var photo = new Bitmap(60, 45)) photo.Save(image, System.Drawing.Imaging.ImageFormat.Jpeg);
+        File.Copy(image, foreign);
+        File.Copy(image, wrong);
+        File.Copy(Path.Combine("tools", "fixtures", "incident-test.mp4"), clip);
+        var photoFile = validation.PrepareIncidentMedia(a, image, Token);
+        var videoFile = validation.PrepareIncidentMedia(a, clip, Token);
+        var batch = new[] { photoFile, videoFile };
+        Check(photoFile.Kind == IncidentMediaFile.Photo && videoFile.Kind == IncidentMediaFile.Video &&
+            photoFile.Document == Path.GetFileName(image), "JPEG and MP4 recognized by content, project-relative name only");
+        Expect<UnauthorizedAccessException>(() => validation.PrepareIncidentMedia(a, foreign, Token), "cannot read another project's camera roll");
+        Expect<InvalidDataException>(() => validation.PrepareIncidentMedia(a, wrong, Token), "renamed image is not a video");
+        File.WriteAllBytes(wrong, File.ReadAllBytes(clip).Take(47).ToArray());
+        Expect<InvalidDataException>(() => validation.PrepareIncidentMedia(a, wrong, Token), "truncated container rejected");
+        var audio = File.ReadAllBytes(clip);
+        int handler = System.Text.Encoding.ASCII.GetString(audio).IndexOf("vide", StringComparison.Ordinal);
+        Array.Copy(System.Text.Encoding.ASCII.GetBytes("soun"), 0, audio, handler, 4);
+        File.WriteAllBytes(wrong, audio);
+        Expect<InvalidDataException>(() => validation.PrepareIncidentMedia(a, wrong, Token), "audio-only handler cannot count as video");
+        Expect<UnauthorizedAccessException>(() => validation.AttachIncidentMedia(b, "case-B", 1, batch, Token), "selection cannot cross projects");
+        Expect<UnauthorizedAccessException>(() => validation.AttachIncidentMedia(a, "case-B", 1, batch, Token), "foreign incident id refused");
+        Expect<InvalidOperationException>(() => validation.AttachIncidentMedia(a, incident.Id, 2, batch, Token), "wrong incident version refused");
+        var directory = ProjectDirectory(AppPaths.DataDir, a.Id);
+        int before = Directory.GetFiles(directory, "*.bin", SearchOption.AllDirectories).Length;
+        using (var cancel = new CancellationTokenSource())
+        {
+            Expect<OperationCanceledException>(() => validation.AttachIncidentMedia(a, incident.Id, 1, batch, cancel.Token,
+                new OnProgress { Step = index => { if (index == 2) cancel.Cancel(); } }), "can cancel a partly staged batch");
+        }
+        File.AppendAllText(clip, "modified");
+        Expect<IOException>(() => validation.AttachIncidentMedia(a, incident.Id, 1, batch, Token), "changed source requires re-selection");
+        File.Copy(Path.Combine("tools", "fixtures", "incident-test.mp4"), clip, true);
+        var moving = new IncidentDto { Id = "moving", Description = "Synthetic concurrent edit", ProjectId = a.Id };
+        sync.SaveIncident(moving, 0);
+        Expect<InvalidOperationException>(() => validation.AttachIncidentMedia(a, moving.Id, 1, batch, Token,
+            new OnProgress { Step = index => { if (index == 2) sync.SaveIncident(moving, 1); } }),
+            "late incident version conflict prevents commit");
+        Check(Directory.GetFiles(directory, "*.bin", SearchOption.AllDirectories).Length == before &&
+            !validation.Read(a, Token).All<Evidence>().Any(IncidentMediaFile.IsMedia), "failed and cancelled batches roll back new blobs and links");
+
+        var saved = validation.AttachIncidentMedia(a, incident.Id, 1, batch.Concat(batch), Token);
+        Check(saved.Count == 2 && validation.AttachIncidentMedia(a, incident.Id, 1, batch, Token).Count == 0,
+            "same content within and across batches does not duplicate incident media");
+        var all = reader.ReadIncidentEvidence(a, incident.Id, Token).All<Evidence>().ToList();
+        Check(all.Count == 4 && all.Count(IncidentMediaFile.IsMedia) == 2 && saved.All(x =>
+            x.ProjectId == a.Id && x.ExecutionId == "" && x.ParentEvidenceId == "" && x.Status == "archived"),
+            "incident camera originals coexist with screenshots, without fabricating test results");
+        var raw = sync.Sync.Records.Single(r => r.EntityType == "incident" && r.Id == incident.Id);
+        Check(raw.Version == 1 && !raw.Json.Contains("巡检") && !raw.Json.Contains(videoFile.Sha256) && !raw.Json.Contains(clip),
+            "attachments do not publish local media or rewrite synchronized incident text");
+        var expected = File.ReadAllBytes(clip);
+        File.Delete(clip);
+        File.Delete(image);
+        var stored = new ValidationService();
+        Check(saved.All(x => stored.VerifyEvidence(a, x, Token) == "verified"), "archived copies survive source removal and service restart");
+        var export = Path.Combine(a.Root, "original.mp4");
+        var recorded = saved.Single(x => x.Source.Type == IncidentMediaFile.Video);
+        stored.ExportEvidence(a, recorded, export, Token);
+        Check(File.ReadAllBytes(export).SequenceEqual(expected), "export preserves video bytes exactly");
+        Expect<IOException>(() => stored.ExportEvidence(a, recorded, export, Token), "existing video export is never overwritten");
+        Expect<UnauthorizedAccessException>(() => stored.ExportEvidence(a, recorded, Path.Combine(b.Root, "foreign.mp4"), Token),
+            "export cannot cross the project boundary");
+        File.WriteAllText(stored.EvidencePath(a, recorded, Token), "broken");
+        Expect<IOException>(() => stored.EvidencePath(a, recorded, Token), "damaged video is not presented as intact");
+        stored.RestoreEvidence(a, recorded.Id, export, Token);
+        Check(stored.VerifyEvidence(a, recorded, Token) == "verified", "video restored from an exact copy");
+    }
+
 
     private static TestExecution MakeExecution(ValidationService validation, ProjectContext project)
     {

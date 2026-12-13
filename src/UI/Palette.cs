@@ -22,17 +22,17 @@ namespace DeskBox.UI
             switch ((theme ?? "midnight").ToLowerInvariant())
             {
                 case "cyber":
-                    p.Bg = Color.FromArgb(8, 15, 28);
-                    p.Bg2 = Color.FromArgb(13, 23, 39);
-                    p.Panel = Color.FromArgb(17, 30, 49);
-                    p.PanelAlt = Color.FromArgb(22, 36, 58);
-                    p.Line = Color.FromArgb(31, 58, 84);
-                    p.Text = Color.FromArgb(237, 245, 255);
-                    p.TextDim = Color.FromArgb(141, 163, 191);
-                    p.TextFaint = Color.FromArgb(99, 122, 153);
-                    p.Hover = Color.FromArgb(24, 55, 78);
-                    p.CardBg = Color.FromArgb(17, 30, 49);
-                    p.HeaderBg = Color.FromArgb(7, 14, 25);
+                    p.Bg = Color.FromArgb(16, 22, 41);
+                    p.Bg2 = Color.FromArgb(26, 35, 61);
+                    p.Panel = Color.FromArgb(26, 36, 62);
+                    p.PanelAlt = Color.FromArgb(38, 50, 83);
+                    p.Line = Color.FromArgb(65, 80, 117);
+                    p.Text = Color.FromArgb(240, 244, 255);
+                    p.TextDim = Color.FromArgb(182, 195, 222);
+                    p.TextFaint = Color.FromArgb(143, 158, 192);
+                    p.Hover = Color.FromArgb(56, 65, 115);
+                    p.CardBg = Color.FromArgb(30, 41, 70);
+                    p.HeaderBg = Color.FromArgb(18, 24, 44);
                     p.Shadow = Color.FromArgb(130, 0, 5, 12);
                     break;
                 case "aurora":
@@ -51,16 +51,16 @@ namespace DeskBox.UI
                     break;
                 case "daylight":
                     p.IsLight = true;
-                    p.Bg = Color.FromArgb(238, 242, 249);
-                    p.Bg2 = Color.FromArgb(226, 233, 244);
+                    p.Bg = Color.FromArgb(223, 230, 248);
+                    p.Bg2 = Color.FromArgb(219, 225, 246);
                     p.Panel = Color.FromArgb(252, 253, 255);
-                    p.PanelAlt = Color.FromArgb(244, 247, 252);
-                    p.Line = Color.FromArgb(210, 219, 232);
-                    p.Text = Color.FromArgb(27, 36, 51);
-                    p.TextDim = Color.FromArgb(96, 110, 130);
+                    p.PanelAlt = Color.FromArgb(230, 236, 253);
+                    p.Line = Color.FromArgb(182, 194, 223);
+                    p.Text = Color.FromArgb(29, 39, 72);
+                    p.TextDim = Color.FromArgb(72, 87, 124);
                     p.TextFaint = Color.FromArgb(140, 152, 170);
-                    p.Hover = Color.FromArgb(232, 238, 248);
-                    p.CardBg = Color.FromArgb(255, 255, 255);
+                    p.Hover = Color.FromArgb(214, 220, 255);
+                    p.CardBg = Color.FromArgb(246, 248, 255);
                     p.HeaderBg = Color.FromArgb(246, 249, 254);
                     p.Shadow = Color.FromArgb(40, 60, 90, 120);
                     break;

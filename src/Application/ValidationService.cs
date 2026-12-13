@@ -18,6 +18,7 @@ namespace DeskBox.AppServices
     {
         private const long MaxEvidence = 512L * 1024 * 1024;
         private readonly ValidationStore store;
+        private readonly string dataDirectory;
         internal readonly TagCenter Tags;
 
         private static readonly string[] DeviationStates =
@@ -30,6 +31,7 @@ namespace DeskBox.AppServices
 
         public ValidationService(string dataDirectory)
         {
+            this.dataDirectory = Path.GetFullPath(dataDirectory);
             store = new ValidationStore(dataDirectory);
             Tags = new TagCenter(dataDirectory);
         }

@@ -33,8 +33,8 @@ namespace DeskBox.AppServices
                 var version = incidentVersion();
                 if (version > 0)
                 {
-                    LinkScreenshotIncident(snapshot, proof, incidentId, version);
-                    if (edited != null) LinkScreenshotIncident(snapshot, edited, incidentId, version);
+                    LinkIncidentEvidence(snapshot, proof, incidentId, version);
+                    if (edited != null) LinkIncidentEvidence(snapshot, edited, incidentId, version);
                 }
                 return new ScreenEvidenceReceipt { Original = proof, Derivative = edited };
             });
@@ -66,7 +66,7 @@ namespace DeskBox.AppServices
                 Sha256 = hash };
         }
 
-        private static void LinkScreenshotIncident(ValidationSnapshot snapshot, Evidence proof, string incidentId, long version)
+        private static void LinkIncidentEvidence(ValidationSnapshot snapshot, Evidence proof, string incidentId, long version)
         {
             Put(snapshot, new TraceLink { FromId = proof.Id, ToId = incidentId, Kind = "incident", TargetProjectId = snapshot.ProjectId,
                 Stage = proof.Stage, Status = "active", Source = new ValidationSource { Type = "incident",

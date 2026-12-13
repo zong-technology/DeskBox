@@ -18,6 +18,7 @@
     <Reference Include="System.Management" /><Reference Include="System.Xml.Linq" /><Reference Include="Microsoft.VisualBasic" />
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="assets/engineering-factory.png" LogicalName="DeskBox.EngineeringFactory" />
+    <EmbeddedResource Include="assets/workspace-alpine.png" LogicalName="DeskBox.Alpine" />
     <EmbeddedResource Include="public/assets/silverwing-avatar.png" LogicalName="DeskBox.Silverwing" />
     <EmbeddedResource Include="skills/documents/worker.py" LogicalName="DeskBox.DocumentWorker" />
     <EmbeddedResource Include="skills/documents/SKILL.md" LogicalName="DeskBox.DocumentSkill" />

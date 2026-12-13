@@ -66,10 +66,16 @@ namespace DeskBox.Sync
         }
         public void SaveIncident(IncidentDto item, long expectedVersion)
         {
+            SaveIncidentRevision(item, expectedVersion);
+        }
+        internal SyncRecord SaveIncidentRevision(IncidentDto item, long expectedVersion)
+        {
             if (!ValidIncident(item)) throw new ArgumentException("请填写事件描述、有效严重程度及状态；解决或关闭前需填写处理措施。");
             item=Json.FromJson<IncidentDto>(Json.ToJson(item));
             item.UpdatedAt=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(); if(item.OccurredAt<=0)item.OccurredAt=item.UpdatedAt;
-            Sync.UpsertLocal("incident",item.Id,Json.ToJson(item),"windows",expectedVersion); Raise();
+            var saved = Sync.UpsertLocal("incident", item.Id, Json.ToJson(item), "windows", expectedVersion);
+            Raise();
+            return saved;
         }
         public SyncApplyResult MergeFromCloud(SyncRecord record)
         {

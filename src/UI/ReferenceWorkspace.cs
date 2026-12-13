@@ -68,15 +68,15 @@ namespace DeskBox.UI
         private DarkInput Input(string hint,int width=250){return new DarkInput{Placeholder=hint,Palette=_p,Width=width,Height=34,Margin=new Padding(0,0,10,0)};}
         private int WorkbenchPixels(int logical) { return Views.TiaWorkbenchStyle.Pixels(this, logical); }
 
-        private Panel Page(string title, string subtitle)
+        private Panel Page(string title, string subtitle, bool panorama = false)
         {
             var page = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg, AccessibleDescription = subtitle,
                 Padding = new Padding(WorkbenchPixels(16), WorkbenchPixels(8), WorkbenchPixels(16), WorkbenchPixels(10)) };
-            var heading = new Panel { Name = "page-heading", Dock = DockStyle.Top };
-            var label = TextLabel(title, 17, true);
+            var heading = new AlpineBand { Name = "page-heading", Dock = DockStyle.Top };
+            var label = TextLabel(title, 17, true, AlpineBand.TitleInk);
             label.Name = "engineering-page-title";
             label.TextAlign = ContentAlignment.MiddleLeft;
-            var hint = TextLabel(subtitle, 9.5f, false, _p.TextDim);
+            var hint = TextLabel(subtitle, 9.5f, false, AlpineBand.HintInk);
             hint.TextAlign = ContentAlignment.MiddleLeft;
             _railTips.SetToolTip(label, subtitle);
             heading.Controls.AddRange(new Control[] { label, hint });
@@ -91,14 +91,14 @@ namespace DeskBox.UI
                     int row = Math.Max(WorkbenchPixels(38), label.Font.Height + gap);
                     int titleWidth = TextRenderer.MeasureText(label.Text, label.Font).Width + gap;
                     var actions = heading.Controls.OfType<DarkButton>().OrderBy(button => button.TabIndex).ToArray();
-                    int right = heading.ClientSize.Width;
+                    int right = heading.ClientSize.Width - gap;
                     foreach (var button in actions.Reverse())
                     {
                         int width = TextRenderer.MeasureText(button.Text, button.Font).Width + WorkbenchPixels(20);
                         button.SetBounds(right - width, gap / 2, width, row - gap);
                         right -= width + gap;
                     }
-                    bool stacked = actions.Length > 0 && right < titleWidth;
+                    bool stacked = actions.Length > 0 && right < titleWidth + 2 * gap;
                     if (stacked)
                     {
                         int x = 0;
@@ -111,14 +111,20 @@ namespace DeskBox.UI
                         }
                         right = heading.ClientSize.Width;
                     }
-                    label.SetBounds(0, 0, Math.Max(1, Math.Min(titleWidth, right)), row);
-                    hint.SetBounds(label.Right + gap, 0, Math.Max(0, right - label.Right - gap), row);
+                    bool tall = panorama && !stacked && page.ClientSize.Height >= WorkbenchPixels(535);
+                    int titleSpace = Math.Max(1, right - 2 * gap);
+                    int hintLeft = tall ? 2 * gap : 3 * gap + titleWidth;
+                    label.SetBounds(2 * gap, tall ? gap : 0, Math.Min(titleWidth, titleSpace), row);
+                    hint.SetBounds(hintLeft, tall ? gap + row : 0, Math.Max(0, Math.Min(right, heading.Width * 54 / 100) - hintLeft),
+                        tall ? hint.Font.Height + gap : row);
                     hint.Visible = hint.Width >= TextRenderer.MeasureText(subtitle, hint.Font).Width;
-                    heading.Height = (stacked ? actions.Last().Bottom : row) + gap / 2;
+                    heading.Height = tall ? hint.Bottom + gap : (stacked ? actions.Last().Bottom : row) + gap / 2;
+                    if (tall) foreach (var button in actions) button.Top = (heading.Height - button.Height) / 2;
                 }
                 finally { arranging = false; }
             };
             heading.SizeChanged += delegate { arrange(); };
+            if (panorama) page.SizeChanged += delegate { arrange(); };
             heading.ControlAdded += delegate(object sender, ControlEventArgs e) { e.Control.TextChanged += delegate { arrange(); }; arrange(); };
             page.Controls.Add(heading);
             arrange();

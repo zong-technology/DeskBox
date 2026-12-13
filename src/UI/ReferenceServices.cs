@@ -209,10 +209,10 @@ namespace DeskBox.UI
             return page;
         }
         private Control BuildTasks(){return BuildBusinessPage("tasks","项目任务","任务概览、截止日期与完成状态");}
-        private Control BuildIncidents(){return BuildBusinessPage("incidents","现场事件","项目、设备位号、调查和处理措施");}
+        private Control BuildIncidents(){return BuildBusinessPage("incidents","现场事件","调查与处置  ·  项目照片和视频  ·  关联证据");}
         private Control BuildBusinessPage(string id,string title,string subtitle)
         {
-            var page=Page(title,subtitle);var view=_legacyFactory(id) as Views.ViewBase;if(view==null)return page;view.ApplyPalette(_p);view.UseReferenceLayout();AddMain(page,view);
+            var page=Page(title,subtitle,id == "incidents");var view=_legacyFactory(id) as Views.ViewBase;if(view==null)return page;view.ApplyPalette(_p);view.UseReferenceLayout();AddMain(page,view);
             _serviceViews[id] = view;
             _reload[id] = delegate
             {

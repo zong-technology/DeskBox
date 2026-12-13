@@ -16,7 +16,7 @@ namespace DeskBox.UI
     {
         private Control BuildEngineeringDashboard()
         {
-            var page = Page("工程驾驶舱", "当前项目的待办、现场问题与交付进度");
+            var page = Page("工程驾驶舱", "当前项目的待办、现场问题与交付进度", true);
             var toolbar = Toolbar();
             _dashboardNotifications = Button("通知", () => ShowLegacy("notifications"), false, 90);
             _dashboardNotifications.Name = "dashboard-notifications-open";

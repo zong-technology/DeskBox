@@ -745,6 +745,7 @@ public static class V5ContextAcceptance
         VerifyWorkReportUi(form, workspace, scopes, output, dpi);
         VerifyReportScheduleUi(form, workspace, scopes, output, dpi);
         VerifyProjectWorkflowUi(form, workspace, scopes, output, dpi);
+        VerifyMediaUi(form, workspace, scopes.Context, output, dpi);
         if (captureRoutes) VerifyPrimaryRoutes(form, workspace, output, dpi);
     }
 
@@ -2501,6 +2502,139 @@ public static class V5ContextAcceptance
         if (failure != null) throw failure;
         Check(modalCount == 3, "engineering knowledge UI completed query reset and both result pages");
     }
+
+    private static void DropMedia(Control target, params string[] paths)
+    {
+        var data = new DataObject(DataFormats.FileDrop, paths);
+        var args = new DragEventArgs(data, 1, 0, 0, DragDropEffects.Copy, DragDropEffects.Copy);
+        typeof(Control).GetMethod("OnDragDrop", Private).Invoke(target, new object[] { args });
+    }
+
+    private static void CheckMediaCommands(Form dialog)
+    {
+        var visible = Descendants(dialog).OfType<DarkButton>().Where(button => button.Visible).ToArray();
+        Check(visible.All(button => button.Parent.ClientRectangle.Contains(button.Bounds) &&
+            button.Width >= TextRenderer.MeasureText(button.Text, button.Font).Width &&
+            button.Height >= button.Font.Height), "incident actions fit their actual fonts and visible parent area");
+        Check(visible.All(button => !visible.Any(other => other != button && other.Parent == button.Parent &&
+            other.Bounds.IntersectsWith(button.Bounds))), "incident actions do not overlap");
+    }
+
+    private static void VerifyMediaUi(MainForm main, ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
+    {
+        main.SwitchView("incidents");
+        var page = Find(workspace, "page-incidents");
+        var description = "现场检查记录 · 仅用于隔离测试";
+        var shot = Path.Combine(project.Root, "现场观察-长文件名-" + new string('A', 45) + "-附图.png");
+        var movie = Path.Combine(project.Root, "现场短片.mp4");
+        File.Copy(Path.Combine("assets", "engineering-factory.png"), shot);
+        File.Copy(Path.Combine("tools", "fixtures", "incident-test.mp4"), movie);
+        var sync = (LocalSyncCoordinator)Field(main, "_localSync");
+        int original = sync.Incidents.Count;
+        UseDialog(Find(page, "incident-create"), "incident-editor", dialog =>
+        {
+            var grid = (DataGridView)Find(dialog, "incident-media-list");
+            var photo = (PictureBox)Find(dialog, "incident-media-preview");
+            var save = Find(dialog, "incident-save");
+            var message = Find(dialog, "incident-editor-status");
+            try
+            {
+                Press(save, Keys.Enter);
+                Check(message.Text.Contains("现象") && sync.Incidents.Count == original, "empty description cannot create an event");
+                Find(dialog, "incident-description").Text = description;
+                Find(dialog, "incident-equipment").Text = "TEST-A";
+                Find(dialog, "incident-owner").Text = "本机测试";
+                DropMedia(grid, movie, shot, shot);
+                WaitFor(() => save.Enabled, "selection hashing", true);
+                Check(grid.RowCount == 2 && message.Text.Contains("重复"), "photo and movie staged with duplicates suppressed: " + message.Text);
+                WaitFor(() => photo.Image != null, "pending photo is visible", true);
+                Check(sync.Incidents.Count == original, "staging and preview do not persist incomplete events");
+                CheckMediaCommands(dialog);
+                CaptureWindow(dialog, Path.Combine(output, "incident-edit-wide-dpi" + dpi + ".png"));
+                var wide = dialog.Size;
+                dialog.Size = dialog.MinimumSize;
+                Pump();
+                Press(Find(dialog, "incident-media-tab"), Keys.Enter);
+                Pump();
+                Check(grid.Visible && !Find(dialog, "incident-fields").Visible && grid.DisplayedRowCount(true) > 0,
+                    "compact media tab keeps a reachable file list");
+                CheckMediaCommands(dialog);
+                CaptureWindow(dialog, Path.Combine(output, "incident-media-compact-dpi" + dpi + ".png"));
+                grid.CurrentCell = grid.Rows[0].Cells[1];
+                Press(Find(dialog, "incident-media-remove"), Keys.Enter);
+                Check(grid.RowCount == 1 && File.Exists(movie) && File.Exists(shot), "remove pending media without removing original");
+                DropMedia(grid, movie);
+                WaitFor(() => save.Enabled && grid.RowCount == 2, "reselect pending video", true);
+                Press(Find(dialog, "incident-edit-tab"), Keys.Enter);
+                Check(Find(dialog, "incident-description").Text == description && !grid.Visible, "compact tab switch preserves incident draft");
+                CaptureWindow(dialog, Path.Combine(output, "incident-fields-compact-dpi" + dpi + ".png"));
+                dialog.Size = wide;
+                Pump();
+                File.AppendAllText(movie, "changed");
+                Press(save, Keys.Enter);
+                WaitFor(() => save.Enabled || !dialog.Visible, "changed video error", true);
+                Check(dialog.Visible && message.Text.Contains("事件已保存") && message.Text.Contains("变化") && grid.RowCount == 2 &&
+                    sync.Incidents.Count == original + 1, "failed attachment keeps picks and identifies already committed text");
+                File.Copy(Path.Combine("tools", "fixtures", "incident-test.mp4"), movie, true);
+                Press(save, Keys.Enter);
+                WaitFor(() => !dialog.Visible || save.Enabled, "save photos and video", true);
+                Check(!dialog.Visible, "media retry completed: " + message.Text);
+            }
+            finally
+            {
+                if (!dialog.IsDisposed && dialog.Visible)
+                {
+                    // Do not leave an unattended discard prompt if a UI assertion fails.
+                    dialog.DialogResult = DialogResult.Cancel;
+                    ((System.Collections.IList)Field(dialog, "pending")).Clear();
+                    dialog.Close();
+                }
+            }
+        }, true);
+        var created = sync.Incidents.Single(row => row.Description == description);
+        var current = ((DarkList)Find(page, "project-incident-list")).SelectedRow;
+        Check(created.ProjectId == project.Id && current != null && ((SyncRecord)current.Tag).Id == created.Id &&
+            sync.Incidents.Count == original + 1 && sync.Sync.Records.Single(r => r.EntityType == "incident" && r.Id == created.Id).Version == 1,
+            "retry creates no duplicate or redundant incident revision and selects by id");
+        File.Delete(movie);
+        File.Delete(shot);
+        CaptureWindow(main, Path.Combine(output, "incident-list-dpi" + dpi + ".png"));
+        UseDialog(Find(page, "incident-media-open-editor"), "incident-editor", dialog =>
+        {
+            var grid = (DataGridView)Find(dialog, "incident-media-list");
+            var photo = (PictureBox)Find(dialog, "incident-media-preview");
+            WaitFor(() => Find(dialog, "incident-save").Enabled, "archived media loaded", true);
+            Check(grid.RowCount == 2 && grid.Rows.Cast<DataGridViewRow>().All(row => row.Tag is Evidence) &&
+                !Find(dialog, "incident-media-remove").Enabled && Find(dialog, "incident-media-export").Enabled,
+                "archived originals cannot be mistaken for removable pending files");
+            var rowPhoto = grid.Rows.Cast<DataGridViewRow>().Single(row => ((Evidence)row.Tag).Source.Type == IncidentMediaFile.Photo);
+            grid.CurrentCell = rowPhoto.Cells[1];
+            WaitFor(() => photo.Image != null, "archived photo decoded from verified bytes", true);
+            CaptureWindow(dialog, Path.Combine(output, "incident-archive-dpi" + dpi + ".png"));
+            UseDialog(Find(dialog, "incident-media-open"), "incident-media-viewer", viewer =>
+            {
+                Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null), "verified archive opens in a photo viewer");
+            });
+            WaitFor(() => Find(dialog, "incident-save").Enabled, "photo viewer closed", true);
+            grid.CurrentCell = grid.Rows.Cast<DataGridViewRow>().Single(row => ((Evidence)row.Tag).Source.Type == IncidentMediaFile.Video).Cells[1];
+            UseDialog(Find(dialog, "incident-media-open"), "incident-media-viewer", viewer =>
+            {
+                var state = Find(viewer, "incident-playback-status").Text;
+                Console.WriteLine("Incident video renderer: " + state);
+                Check(state.Contains("播放") || state.Contains("导出原件"), "video viewer reports native player or explicit codec limitation");
+            });
+            WaitFor(() => Find(dialog, "incident-save").Enabled, "video viewer closed", true);
+        });
+        UseDialog(Find(page, "incident-evidence-open"), "incident-evidence", dialog =>
+        {
+            var table = (DataGridView)Find(dialog, "validation-records");
+            WaitFor(() => table.RowCount == 2, "two media entries on existing evidence route", true);
+            Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
+                .SetEquals(new[] { "现场照片", "现场视频" }), "distinct photo and video types on existing incident evidence route");
+            CaptureWindow(dialog, Path.Combine(output, "incident-evidence-dpi" + dpi + ".png"));
+        });
+    }
+
 
     private static void VerifyScreenshotUi(MainForm main, ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
     {

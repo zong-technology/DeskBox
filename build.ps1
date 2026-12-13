@@ -28,6 +28,7 @@ $cscArgs = @(
   "/r:Microsoft.VisualBasic.dll", "/r:System.Xml.dll", "/r:System.Xml.Linq.dll",
   "/win32icon:$ico"
   "/resource:$root\assets\engineering-factory.png,DeskBox.EngineeringFactory"
+  "/resource:$root\assets\workspace-alpine.png,DeskBox.Alpine"
   "/resource:$root\public\assets\silverwing-avatar.png,DeskBox.Silverwing"
   "/resource:$root\skills\documents\worker.py,DeskBox.DocumentWorker"
   "/resource:$root\skills\documents\SKILL.md,DeskBox.DocumentSkill"
