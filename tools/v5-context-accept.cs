@@ -2652,6 +2652,12 @@ public static class V5ContextAcceptance
                 TextRenderer.MeasureText(line, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width <= cell.Size.Width - 4) &&
                 lines.Length * font.Height <= full.Height,
                 "evidence identifier fits in full without clipping in column " + cell.ColumnIndex);
+            if (cell.ColumnIndex == 1)
+            {
+                var suffix = evidence.FileName.Substring(evidence.FileName.LastIndexOf('-') + 1);
+                Check(lines.Last().EndsWith(suffix, StringComparison.Ordinal),
+                    "evidence file keeps the original or annotated suffix and extension together");
+            }
         }
         var copied = table.GetClipboardContent().GetText();
         Check(evidence.Sha256.Length == 64 && copied.Contains(evidence.Sha256) && copied.Contains(evidence.FileName),
