@@ -146,7 +146,7 @@ namespace DeskBox.UI
             tabs.TabPages.Add(communicationTab);
             var historianTab = CreateHistorianTab(category == "PI/UFL" ? initial : null);
             tabs.TabPages.Add(historianTab);
-            var comparisonTab = CreateTagComparisonTab();
+            var comparisonTab = CreateTagComparisonTab(global);
             tabs.TabPages.Add(comparisonTab);
             path = category == "PI/UFL" ? null : initial;
             if (category == "PI/UFL") tabs.SelectedTab = historianTab;

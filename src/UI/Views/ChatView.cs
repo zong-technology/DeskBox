@@ -424,6 +424,15 @@ namespace DeskBox.UI.Views
             _referenceStatusBar.Controls.Add(_modelStatus);
             _referenceStatusBar.Controls.Add(_coreStop);
             _referenceStatusBar.Resize += delegate { SizeReadouts(); };
+            _input.Inner.TextChanged += delegate
+            {
+                bool command = _input.Text.TrimStart().StartsWith("工具 ", StringComparison.Ordinal);
+                bool hasInput = _input.Inner.TextLength != 0;
+                if (_commandDraft == command && _hasInput == hasInput) return;
+                _commandDraft = command;
+                _hasInput = hasInput;
+                RefreshCore();
+            };
             _referenceRight.Resize += delegate { SizeReadouts(); };
             _chatCenter.Controls.Add(_referenceStatusBar);
             _chatCenter.Controls.SetChildIndex(_conversationCaption, _chatCenter.Controls.Count - 1);
@@ -559,6 +568,7 @@ namespace DeskBox.UI.Views
             else if (!string.IsNullOrEmpty(latest.Error)) status = "回复失败 · " + latest.Error;
             else status = string.IsNullOrEmpty(latest.Content) ? "就绪" : "历史回复";
             if (!string.IsNullOrEmpty(_attachmentNotice)) status = _attachmentNotice;
+            if (_commandDraft && !active) status = "本机命令草稿 · 请检查参数后按 Enter 发送";
             _referenceStatus.Text = status;
             _referenceStatus.AccessibleDescription = status;
             _coreStop.Visible = active && (task == null || AgentRunStatus.IsActive(task.State));
@@ -621,7 +631,7 @@ namespace DeskBox.UI.Views
         private bool _fittingComposer;
         private void FitComposerHints()
         {
-            if (_fittingComposer || _composerTitle == null || _referenceAttach == null) return;
+            if (_fittingComposer || _composerTitle == null || _referenceAttach == null || _referenceStatusBar == null) return;
             int width = _chatCenter.DisplayRectangle.Width - _composer.Padding.Horizontal;
             if (width <= 0) return;
             _fittingComposer = true;
@@ -657,14 +667,14 @@ namespace DeskBox.UI.Views
                     TextRenderer.MeasureText(title, _composerTitle.Font).Height + px(3));
                 _composerFooter.Height = px(compact ? 32 : 48);
                 int chrome = _composer.Padding.Vertical + _composeHeader.Height + _composerFooter.Height;
-                int editor = Math.Max(px(compact ? 56 : 90), _input.Inner.Font.Height * 3 + 14);
-                if (!empty && compact && _referenceStatusBar != null)
-                {
-                    // Reserve a complete reply line and its author before giving a third row to the editor.
-                    int room = _chatCenter.DisplayRectangle.Height - _referenceStatusBar.Height - chrome;
-                    if (room - editor < _board.SingleLineReplyHeight) editor = _input.Inner.Font.Height * 2 + 14;
-                }
-                _composer.Height = chrome + editor;
+                // DarkInput leaves six pixels on each side of its native multiline editor.
+                // Allocate complete text rows and keep the author and final reply line readable.
+                int line = _input.Inner.Font.Height;
+                int room = _chatCenter.DisplayRectangle.Height - _referenceStatusBar.Height -
+                    _conversationCaption.Height - chrome - 12;
+                int rows = empty ? Math.Max(3, Math.Min(6, room / line)) : 3;
+                if (!empty && compact && room - rows * line < _board.SingleLineReplyHeight) rows = 2;
+                _composer.Height = chrome + 12 + rows * line;
                 _composerTitle.Text = title;
                 _ctxInfo.Text = footer;
                 _composerTitle.SetBounds(0, 0, titleWidth, _composeHeader.Height);
@@ -718,13 +728,20 @@ namespace DeskBox.UI.Views
                 _chat != null && _chat.Current != null && _chat.Current.ContainsValidationData, AiEnvironment.Mode);
         }
 
+        private bool _commandDraft, _hasInput;
+
         private void RefreshModelStatus()
         {
             if (_modelStatus == null || _chat == null) return;
             var task = _chat.ActiveTask;
+            var last = _chat.Current == null ? null : _chat.Current.Messages.LastOrDefault();
             string text;
             if (_chat.Busy && task != null && task.Mode == "model") text = "运行模型 · " + task.Model;
             else if (_chat.Busy && task != null) text = "本地执行 · " + task.RoutingReason;
+            else if (_commandDraft) text = "显式本机命令 · 不调用模型";
+            else if (!_hasInput && last != null && last.Role == "assistant" &&
+                last.ToolName == AgentEngineeringTools.CompareTagsTool)
+                text = "本次核对在本机执行 · 未调用模型";
             else if (_chat.PendingFiles.Length != 0 && Intent == AgentIntent.Analysis && !_analyzeAttachments.Checked)
                 text = "本机读取附件 · 带出处和 SHA-256";
             else
@@ -1130,7 +1147,7 @@ namespace DeskBox.UI.Views
         {
             SetPrompt(command);
             if (_intentSelect != null) _intentSelect.SelectedIndex = 1;
-            ShowAttachmentStatus("已准备本机只读核对命令 · 请检查位号后按 Enter 发送");
+            _input.Inner.Select(0, 0);
         }
 
         public override void ApplyPalette(Palette palette)
@@ -1182,6 +1199,8 @@ namespace DeskBox.UI.Views
                 public List<string> ToolLines;
             }
             private int _scroll;
+            private int _lastMessageTop;
+            private string _shownLocalReply;
             private int _contentH;
             private int _lastHeight;
             private Palette _p;
@@ -1217,6 +1236,14 @@ namespace DeskBox.UI.Views
                 if (list != null) _messages.AddRange(list);
                 Rebuild();
                 _scroll = UseCardSurface && follow ? MaxScroll : Math.Min(_scroll, MaxScroll);
+                // A local report arrives as one block. Start on its findings, not the trailing hashes.
+                var last = _messages.LastOrDefault();
+                if (last != null && last.Role == "assistant" && !string.IsNullOrEmpty(last.ToolName) &&
+                    !last.Streaming && _shownLocalReply != last.Id)
+                {
+                    if (follow) _scroll = Math.Min(_lastMessageTop, MaxScroll);
+                    _shownLocalReply = last.Id;
+                }
                 Invalidate();
             }
 
@@ -1244,6 +1271,7 @@ namespace DeskBox.UI.Views
                 {
                     foreach (var m in _messages)
                     {
+                        _lastMessageTop = _contentH;
                         lastHeight = Measure(g, m);
                         _contentH += lastHeight + gap;
                     }
@@ -1454,6 +1482,10 @@ namespace DeskBox.UI.Views
             private static List<MarkdownLite.Block> MessageBlocks(ChatMessage message)
             {
                 string content = message.Content ?? "";
+                if ((message.Role == "user" && content.StartsWith("工具 ", StringComparison.Ordinal)) ||
+                    (message.Role == "assistant" && !string.IsNullOrEmpty(message.ToolName)))
+                    return new List<MarkdownLite.Block> { new MarkdownLite.Block
+                        { Kind = "plain", Text = content.Replace("\r\n", "\n") } };
                 return MarkdownLite.Parse(message.Role == "assistant" ? Regex.Replace(content, @"```tool[\s\S]*?(?:```|$)",
                     "操作请求 · 结果见工具卡片", RegexOptions.IgnoreCase) : content);
             }
@@ -1707,6 +1739,7 @@ namespace DeskBox.UI.Views
 
             private static List<string> TextLines(Graphics graphics, Block block, Font font, int width)
             {
+                if (block.Kind == "plain") return Wrap(graphics, block.Text, font, width);
                 string prefix = block.Kind == "bullet" ? "• " : block.Kind == "quote" ? "│ " : "";
                 return Wrap(graphics, StripInline(prefix + block.Text), font, width - Indent(block.Kind));
             }

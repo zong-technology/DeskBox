@@ -530,6 +530,12 @@ public static class V5ContextAcceptance
             pairChat.Current.ProjectId == scopes.Context.Id && pairChat.Current.Messages.Count == 0 && !pairChat.Busy &&
             localSession != earlierSession, "Tag handoff opens an unsent local-only draft in the correct project");
         string command = pairEditor.Text;
+        var pairModel = Find(workspace, "ai-current-model");
+        Point finalCharacter = pairEditor.GetPositionFromCharIndex(command.Length - 1);
+        Check(pairModel.Text.Contains("不调用模型") && pairEditor.ClientRectangle.Contains(finalCharacter) &&
+            finalCharacter.Y + pairEditor.Font.Height <= pairEditor.ClientSize.Height,
+            "Tag draft shows the full last line of the command and indicates no model call at " +
+            finalCharacter + " / " + pairEditor.ClientSize + " font " + pairEditor.Font.Height);
         CaptureWindow(form, Path.Combine(output, "tag-comparison-draft-dpi" + dpi + ".png"));
         pairChat.SwitchSession(earlierSession);
         Pump();
@@ -544,6 +550,14 @@ public static class V5ContextAcceptance
             pairChat.ActiveTask.Steps.Single().Name == "engineering.compare_tags" &&
             Find(workspace, "ai-current-receipt").Text.Contains(pairChat.ActiveTask.Id),
             "explicit Tag submission records a real local task with its own visible receipt");
+        var pairBoard = Find(workspace, "ai-message-board");
+        var answer = pairChat.Current.Messages.Last();
+        Check(answer.ToolName == "engineering.compare_tags" && answer.Content.Contains("工程单位 (EngineeringUnit)") &&
+            answer.Content.Contains("量程上限 (RangeHigh)") && pairModel.Text.Contains("未调用模型") &&
+            pairChat.Current.Title.StartsWith("Tag 核对") &&
+            (int)Field(pairBoard, "_scroll") == (int)Field(pairBoard, "_lastMessageTop"),
+            "Tag local report opens on the comparison rather than source hashes, at " +
+            Field(pairBoard, "_scroll") + " / " + Field(pairBoard, "_lastMessageTop") + " " + pairModel.Text);
         CaptureWindow(form, Path.Combine(output, "tag-comparison-answer-dpi" + dpi + ".png"));
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
@@ -1427,6 +1441,42 @@ public static class V5ContextAcceptance
                 details.Text.EndsWith(imported.Source.Sha256), "keyboard reaches final Tag source digit at " + width);
             if (width == 600) CaptureWindow(panel, Path.Combine(output, "tag-comparison-source-dpi" + dpi + ".png"));
         }
+        var sourcePicker = (ComboBox)Find(panel, "tag-match-source");
+        var verifySource = (Button)Find(panel, "tag-verify-source");
+        var stop = Find(panel, "engineering-data-cancel");
+        var toolbar = sourcePicker.Parent;
+        Check(sourcePicker.Enabled && sourcePicker.Items.Count == 3 && !verifySource.Enabled &&
+            toolbar.ClientRectangle.Contains(sourcePicker.Bounds) && toolbar.ClientRectangle.Contains(verifySource.Bounds) &&
+            !sourcePicker.Bounds.IntersectsWith(verifySource.Bounds) && !sourcePicker.Bounds.IntersectsWith(stop.Bounds) &&
+            TextRenderer.MeasureText(verifySource.Text, verifySource.Font).Width <= verifySource.ClientSize.Width &&
+            !toolbar.Bounds.IntersectsWith(tabs.Bounds), "Tag source picker fits the narrow header and starts in field view");
+        sourcePicker.SelectedIndex = 1;
+        Check(verifySource.Enabled && details.Text.Contains("A 来源 1") && details.Text.Contains(" · L2") &&
+            !details.Text.Contains("文件摘要与台账一致"), "Tag source metadata alone never claims a verified file");
+        verifySource.PerformClick();
+        WaitFor(() => !stop.Enabled, "finish A source lookup", true);
+        Check(details.Text.Contains("文件摘要与台账一致") && details.Text.Contains(imported.Source.Sha256) &&
+            details.Text.Contains("PLC-A,REAL,°C,0,80,%ID32") && details.Focused, "Tag source A opens the exact CSV location and digest");
+        sourcePicker.SelectedIndex = 2;
+        Check(!details.Text.Contains("文件摘要与台账一致") && !details.Text.Contains("%ID32") && details.Text.Contains(" · L3"),
+            "Tag source change clears the previous excerpt before any read");
+        verifySource.PerformClick();
+        WaitFor(() => !stop.Enabled, "finish B source lookup", true);
+        Check(details.Text.Contains("B 来源 1") && details.Text.Contains("DCS-B,REAL,K,0,100,CHANNEL2") &&
+            !details.Text.Contains("%ID32") && status.Text.Contains("位号 105"), "Tag source B reads from its own row without losing totals");
+        CaptureWindow(panel, Path.Combine(output, "tag-comparison-proof-dpi" + dpi + ".png"));
+        try
+        {
+            File.AppendAllText(path, "\r\n", new UTF8Encoding(false));
+            verifySource.PerformClick();
+            WaitFor(() => !stop.Enabled, "finish changed source lookup", true);
+            Check(status.Text.Contains("原始来源已变化") && !details.Text.Contains("文件摘要与台账一致") &&
+                !details.Text.Contains("CHANNEL2"), "Tag source recheck removes prior evidence when the file changed");
+        }
+        finally { File.WriteAllText(path, csv.ToString(), new UTF8Encoding(false)); }
+        sourcePicker.SelectedIndex = 0;
+        Check(details.Text.Contains(first.Left.TagId) && details.Text.Contains(first.Right.TagId) &&
+            !verifySource.Enabled && status.Text.Contains("位号 105"), "Tag source to fields returns to the selected pair");
         forward.PerformClick();
         Check(list.Items.Count == 5 && back.Enabled && !forward.Enabled && status.Text.Contains("101–105"),
             "next page reaches the last five real matches");
@@ -1435,7 +1485,8 @@ public static class V5ContextAcceptance
         Check(list.Items.Count == 1 && details.Text.Contains("P-REVIEW") && details.Text.Contains("待补 EngineeringUnit"),
             "missing data filter preserves the actual missing field");
         keyword.Text = "not-present";
-        Check(list.Items.Count == 0 && details.Text.Contains("没有符合") && !details.Text.Contains(first.Left.TagId),
+        Check(list.Items.Count == 0 && details.Text.Contains("没有符合") && !details.Text.Contains(first.Left.TagId) &&
+            !sourcePicker.Enabled && !verifySource.Enabled && sourcePicker.Items.Count == 1,
             "empty filtered results clear the previous Tag details");
         keyword.Text = "位号末尾";
         state.SelectedIndex = 0;

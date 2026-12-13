@@ -38,6 +38,7 @@ public static class EngineeringDataAcceptance
             TestPlc();
             TestTags();
             TestSystemComparison();
+            TestComparisonSources();
             TestCommunications();
             Console.WriteLine("PASS " + checks + " engineering data checks using isolated offline engineering-format fixtures.");
             return 0;
@@ -341,6 +342,36 @@ AREA NAME=""Line 1"" {
         Check(recovered.Recovered && recovered.LedgerStamp == result.LedgerStamp &&
             recovered.Rows.All(row => row.Name != "LATER") && File.ReadAllText(file) == "{corrupt",
             "backup comparison clearly identifies its snapshot and never restores automatically");
+    }
+
+    private static void TestComparisonSources()
+    {
+        var service = new TagCenter(Path.Combine(root, "comparison-formats"));
+        string xml = Path.Combine(a.Root, "tags.xml");
+        string fhx = Write(a, "pair-review.fhx",
+            "MODULE_INSTANCE NAME=\"Sensing\" {\r\n  TAG NAME=\"P101\" SYSTEM_ID=DeltaV DATA_TYPE=DINT ENG_UNITS=kPa {}\r\n}", Encoding.Unicode);
+        var left = service.Commit(a, service.Preview(a, xml, "XML R1", "PLC", None), false, None);
+        var right = service.Commit(a, service.Preview(a, fhx, "FHX R2", "DCS fallback", None), false, None);
+        var result = service.CompareSystems(a, "PLC", "DeltaV", None);
+        var row = result.Rows.Single();
+        Check(row.Name == "P101" && row.State == TagMatchState.Different &&
+            row.Changed.Contains("DataType") && row.Missing.Contains("EngineeringUnit") &&
+            row.Left.TagId == left.TagIds.Single() && row.Right.TagId == right.TagIds.Single() &&
+            row.Left.TagId != row.Right.TagId, "PLC XML and DeltaV FHX use separate system IDs, report changed and missing fields together");
+        var xmlLink = row.Left.Sources.Single();
+        var fhxLink = row.Right.Sources.Single();
+        string plcText = EngineeringDocuments.SourceLocation(a, xmlLink, None);
+        string dcsText = EngineeringDocuments.SourceLocation(a, fhxLink, None);
+        Check(plcText.Contains(left.Source.Sha256) && plcText.Contains("<Name>P101</Name>") &&
+            dcsText.Contains(right.Source.Sha256) && dcsText.Contains("TAG NAME=\"P101\"") &&
+            xmlLink.SourceVersion == "XML R1" && fhxLink.SourceVersion == "FHX R2",
+            "each side reopens its authorized original with the correct encoding, source hash and line");
+        File.AppendAllText(fhx, "\r\n", Encoding.Unicode);
+        Throws<IOException>(() => EngineeringDocuments.SourceLocation(a, fhxLink, None),
+            "changed DeltaV source cannot supply evidence for an earlier Tag comparison");
+        Check(service.CompareSystems(a, "PLC", "DeltaV", None).LedgerStamp == result.LedgerStamp &&
+            EngineeringDocuments.SourceLocation(a, xmlLink, None) == plcText,
+            "failed recheck of one source leaves the other source and ledger intact");
     }
 
     private static void TestCommunications()
