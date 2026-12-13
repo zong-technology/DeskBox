@@ -2608,9 +2608,47 @@ public static class V5ContextAcceptance
                 "field-event route opens only its recorded evidence");
             Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
                 .SetEquals(new[] { "截图原图", "截图标注副本" }), "original and annotated copy are distinct in the evidence list");
+            var details = (TextBox)Find(panel, "validation-details");
+            VerifyEvidenceLayout(table, details);
             CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
+            var originalSize = panel.Size;
+            panel.Size = panel.MinimumSize;
+            Pump();
+            table.CurrentCell = table.Rows[1].Cells[1];
+            Pump();
+            VerifyEvidenceLayout(table, details);
+            Check(Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
+                button.Parent.ClientRectangle.Contains(button.Bounds) && TextRenderer.MeasureText(button.Text, button.Font).Width <= button.Width),
+                "compact evidence window keeps all toolbar labels inside their buttons");
+            CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-compact-dpi" + dpi + ".png"));
+            var selected = table.CurrentRow.Tag;
+            panel.Size = originalSize;
+            Pump();
+            Check(table.CurrentRow.Tag == selected, "widening the evidence window keeps the selected record");
+            VerifyEvidenceLayout(table, details);
         });
         VerifyFaultCaseUi(main, incidentsPage, currentIncident, output, dpi);
+    }
+
+    private static void VerifyEvidenceLayout(DataGridView table, TextBox details)
+    {
+        var row = table.CurrentRow;
+        var evidence = (Evidence)row.Tag;
+        var visible = table.GetRowDisplayRectangle(row.Index, true);
+        var full = table.GetRowDisplayRectangle(row.Index, false);
+        int needed = row.GetPreferredHeight(row.Index, DataGridViewAutoSizeRowMode.AllCellsExceptHeader, true);
+        Console.WriteLine("Evidence grid {0} row {1}, visible {2}, required height {3}, column widths {4}",
+            table.ClientSize, full, visible, needed, string.Join("/", table.Columns.Cast<DataGridViewColumn>().Select(column => column.Width)));
+        Check(visible.Top == full.Top && visible.Height == full.Height && full.Height >= needed && full.Top >= table.ColumnHeadersHeight &&
+            table.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) <= table.ClientSize.Width &&
+            row.Cells[1].InheritedStyle.WrapMode == DataGridViewTriState.True && row.Cells[5].InheritedStyle.WrapMode == DataGridViewTriState.True,
+            "selected evidence row fits its measured text and available width at " + table.Width + " px");
+        var copied = table.GetClipboardContent().GetText();
+        Check(evidence.Sha256.Length == 64 && copied.Contains(evidence.Sha256) && copied.Contains(evidence.FileName) &&
+            details.ReadOnly && details.WordWrap && details.ScrollBars == ScrollBars.Vertical &&
+            details.Text.Contains(evidence.FileName) && details.Text.Contains(evidence.Sha256) &&
+            !table.RectangleToScreen(table.ClientRectangle).IntersectsWith(details.RectangleToScreen(details.ClientRectangle)),
+            "evidence details and clipboard contain the full file name and unbroken SHA-256 without covering the grid");
     }
 
     private static void VerifyWorkReportUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)

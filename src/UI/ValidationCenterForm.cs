@@ -238,8 +238,10 @@ namespace DeskBox.UI
             ConfigureRecordActions(view.RecordType);
             var records = snapshot.Records.Where(item => item != null && item.GetType() == view.RecordType)
                 .Where(RecordsMatch).OrderBy(item => item.Stage).ThenBy(item => item.Number, StringComparer.OrdinalIgnoreCase).ThenBy(item => item.Title);
-            Display(new[] { "编号 / 类型", "标题 / 对象", "阶段", "版本", "状态", "来源 / 关联" }, records.Select(item =>
-                Row(item, DisplayNumber(item), DisplayTitle(item), item.Stage, item.Revision.ToString(), StatusLabel(item.Status), Summary(item))));
+            bool evidence = view.RecordType == typeof(Evidence);
+            var headers = new[] { "编号 / 类型", evidence ? "文件名" : "标题 / 对象", "阶段", "版本", "状态", evidence ? "SHA-256" : "来源 / 关联" };
+            Display(headers, records.Select(item => Row(item, DisplayNumber(item), DisplayTitle(item), item.Stage,
+                item.Revision.ToString(), StatusLabel(item.Status), Summary(item))), evidence);
         }
 
         private bool RecordsMatch(ValidationRecord row)
@@ -336,15 +338,27 @@ namespace DeskBox.UI
 
         private static GridRow Row(object data, params string[] values) { return new GridRow { Item = data, Values = values }; }
 
-        private void Display(string[] headers, IEnumerable<GridRow> rows)
+        private void Display(string[] headers, IEnumerable<GridRow> rows, bool evidence = false)
         {
             grid.SuspendLayout();
             try
             {
+                grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.None;
                 grid.Rows.Clear();
                 grid.Columns.Clear();
                 for (int i = 0; i < headers.Length; i++)
-                    grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "col" + i, HeaderText = headers[i], SortMode = DataGridViewColumnSortMode.Automatic });
+                {
+                    var column = new DataGridViewTextBoxColumn { Name = "col" + i, HeaderText = headers[i], SortMode = DataGridViewColumnSortMode.Automatic };
+                    if (evidence)
+                    {
+                        // Let the two long fields use most of the available width. Keep the
+                        // original values for sorting, clipboard transfer and hash verification.
+                        column.FillWeight = i == 1 || i == 5 ? 32 : i == 0 ? 13 : 8;
+                        column.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+                        column.MinimumWidth = TextRenderer.MeasureText(headers[i] + " ▲", grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font).Width;
+                    }
+                    grid.Columns.Add(column);
+                }
                 int count = 0;
                 foreach (var row in rows.Take(1001))
                 {
@@ -353,6 +367,7 @@ namespace DeskBox.UI
                     grid.Rows[i].Tag = row.Item;
                 }
                 status.Text = count == 0 ? "当前分区无记录。" : count > 1000 ? "展示前 1000 条，可通过筛选缩小范围。" : "记录数 " + count;
+                if (evidence) grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders;
                 if (grid.Rows.Count > 0) grid.CurrentCell = grid.Rows[0].Cells[0];
             }
             finally { grid.ResumeLayout(); }
