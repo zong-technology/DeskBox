@@ -350,8 +350,8 @@ AREA NAME=""Line 1"" {
         string xml = Path.Combine(a.Root, "tags.xml");
         string fhx = Write(a, "pair-review.fhx",
             "MODULE_INSTANCE NAME=\"Sensing\" {\r\n  TAG NAME=\"P101\" SYSTEM_ID=DeltaV DATA_TYPE=DINT ENG_UNITS=kPa {}\r\n}", Encoding.Unicode);
-        var left = service.Commit(a, service.Preview(a, xml, "XML R1", "PLC", None), false, None);
-        var right = service.Commit(a, service.Preview(a, fhx, "FHX R2", "DCS fallback", None), false, None);
+        var left = CommitSourceFixture(service, xml, "XML R1", "PLC", "PLC");
+        var right = CommitSourceFixture(service, fhx, "FHX R2", "DCS fallback", "DeltaV");
         var result = service.CompareSystems(a, "PLC", "DeltaV", None);
         var row = result.Rows.Single();
         Check(row.Name == "P101" && row.State == TagMatchState.Different &&
@@ -372,6 +372,17 @@ AREA NAME=""Line 1"" {
         Check(service.CompareSystems(a, "PLC", "DeltaV", None).LedgerStamp == result.LedgerStamp &&
             EngineeringDocuments.SourceLocation(a, xmlLink, None) == plcText,
             "failed recheck of one source leaves the other source and ledger intact");
+    }
+
+    private static TagImportResult CommitSourceFixture(TagCenter service, string file, string version, string fallback, string system)
+    {
+        var plan = service.Preview(a, file, version, fallback, None);
+        var issues = plan.Issues.Where(issue => issue.Blocking).Select(issue => issue.Location + " " + issue.Message).ToArray();
+        Check(issues.Length == 0 && plan.Rows.Count == 1 && plan.Rows[0].Value.TagName == "P101" &&
+            plan.Rows[0].Value.SystemId == system, version + " preview resolves the expected system and one Tag " +
+            string.Join(", ", plan.Rows.Select(item => item.Value.SystemId + "/" + item.Value.TagName)) +
+            " " + string.Join(", ", issues));
+        return service.Commit(a, plan, false, None);
     }
 
     private static void TestCommunications()
