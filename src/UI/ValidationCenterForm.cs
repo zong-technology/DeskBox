@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -129,7 +130,8 @@ namespace DeskBox.UI
             {
                 if (args.KeyCode == Keys.Enter) { args.SuppressKeyPress = true; RefreshRows(); }
             };
-            grid.SelectionChanged += delegate { SelectRow(); };
+            // SelectionChanged may run while CurrentRow still points to the previous evidence.
+            grid.CurrentCellChanged += delegate { SelectRow(); };
             cancel.Click += delegate { if (work != null) work.Cancel(); };
             Shown += delegate { if (split.Height > 230) split.SplitterDistance = (int)(split.Height * .56); contextWatch.Start(); LoadSnapshot(); };
             contextWatch.Tick += delegate { if (!project.SameScope(activeProject())) Close(); };
@@ -338,6 +340,58 @@ namespace DeskBox.UI
 
         private static GridRow Row(object data, params string[] values) { return new GridRow { Item = data, Values = values }; }
 
+        // WinForms word wrapping leaves a continuous digest wider than the cell.
+        // Break only the displayed text. Sorting, copying and verification use the stored value.
+        private sealed class EvidenceTextCell : DataGridViewTextBoxCell
+        {
+            private string measuredText, displayText;
+            private Font measuredFont;
+            private int measuredWidth;
+
+            protected override object GetFormattedValue(object value, int rowIndex, ref DataGridViewCellStyle style,
+                TypeConverter valueConverter, TypeConverter formattedConverter, DataGridViewDataErrorContexts context)
+            {
+                var result = base.GetFormattedValue(value, rowIndex, ref style, valueConverter, formattedConverter, context);
+                var text = result as string;
+                if (string.IsNullOrEmpty(text) || OwningColumn == null ||
+                    (context & DataGridViewDataErrorContexts.ClipboardContent) != 0) return result;
+                int width = OwningColumn.Width - style.Padding.Horizontal - 6;
+                var font = style.Font ?? Control.DefaultFont;
+                if (text != measuredText || font != measuredFont || width != measuredWidth)
+                {
+                    displayText = WrapIdentifier(text, font, width);
+                    measuredText = text;
+                    measuredFont = font;
+                    measuredWidth = width;
+                }
+                return displayText;
+            }
+
+            private static string WrapIdentifier(string text, Font font, int width)
+            {
+                const TextFormatFlags flags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
+                if (TextRenderer.MeasureText(text, font, Size.Empty, flags).Width <= width) return text;
+                var offsets = StringInfo.ParseCombiningCharacters(text);
+                var wrapped = new StringBuilder(text.Length);
+                for (int start = 0; start < offsets.Length;)
+                {
+                    int end = start + 1, limit = offsets.Length;
+                    while (end < limit)
+                    {
+                        int mid = (end + limit + 1) / 2;
+                        int stop = mid == offsets.Length ? text.Length : offsets[mid];
+                        var part = text.Substring(offsets[start], stop - offsets[start]);
+                        if (TextRenderer.MeasureText(part, font, Size.Empty, flags).Width <= width) end = mid;
+                        else limit = mid - 1;
+                    }
+                    if (start > 0) wrapped.AppendLine();
+                    wrapped.Append(text, offsets[start], (end == offsets.Length ? text.Length : offsets[end]) - offsets[start]);
+                    start = end;
+                }
+                return wrapped.ToString();
+            }
+        }
+
         private void Display(string[] headers, IEnumerable<GridRow> rows, bool evidence = false)
         {
             grid.SuspendLayout();
@@ -351,9 +405,9 @@ namespace DeskBox.UI
                     var column = new DataGridViewTextBoxColumn { Name = "col" + i, HeaderText = headers[i], SortMode = DataGridViewColumnSortMode.Automatic };
                     if (evidence)
                     {
-                        // Let the two long fields use most of the available width. Keep the
-                        // original values for sorting, clipboard transfer and hash verification.
-                        column.FillWeight = i == 1 || i == 5 ? 32 : i == 0 ? 13 : 8;
+                        bool identifier = i == 1 || i == 5;
+                        if (identifier) column.CellTemplate = new EvidenceTextCell();
+                        column.FillWeight = identifier ? 32 : i == 0 ? 13 : 8;
                         column.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
                         column.MinimumWidth = TextRenderer.MeasureText(headers[i] + " ▲", grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font).Width;
                     }

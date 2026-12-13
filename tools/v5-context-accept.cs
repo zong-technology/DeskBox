@@ -2609,18 +2609,18 @@ public static class V5ContextAcceptance
             Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
                 .SetEquals(new[] { "截图原图", "截图标注副本" }), "original and annotated copy are distinct in the evidence list");
             var details = (TextBox)Find(panel, "validation-details");
-            VerifyEvidenceLayout(table, details);
             CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-dpi" + dpi + ".png"));
+            VerifyEvidenceLayout(table, details);
             var originalSize = panel.Size;
             panel.Size = panel.MinimumSize;
             Pump();
             table.CurrentCell = table.Rows[1].Cells[1];
             Pump();
+            CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-compact-dpi" + dpi + ".png"));
             VerifyEvidenceLayout(table, details);
             Check(Descendants(panel).OfType<Button>().Where(button => button.Visible).All(button =>
                 button.Parent.ClientRectangle.Contains(button.Bounds) && TextRenderer.MeasureText(button.Text, button.Font).Width <= button.Width),
                 "compact evidence window keeps all toolbar labels inside their buttons");
-            CaptureWindow(panel, Path.Combine(output, "engineering-screenshot-incident-compact-dpi" + dpi + ".png"));
             var selected = table.CurrentRow.Tag;
             panel.Size = originalSize;
             Pump();
@@ -2643,12 +2643,23 @@ public static class V5ContextAcceptance
             table.Columns.GetColumnsWidth(DataGridViewElementStates.Visible) <= table.ClientSize.Width &&
             row.Cells[1].InheritedStyle.WrapMode == DataGridViewTriState.True && row.Cells[5].InheritedStyle.WrapMode == DataGridViewTriState.True,
             "selected evidence row fits its measured text and available width at " + table.Width + " px");
+        foreach (var cell in new[] { row.Cells[1], row.Cells[5] })
+        {
+            var lines = Convert.ToString(cell.FormattedValue).Split(new[] { Environment.NewLine }, StringSplitOptions.None);
+            var font = cell.InheritedStyle.Font;
+            Check(string.Concat(lines) == Convert.ToString(cell.Value) && lines.All(line =>
+                TextRenderer.MeasureText(line, font, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width <= cell.Size.Width - 4) &&
+                lines.Length * font.Height <= full.Height,
+                "evidence identifier fits in full without clipping in column " + cell.ColumnIndex);
+        }
         var copied = table.GetClipboardContent().GetText();
-        Check(evidence.Sha256.Length == 64 && copied.Contains(evidence.Sha256) && copied.Contains(evidence.FileName) &&
-            details.ReadOnly && details.WordWrap && details.ScrollBars == ScrollBars.Vertical &&
-            details.Text.Contains(evidence.FileName) && details.Text.Contains(evidence.Sha256) &&
+        Check(evidence.Sha256.Length == 64 && copied.Contains(evidence.Sha256) && copied.Contains(evidence.FileName),
+            "evidence clipboard contains the file name and unbroken SHA-256");
+        Check(details.Text.Contains(evidence.Id) && details.Text.Contains(evidence.FileName) && details.Text.Contains(evidence.Sha256),
+            "evidence details match the current record ID, file name and hash");
+        Check(details.ReadOnly && details.WordWrap && details.ScrollBars == ScrollBars.Vertical &&
             !table.RectangleToScreen(table.ClientRectangle).IntersectsWith(details.RectangleToScreen(details.ClientRectangle)),
-            "evidence details and clipboard contain the full file name and unbroken SHA-256 without covering the grid");
+            "scrollable evidence details do not cover the grid");
     }
 
     private static void VerifyWorkReportUi(MainForm main, ReferenceWorkspace workspace, WorkspaceStore scopes, string output, uint dpi)
