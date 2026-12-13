@@ -2578,7 +2578,7 @@ namespace DeskBox.UI
         private void OnFormKeyDown(object sender, KeyEventArgs e)
         {
             if (_liveVoice != null && _tiaVoiceWindow == null) return;
-            if (e.Control && e.KeyCode == Keys.K) { ShowCommandPalette(); e.Handled = true; }
+            if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; ShowCommandPalette(); }
             else if (e.Control && e.Shift && e.KeyCode == Keys.A) { SwitchView("ai"); if (_chatView != null) BeginInvoke(new Action(_chatView.FocusInput)); e.Handled = true; }
             else if (e.Control && e.Shift && e.KeyCode == Keys.E) { SwitchView("engineering"); e.Handled = true; }
             else if (e.Control && e.KeyCode == Keys.D1) { SwitchView("home"); e.Handled = true; }

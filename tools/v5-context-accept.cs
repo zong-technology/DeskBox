@@ -1366,6 +1366,26 @@ public static class V5ContextAcceptance
     {
         var entry = Find(workspace, "workspace-commands");
         var target = new TagCenter().SearchNames(project, "位号末尾", 20, CancellationToken.None).Items.Single(t => t.SystemId == "PLC-A");
+        var editor = (TextBox)Find(workspace, "ai-compose-input");
+        editor.Text = "保留草稿 · Ctrl+K";
+        workspace.FindForm().Activate();
+        editor.Focus();
+        UseDialog(editor, "command-palette", panel =>
+        {
+            var query = (TextBox)Find(panel, "command-query");
+            Check(query.Focused && query.TextLength == 0, "Ctrl+K opens the command editor from a focused AI draft");
+            query.Text = "Tag P-";
+            Press(query, Keys.Escape);
+            Check(!panel.Visible, "Escape closes command search while lookup is pending");
+        }, trigger: delegate
+        {
+            byte[] keys = { (byte)Keys.ControlKey, (byte)Keys.K };
+            foreach (byte key in keys) keybd_event(key, 0, 0, UIntPtr.Zero);
+            foreach (byte key in keys.Reverse()) keybd_event(key, 0, 2, UIntPtr.Zero);
+        });
+        Pump();
+        Check(editor.Text == "保留草稿 · Ctrl+K", "command shortcut preserves the active AI draft");
+        editor.Clear();
         UseDialog(entry, "command-palette", panel =>
         {
             var query = (TextBox)Find(panel, "command-query");
@@ -2952,7 +2972,7 @@ public static class V5ContextAcceptance
         });
     }
 
-    private static void UseDialog(Control entry, string name, Action<Form> check, bool allowSelfClose = false)
+    private static void UseDialog(Control entry, string name, Action<Form> check, bool allowSelfClose = false, Action trigger = null)
     {
         Exception failure = null;
         bool opened = false;
@@ -2970,7 +2990,12 @@ public static class V5ContextAcceptance
             };
             timer.Start();
             var standardButton = entry as Button;
-            if (standardButton == null) Press(entry, Keys.Enter);
+            if (trigger != null)
+            {
+                trigger();
+                WaitFor(() => opened, "keyboard shortcut opens " + name, true);
+            }
+            else if (standardButton == null) Press(entry, Keys.Enter);
             else standardButton.PerformClick();
         }
         if (failure != null) throw failure;
@@ -3005,11 +3030,32 @@ public static class V5ContextAcceptance
                 try { if (!PrintWindow(window.Handle, dc, 2)) throw new IOException("Win32 PrintWindow failed."); }
                 finally { graphics.ReleaseHdc(dc); }
             }
-            if (image.GetPixel(0, 0).ToArgb() == image.GetPixel(image.Width / 2, image.Height / 2).ToArgb() &&
-                image.GetPixel(0, 0).ToArgb() == image.GetPixel(image.Width - 1, image.Height - 1).ToArgb())
+            if (!HasVisibleContent(image))
                 throw new InvalidDataException("Window capture appears blank: " + Path.GetFileName(path));
             image.Save(path, ImageFormat.Png);
         }
+    }
+
+    private static bool HasVisibleContent(Bitmap image)
+    {
+        // The corners and the middle of a mostly empty result list can be the same colour.
+        // Look inside the window for repeated local contrast, excluding its border and shadow.
+        int dx = Math.Max(2, image.Width / 160), dy = Math.Max(2, image.Height / 120);
+        int edges = 0, lines = 0;
+        for (int y = dy * 3; y < image.Height - dy * 3; y += dy)
+        {
+            int before = edges;
+            var a = image.GetPixel(dx * 3, y);
+            for (int x = dx * 4; x < image.Width - dx * 3; x += dx)
+            {
+                var b = image.GetPixel(x, y);
+                if (Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) >= 72) edges++;
+                a = b;
+            }
+            if (before != edges) lines++;
+            if (lines >= 5 && edges >= 30) return true;
+        }
+        return false;
     }
 
     private static void Pump() { Application.DoEvents(); Thread.Sleep(45); Application.DoEvents(); }
