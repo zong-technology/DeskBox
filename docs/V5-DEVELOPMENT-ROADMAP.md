@@ -10,7 +10,7 @@ Alpha 各阶段保留既有交付记录。R3.1 后继续在有效 Recovery 分�
 | alpha.4 | 制药验证、风险、URS/FS/DS 至 RTM、测试证据、偏差和报告草稿 | 需求到证据的真实关系、用户审核、原件哈希与验收报告。 |
 | alpha.5 | 仪表资产、通信资料、PI/UFL、工程知识、截图、项目工作效率 | 在授权资料上展示读取、索引、来源、证据关联、导出与恢复。 |
 | alpha.6 | 自动化业务引擎、智能桌面、移动离线协同 | 触发、任务历史、撤销、离线队列与同步冲突证据。 |
-| R3.1 后续 Alpha | [Agent 回执](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执)、[跨系统 Tag 与来源核验](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对)、[命令窗口定位位号](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号)、[桌面恢复](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) | 按项目、版本及权限复验操作，保持草稿、长文本和失败状态可见，记录尚缺的设备与显示环境。 |
+| R3.1 后续 Alpha | [Agent 回执](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执)、[跨系统 Tag 与来源核验](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对)、[命令窗口定位位号](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号)、[桌面恢复](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)、[现场证据核对](RECOVERY-ACCEPTANCE.md#alpha-现场证据核对) | 按项目、版本及权限复验操作，保持草稿、长文本和失败状态可见，记录尚缺的设备与显示环境。 |
 | Beta.1 | 功能与接口冻结，完整交接，独立技术原型与候选对照 | 交付服务/状态/权限清单、兼容/性能/迁移成本报告及负责人确认结论。 |
 | Beta.2 | 24 页独立高保真、双模式、设计系统与自适应工作区分批接入 | 复用同一服务，验证人工审批、对象跳转、标签/窗口、键盘及项目恢复，逐页提供原生截图与操作证据。 |
 | RC | 工程机全矩阵、长时稳定性、安装升级、异常恢复与回滚 | 按版本记录五种分辨率与 DPI、三档性能、深浅主题及多屏的实际结果、故障和复测。 |

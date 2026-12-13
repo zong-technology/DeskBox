@@ -40,3 +40,5 @@ DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunSta
 [命令窗口定位位号](../UI-HANDOFF/USER-FLOWS.md#全局命令定位位号)的排序、项目隔离与版本复查由 [TagCenter.SearchNames / Locate](../../src/Application/TagCenter.cs) 完成。窗体只组合结果、管理输入和跳转。旧的功能、文件、任务等命令仍通过 MainForm 路由。Beta.1 应复验搜索中改词、窗口关闭、工程切换和对象被更新这四种情形，避免延迟结果跳错对象。
 
 [DBX-D04 桌面恢复](../RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)将替换视图的等待条件拆入独立、可测试的 `ExplorerViewReadiness`。图标窗口身份、进程生命周期和归还仍依赖 Windows 原生服务。后续重构应分别读取用户选择与实际持有状态，保留异常退出后的恢复能力。
+
+[证据列表](../RECOVERY-ACCEPTANCE.md#alpha-现场证据核对)的字体测量与断行留在 WinForms 表现层。`Evidence.FileName` 和 `Evidence.Sha256` 保留归档原值。新表现层必须在选中对象切换完成后读取对应 ID，重新测量列宽时保留选择。业务校验仍交给证据服务执行，显示归档值不能代表文件当前校验通过。

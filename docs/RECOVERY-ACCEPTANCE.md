@@ -419,3 +419,49 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 - 共核验 373,248 条序列、2,239,488 个采样点，21,934 条序列恰有一次符合条件，其余均为零次。未发现不一致。
 
 Windows Server 2025 单屏，1920×1080。2560×1440、3840×2160 的显示请求返回 -2。175% 未执行，200% 不受支持。Windows 10/11、多屏、混合 DPI、长时运行与工业实机环境仍待验证。测试仅使用独立夹具，未发布正式版本。
+
+## Alpha 现场证据核对
+
+### 可复现的问题
+
+此前[150% 缩放的证据窗口](recovery-evidence/alpha-evidence-before-dpi144.png)中，六列平分宽度。[原始构建](https://github.com/zong-technology/DeskBox/actions/runs/49096557897/artifacts/16668444113)的受测源码为 `b50ea53`。文件名和 SHA-256 在表格内显示为省略号。下方可以逐条查看全文，但无法直接核对两行。
+
+[首次调整](https://github.com/zong-technology/DeskBox/actions/runs/49096900649)给文件名和哈希列更多宽度，并启用原生换行。96 DPI 在 473 项通过后有 1 项失败。缩小窗口后切换到第二行，明细、复制内容与位置的联合断言未通过。[原图与日志](https://github.com/zong-technology/DeskBox/actions/runs/49096900649/artifacts/16668559654)还显示，默认宽度下连续哈希已超出单元格，原生行高仍仅为 20 像素。单看行高和换行开关无法判定全文可读。
+
+[第二次运行](https://github.com/zong-technology/DeskBox/actions/runs/49098102099)在 96 DPI 全部通过，120 DPI 有 478 项通过、1 项失败。最小窗口的表格宽度为 617 像素，六列实际宽度为 84、196、48、48、48、197 像素，合计 621 像素。[原生截图](https://github.com/zong-technology/DeskBox/actions/runs/49098102099/artifacts/16669841475)可见横向滚动条。这次保留了完整哈希，但窄窗仍需调整。
+
+[列宽复测](https://github.com/zong-technology/DeskBox/actions/runs/49098689569)的源码为 `ceda49c`。三档工程上下文分别通过 534、536、535 项。125% 的 617 像素表格中，实际列宽合计降到 614 像素，横向滚动条消失。逐张复看[证据窗口](https://github.com/zong-technology/DeskBox/actions/runs/49098689569/artifacts/16669184418)时，125% 常规尺寸下标注副本的扩展名只剩一个字母换到下一行。随后增加了文件后缀保留检查。
+
+### 修正和复测方法
+
+- 按当前列宽与字体测量文件名和 SHA-256，在完整文本元素之间为显示值插入换行。保留原始记录、排序依据、原件和连续的复制值。仅证据表按可见内容自动调整行高。
+- 按表头、实际字体和代表性短字段为类型、阶段、版本及状态留出宽度。仅文件名和 SHA-256 分配余下空间。复测保留列宽总和检查，并要求横向滚动条不可见。
+- 末尾有足够的行宽时，保持 `original.png` 或 `annotated.png` 连续显示。较长后缀优先保持扩展名完整。宽度不足时可继续按文本元素分行。
+- [验证工作台](../src/UI/ValidationCenterForm.cs)在当前单元格变化后再更新明细，避免选区变化时读到上一行。选中记录后核对记录 ID、文件名和 SHA-256。用独立断言分别检查明细、剪贴板数据与布局。
+- [Windows 操作测试](../tools/v5-context-accept.cs)通过系统热键采集隔离夹具的窗口区域，添加标注并关联项目内的测试执行和现场事件。从事件打开关联证据，检查原图和副本，缩至最小窗口后选第二行，再放大核对选择。测量每行显示宽度和总行高，拼回原值，核对原生表格生成的复制内容，不向用户剪贴板写入测试记录。
+
+### Windows 复测和原图
+
+[受测源码](https://github.com/zong-technology/DeskBox/commit/81c3c28d909a6a408a07711ecff5bbe139ed1c17)为 `81c3c28d909a6a408a07711ecff5bbe139ed1c17`。[运行 49099480821](https://github.com/zong-technology/DeskBox/actions/runs/49099480821)的[完整截图与操作日志](https://github.com/zong-technology/DeskBox/actions/runs/49099480821/artifacts/16669394723)包含每档 26 条证据检查。下表统计各档的全部工程上下文检查，均为零失败。尺寸和行高单位均为像素。表格数据取最小窗口选中标注副本时的日志。
+
+| 缩放 | 工程上下文 | 常规窗口 · 原图行 | 最小窗口 · 副本行 | 表格宽度 / 六列合计 | 可见行高 / 所需行高 |
+| --- | --- | --- | --- | --- | --- |
+| 100%（96 DPI） | 537 通过 | [1011×699](recovery-evidence/alpha-evidence-dpi96.png) | [635×425](recovery-evidence/alpha-evidence-compact-dpi96.png) | 619 / 616 | 29 / 29 |
+| 125%（120 DPI） | 539 通过 | [1013×707](recovery-evidence/alpha-evidence-dpi120.png) | [635×425](recovery-evidence/alpha-evidence-compact-dpi120.png) | 617 / 614 | 51 / 51 |
+| 150%（144 DPI） | 538 通过 | [1017×716](recovery-evidence/alpha-evidence-dpi144.png) | [635×425](recovery-evidence/alpha-evidence-compact-dpi144.png) | 613 / 584 | 83 / 83 |
+
+- 三档复核均未出现横向滚动条或空白帧重试。六张图片直接复制自 Windows 归档并逐字节比对。在 125% 常规窗口中，副本名末尾的 `annotated.png` 已完整放在同一行。
+- 在 150% 最小窗口中，选中行的文件名与 64 位哈希均分为四行，类型和状态各占一行。此处需要纵向滚动查看另一条记录与更长的明细。放大后选中记录保持不变。已逐图核对小窗下两行工具栏的按钮标签、表头以及明细与表格的边界。
+- 每档核对首次进入、切换到第二行和恢复窗口后的原始文件名、连续 SHA-256、当前证据 ID 和明细。表格复制结果通过 WinForms 原生 `GetClipboardContent` 读取。校验的是原件与副本各自的记录，未推断业务验证通过。
+- 在本地另用确定性宽度模型检查同一断行方法。157 个标识符分别使用 16 种可用宽度，合计 2,512 组，包含中文、组合字符、补充平面字符和文件扩展名。检查逐行宽度、文本元素边界和还原原值。字体实际效果以 Windows 图为准。
+
+本轮同时复测 [DBX-D04](#alpha-dbx-d04-桌面恢复)。在[独立桌面日志](https://github.com/zong-technology/DeskBox/actions/runs/49099480821/artifacts/16669518942)中，开始观察后第 3 毫秒尚未找到替换视图，第 81 毫秒可见，第 534 毫秒已接管。退出归还成功且 Windows 图标可见性偏好未改变。
+
+### 构建和环境边界
+
+[Windows 验收包](https://github.com/zong-technology/DeskBox/actions/runs/49099480821/artifacts/16669888399) · [文件、归档和 SHA-256 清单](V5-BUILD-PROVENANCE.md#alpha-现场证据核对验收构建)
+
+- Windows Server 2025，单屏 1920×1080，采用隔离的合成项目。已核验原生检查 138 项、安装升级与回退 85 项、便携包从应用目录外两次启动并正常退出。保留既有测试配置与探针文件。安装包、便携包和程序文件的校验值与清单一致。
+- 证据服务相关业务沿用原数据格式。Windows 验证模块 71 项通过，使用合成工程资料和原生文件读写。此结果只表示软件测试通过。工程图、测试记录和证据均来自隔离夹具，不能用于真实项目验收或合规声明。
+- 工程上下文归档包含 465 张原生截图，逐张通过空白检查。单独复看上表六张证据窗口图，另核对 Ctrl+K、跨系统 Tag、Agent 回执和桌面恢复记录。对新包中的桌面就绪判定重复[同一组序列复核](#独立复核和范围)，结果一致。
+- 请求 2560×1440 和 3840×2160 时系统返回 -2。175% 未执行，200% 在该显示器上不受支持。Windows 10/11、物理多屏、混合 DPI、长时运行、工业实机与 iPhone 真机仍待各自环境验收。未发布正式版本。
