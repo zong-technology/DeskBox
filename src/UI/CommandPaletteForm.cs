@@ -119,14 +119,16 @@ namespace DeskBox.UI
         {
             base.OnLoad(e);
             var area = Screen.FromControl(Owner ?? this).WorkingArea;
-            ClientSize = new Size(Math.Min(Dpi.D(this, 720), area.Width - 24), Math.Min(Dpi.D(this, 520), area.Height - 24));
+            ClientSize = new Size(Math.Min(Views.TiaWorkbenchStyle.Pixels(this, 720), area.Width - 24),
+                Math.Min(Views.TiaWorkbenchStyle.Pixels(this, 520), area.Height - 24));
             ArrangeControls();
             CenterToParent();
         }
 
         private void ArrangeControls()
         {
-            int pad = Dpi.D(this, 14), gap = Dpi.D(this, 7);
+            int pad = Math.Min(Views.TiaWorkbenchStyle.Pixels(this, 14), Math.Max(6, _shell.ClientSize.Height / 30));
+            int gap = pad / 2;
             int width = Math.Max(1, _shell.ClientSize.Width - pad * 2);
             int titleWidth = _title.PreferredWidth + gap;
             int line = Math.Max(_title.PreferredHeight, _hint.PreferredHeight);
@@ -135,16 +137,18 @@ namespace DeskBox.UI
             _hint.SetBounds(split ? pad : pad + titleWidth, split ? pad + line : pad,
                 split ? width : width - titleWidth, split ? _hint.PreferredHeight : line);
             _query.SetBounds(pad, _hint.Bottom + gap, width, _query.Inner.PreferredHeight + gap * 2);
-            _list.StackFirstTwoCells = width < Dpi.D(this, 520);
+            _list.StackFirstTwoCells = width < Views.TiaWorkbenchStyle.Pixels(this, 520);
             _list.ShowHeader = !_list.StackFirstTwoCells;
-            _list.RowHeight = _list.StackFirstTwoCells ? _list.Font.Height * 2 + Dpi.D(this, 14) : _list.Font.Height + Dpi.D(this, 15);
+            _list.RowHeight = (_list.StackFirstTwoCells ? 2 : 1) * _list.Font.Height + pad;
             int top = _query.Bottom + gap;
             int free = _shell.ClientSize.Height - pad - top - gap;
-            // Keep whole rows in the viewport and give the remaining height to the copyable text.
+            // Keep the search box fixed. Give space below the last result to its full text.
             int rows = Math.Max(1, (free - _list.HeaderHeight - _detail.Font.Height * 3 - 6) / _list.RowHeight);
+            rows = Math.Min(rows, Math.Max(2, _list.RowCount));
             _list.SetBounds(pad, top, width, _list.HeaderHeight + rows * _list.RowHeight);
             _detail.SetBounds(pad, _list.Bottom + gap, width, Math.Max(1, free - _list.Height));
             if (_list.SelectedIndex >= 0) _list.SelectIndex(_list.SelectedIndex);
+            else if (_list.RowCount == 0) ShowDetail();
         }
 
         private static bool TagPrefix(string query, out string keyword)
@@ -211,7 +215,7 @@ namespace DeskBox.UI
                 {
                     var count = page.Total == 0 ? "未找到匹配位号" : "位号 " + page.Total +
                         (page.Total > page.Items.Count ? " · 仅显示前 " + page.Items.Count + " 条，请细化搜索" : "");
-                    note = (page.Recovered ? "主台账损坏，已读取备份 · " : "") + count +
+                    note = (page.Recovered ? "主台账损坏，已读取备份 · " : "") + count + " · 项目 " + _scope.Name +
                         (note.Length == 0 ? "" : "\r\n" + note);
                 }
                 matches.AddRange(fallback);
@@ -237,6 +241,7 @@ namespace DeskBox.UI
             _status = note;
             _list.SetRows(matches.Select(x => new ListRow { Cells = new[] { x.Icon + "  " + x.Name, x.Hint }, Tag = x,
                 Accent = x.Name.Contains("AI&SI") || x.Name.Contains("工程工具") ? _palette.Accent : (Color?)null }).ToList());
+            ArrangeControls();
             if (_list.RowCount > 0) _list.SelectIndex(Math.Max(0, matches.IndexOf(preserve)));
         }
 
@@ -246,8 +251,16 @@ namespace DeskBox.UI
             string text = item == null ? "" : item.Name + "\r\n" + item.Hint;
             if (_status.Length > 0) text = _status + (text.Length == 0 ? "" : "\r\n" + text);
             _detail.Text = text;
+            if (!_detail.IsHandleCreated || text.Length == 0) return;
             _detail.Select(0, 0);
             _detail.ScrollToCaret();
+            int next = _detail.GetFirstCharIndexFromLine(1);
+            int line = next < 0 ? 0 : _detail.GetPositionFromCharIndex(next).Y - _detail.GetPositionFromCharIndex(0).Y;
+            if (line <= 0) line = _detail.Font.Height;
+            int available = _shell.ClientSize.Height - _detail.Top - _detail.Left;
+            int visible = Math.Max(1, available / line);
+            _detail.Height = visible * line;
+            _detail.ScrollBars = _detail.GetLineFromCharIndex(text.Length - 1) < visible ? ScrollBars.None : ScrollBars.Vertical;
         }
 
         private void OnQueryKey(object sender, KeyEventArgs e)

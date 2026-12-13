@@ -18,6 +18,8 @@ namespace DeskBox.UI
         private readonly ProjectContext project;
         private readonly Func<ProjectContext> active;
         private readonly TagCenter tags = new TagCenter();
+        private readonly SplitContainer tagSplit;
+        private int locatedDistance = -1;
         private readonly TabControl tabs = new TabControl { Dock = DockStyle.Fill, Multiline = true };
         private readonly Label status = new Label { Name = "engineering-data-status", Dock = DockStyle.Bottom, Padding = new Padding(6), UseMnemonic = false };
         private readonly Button stop = new Button { Text = "取消当前任务", AutoSize = true, Enabled = false, Name = "engineering-data-cancel" };
@@ -110,7 +112,7 @@ namespace DeskBox.UI
                 RefreshTags(0);
             };
             tagList.SelectedIndexChanged += delegate { ShowTag(); };
-            Fill(ledger, tagList, tagDetails, tagActions);
+            tagSplit = Fill(ledger, tagList, tagDetails, tagActions);
             tabs.TabPages.Add(ledger);
 
             var files = new TabPage("工程资料与差异");
@@ -222,6 +224,10 @@ namespace DeskBox.UI
             bool reverse = descending;
             Run("读取 Tag 台账", t => tags.Query(project, q, scope, column, reverse, start, PageSize, t), page =>
             {
+                // Restore the ordinary list only if the user has not moved the divider.
+                if (locatedDistance >= 0 && tagSplit.SplitterDistance == locatedDistance)
+                    tagSplit.SplitterDistance = tagSplit.Height / 2;
+                locatedDistance = -1;
                 DisplayTags(page, start, note);
             });
         }
@@ -246,6 +252,13 @@ namespace DeskBox.UI
                 systemFilter.Text = item.SystemId;
                 DisplayTags(page, 0, "已定位所选版本");
                 tagList.Items[0].Focused = tagList.Items[0].Selected = true;
+                int rowBottom = tagList.GetItemRect(0).Bottom;
+                int listHeight = rowBottom + SystemInformation.HorizontalScrollBarHeight + 2 * SystemInformation.Border3DSize.Height + 6;
+                if (rowBottom > 0 && listHeight < tagSplit.SplitterDistance)
+                {
+                    tagSplit.SplitterDistance = listHeight;
+                    locatedDistance = tagSplit.SplitterDistance;
+                }
                 tagDetails.Focus();
                 tagDetails.Select(0, 0);
                 tagDetails.ScrollToCaret();
@@ -500,14 +513,21 @@ namespace DeskBox.UI
                 issue.Location + " · " + issue.Message)) + (items.Count > 300 ? "\r\n其余诊断共 " + (items.Count - 300) + " 条。" : "");
         }
 
-        private static void Fill(Control page, Control upper, Control lower, params Control[] top)
+        private static SplitContainer Fill(Control page, Control upper, Control lower, params Control[] top)
         {
             var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal };
             split.Panel1.Controls.Add(upper);
             split.Panel2.Controls.Add(lower);
             page.Controls.Add(split);
             foreach (var control in top) page.Controls.Add(control);
-            page.VisibleChanged += delegate { if (page.Visible && split.Height > 180) split.SplitterDistance = split.Height / 2; };
+            bool initialized = false;
+            page.VisibleChanged += delegate
+            {
+                if (initialized || !page.Visible || split.Height <= 180) return;
+                split.SplitterDistance = split.Height / 2;
+                initialized = true;
+            };
+            return split;
         }
 
         private static ListView Grid(string title, params string[] fields)

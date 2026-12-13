@@ -1362,6 +1362,17 @@ public static class V5ContextAcceptance
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
     }
 
+    private static void CheckFullCommandText(TextBox box, string name)
+    {
+        int end = box.TextLength - 1;
+        Point first = box.GetPositionFromCharIndex(0);
+        Point last = box.GetPositionFromCharIndex(end);
+        int pitch = box.GetPositionFromCharIndex(box.GetFirstCharIndexFromLine(1)).Y - first.Y;
+        Check(pitch > 0 && box.ClientRectangle.Contains(first) && box.ClientRectangle.Contains(last) &&
+            last.Y + pitch <= box.ClientSize.Height, name + " first " + first + " last " + last +
+            " pitch " + pitch + " viewport " + box.ClientSize);
+    }
+
     private static void VerifyCommandLookup(Control workspace, ProjectContext project, string output, uint dpi)
     {
         var entry = Find(workspace, "workspace-commands");
@@ -1432,6 +1443,7 @@ public static class V5ContextAcceptance
                     detail.ClientSize.Height >= 3 * detail.Font.Height && detail.Text.Contains(target.TagId),
                     "command controls fit and retain selection at " + width + " " +
                     string.Join(" ", controls.Select(c => c.Name + " " + c.Bounds)));
+                CheckFullCommandText(detail, "command preview exposes the whole last line before scrolling at " + width);
                 CaptureWindow(panel, Path.Combine(output, "command-tag-" + (width == 560 ? "compact" : "normal") + "-dpi" + dpi + ".png"));
             }
             detail.Focus();
@@ -1450,7 +1462,14 @@ public static class V5ContextAcceptance
                 Check(table.Items.Count == 1 && ((EngineeringTag)table.SelectedItems[0].Tag).TagId == target.TagId &&
                     fields.Text.Contains(target.TagName) && fields.Text.Contains(target.SourceSha256) && fields.Text.Contains("PLC-A"),
                     "command opens the exact Tag revision, system and source without choosing the other system");
+                CheckFullCommandText(fields, "command ledger exposes the whole source digest before scrolling");
                 CaptureWindow(ledger, Path.Combine(output, "command-tag-ledger-dpi" + dpi + ".png"));
+                var split = Descendants(ledger).OfType<SplitContainer>().Single(item => item.Panel1.Controls.Contains(table));
+                int distance = split.SplitterDistance + 16;
+                split.SplitterDistance = distance;
+                Descendants(ledger).OfType<Button>().Single(button => button.Visible && button.Text == "查找").PerformClick();
+                WaitFor(() => Find(ledger, "engineering-data-status").Text.StartsWith("共 1 条"), "repeat ledger query", true);
+                Check(split.SplitterDistance == distance, "command ledger keeps a manually adjusted splitter after searching");
             });
         });
         UseDialog(entry, "command-palette", panel =>
