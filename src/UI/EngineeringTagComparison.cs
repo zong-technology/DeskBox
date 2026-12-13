@@ -12,9 +12,10 @@ namespace DeskBox.UI
         private readonly ComboBox leftSystem = SystemPicker("tag-left-system", "系统 A");
         private readonly ComboBox rightSystem = SystemPicker("tag-right-system", "系统 B");
         private readonly ComboBox matchFilter = SystemPicker("tag-match-filter", "筛选核对结果");
-        private readonly TextBox nameFilter = Input("筛选位号", 120), pairDetails = Detail("位号、双方字段与来源");
+        private readonly TextBox nameFilter = Input("筛选位号", 96), pairDetails = Detail("位号、双方字段与来源");
         private readonly ListView matches = Grid("跨系统 Tag 核对结果", "判定", "位号", "差异及待补字段");
         private Button compareSystems, previousMatches, nextMatches;
+        private Button prepareTagDraft;
         private TagSystemComparison comparison;
         private int matchOffset;
 
@@ -55,8 +56,12 @@ namespace DeskBox.UI
             filters.Controls.AddRange(new Control[] { Caption("位号"), nameFilter, matchFilter });
             previousMatches = ActionButton(filters, "上一页", () => ShowMatches(matchOffset - PageSize));
             nextMatches = ActionButton(filters, "下一页", () => ShowMatches(matchOffset + PageSize));
+            previousMatches.AutoSizeMode = nextMatches.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             previousMatches.Name = "tag-match-previous";
             nextMatches.Name = "tag-match-next";
+            prepareTagDraft = new Button { Name = "tag-match-draft", Text = "转到 AI 核对", AutoSize = true,
+                AccessibleDescription = "在本地会话准备所选位号的只读命令，等待手动发送", Visible = false, Enabled = false };
+            filters.Controls.Add(prepareTagDraft);
             nextMatches.Enabled = previousMatches.Enabled = false;
             nameFilter.TextChanged += delegate { ShowMatches(0); };
             matchFilter.SelectedIndexChanged += delegate { ShowMatches(0); };
@@ -64,8 +69,10 @@ namespace DeskBox.UI
             matches.Name = "tag-matches";
             matches.SelectedIndexChanged += delegate
             {
-                if (comparison != null && matches.SelectedItems.Count == 1)
+                prepareTagDraft.Enabled = comparison != null && matches.SelectedItems.Count == 1;
+                if (prepareTagDraft.Enabled)
                     pairDetails.Text = TagComparisonText.Details(comparison, (TagMatch)matches.SelectedItems[0].Tag);
+                else pairDetails.Clear();
             };
             matches.KeyDown += (sender, args) =>
             {
@@ -75,6 +82,22 @@ namespace DeskBox.UI
             };
             Fill(page, matches, pairDetails, filters, selectors);
             return page;
+        }
+
+        private void EnableTagDraft(Action<string> openDraft)
+        {
+            prepareTagDraft.Visible = true;
+            prepareTagDraft.Click += delegate
+            {
+                if (work != null || comparison == null || matches.SelectedItems.Count != 1 || !project.SameScope(active())) return;
+                var row = (TagMatch)matches.SelectedItems[0].Tag;
+                try
+                {
+                    openDraft(AgentEngineeringTools.TagComparisonCommand(comparison, row));
+                    DialogResult = DialogResult.OK;
+                }
+                catch (InvalidOperationException error) { status.Text = error.Message; }
+            };
         }
 
         private void LoadComparisonSystems()
@@ -104,6 +127,7 @@ namespace DeskBox.UI
         {
             comparison = null;
             matches.Items.Clear();
+            prepareTagDraft.Enabled = false;
             nextMatches.Enabled = previousMatches.Enabled = false;
             compareSystems.Enabled = leftSystem.SelectedIndex >= 0 && rightSystem.SelectedIndex >= 0 &&
                 leftSystem.SelectedIndex != rightSystem.SelectedIndex;
@@ -136,6 +160,7 @@ namespace DeskBox.UI
             matchOffset = Math.Max(0, Math.Min(start, Math.Max(0, filtered.Count - 1)));
             previousMatches.Enabled = matchOffset > 0;
             nextMatches.Enabled = matchOffset + PageSize < filtered.Count;
+            prepareTagDraft.Enabled = false;
             Rows(matches, filtered.Skip(matchOffset).Take(PageSize).Select(row => Entry(row,
                 TagComparisonText.State(row.State), row.Name, TagComparisonText.Findings(row))));
             foreach (ColumnHeader column in matches.Columns)

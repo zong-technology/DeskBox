@@ -659,7 +659,12 @@ namespace DeskBox.UI
             if (string.IsNullOrEmpty(id)) return;
             EnsureServices();
             _currentView = id;
-            if(_referenceActive){_reference.Navigate(id);return;}
+            if (_referenceActive)
+            {
+                _reference.Navigate(id);
+                if (id == "ai") _chatView = _reference.ChatPage;
+                return;
+            }
             bool signal = id == "calculator", plc = id == "tool-workspace";
             if (signal || plc) _currentView = id = "engineering";
             if (new[] { "dcs", "validation", "project-context" }.Contains(id))
@@ -695,6 +700,7 @@ namespace DeskBox.UI
                 _views[id] = view;
             }
             foreach (var v in _views.Values) v.Visible = (v == view);
+            if (id == "ai") _chatView = view as DeskBox.UI.Views.ChatView;
             view.Visible = true;
             view.BringToFront();
             var vb = view as DeskBox.UI.Views.ViewBase;
@@ -1878,6 +1884,23 @@ namespace DeskBox.UI
         {
             if (_shellFiles == null || !_shellFiles.CanUndo) { _lblConn.Text = "没有可撤销的桌面文件操作"; return; }
             RunShellOperation(delegate { return _shellFiles.Undo(); }, "undo");
+        }
+
+        internal void OpenTagDraft(ProjectContext expected, string command)
+        {
+            if (_chat == null || !expected.SameScope(_projectScope))
+                throw new InvalidOperationException("当前项目与核对范围不同，请重新选择资料。");
+            _chat.CheckLocalQuerySession(expected);
+            SwitchView("ai");
+            if (_chatView == null || !_chatView.Visible)
+                throw new InvalidOperationException("工程会话无法打开，本次命令未发送。");
+            var view = _chatView;
+            var session = _chat.NewLocalQuerySession(expected);
+            view.SetTagDraft(command);
+            BeginInvoke(new Action(delegate
+            {
+                if (!view.IsDisposed && view.Visible && _chat.Current == session) view.FocusInput();
+            }));
         }
 
         private void AskAiForSelection()

@@ -142,18 +142,29 @@ namespace DeskBox.AppServices
             }
         }
 
+        internal static string TagComparisonCommand(TagSystemComparison report, TagMatch row)
+        {
+            return "工具 " + Json.ToJson(new
+            {
+                name = CompareTagsTool,
+                args = new { left = report.LeftSystem, right = report.RightSystem, tag = row.Name, snapshot = report.LedgerStamp }
+            });
+        }
+
         internal static ToolResult LocalQuery(ToolCall call, ToolContext context, CancellationToken token)
         {
             if (call.Name == AgentValidationTools.Name) return AgentValidationTools.Run(call, context, token);
             if (call.Name == AgentFaultCaseTools.Name) return AgentFaultCaseTools.Run(call, context, token);
             if (call.Name != CompareTagsTool || context.Project == null) return ToolResult.Fail("请选择工程项目。");
-            if (call.Args.Keys.Except(new[] { "left", "right", "tag" }).Any())
-                return ToolResult.Fail("跨系统 Tag 核对仅接受 left、right 和可选的 tag。");
+            if (call.Args.Keys.Except(new[] { "left", "right", "tag", "snapshot" }).Any())
+                return ToolResult.Fail("跨系统 Tag 核对仅接受 left、right 和可选的 tag、snapshot。");
             string name = Get(call, "tag").Trim();
             if (call.Args.ContainsKey("tag") && name.Length == 0) return ToolResult.Fail("指定 tag 时请填写完整位号。");
             TagSystemComparison report;
             try { report = new TagCenter().CompareSystems(context.Project, Get(call, "left"), Get(call, "right"), token); }
             catch (ArgumentException error) { return ToolResult.Fail(error.Message); }
+            if (call.Args.ContainsKey("snapshot") && Get(call, "snapshot") != report.LedgerStamp)
+                return ToolResult.Fail("台账已变化，请回到统一工程 Tag 重新核对后再选择位号。");
             var rows = report.Rows.Where(row => name.Length == 0 ||
                 string.Equals(row.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)).Take(10).ToList();
             if (rows.Count == 0) return ToolResult.Fail("所选两个系统的台账中未找到指定的完整位号。");
@@ -165,11 +176,9 @@ namespace DeskBox.AppServices
             foreach (var row in rows)
             {
                 token.ThrowIfCancellationRequested();
-                string findings = TagComparisonText.Findings(row);
-                string line = row.Name + " · " + TagComparisonText.State(row.State) +
-                    (findings.Length == 0 ? "" : " · " + findings) +
-                    "\r\n" + Json.ToJson(new { A = TagEvidence(row.Left), B = TagEvidence(row.Right) });
+                string line = TagComparisonText.QueryResult(row);
                 if (output.Length + line.Length > 15000) break;
+                if (shown > 0) output.AppendLine();
                 output.AppendLine(line);
                 shown++;
             }
@@ -177,13 +186,6 @@ namespace DeskBox.AppServices
             if (name.Length == 0 && shown < report.Rows.Count)
                 output.AppendLine("仅列出前 " + shown + " 项。请指定 tag 或在统一工程 Tag 中查看其余项。");
             return ToolResult.Success(output.ToString().TrimEnd());
-        }
-
-        private static object TagEvidence(EngineeringTag tag)
-        {
-            if (tag == null) return null;
-            return new { tag.TagId, tag.Revision, tag.EquipmentId, tag.DataType, tag.SignalType,
-                tag.EngineeringUnit, tag.RangeLow, tag.RangeHigh, tag.SourceDocument, tag.SourceLocation, tag.SourceSha256 };
         }
 
         private static string Authorize(ToolContext context, string path)

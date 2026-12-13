@@ -508,6 +508,20 @@ internal static class V5RuntimeAccept
         run = runtime.Run(localPair, None);
         Check(run.State == "failed" && tags.History(project, linked.TagId, None).Count == 1,
             "Tag comparison rejects unknown arguments without adding revisions");
+        var stamp = tags.CompareSystems(project, "PLC", "DCS", None).LedgerStamp;
+        localPair.Text = "工具 " + Json.ToJson(new { name = "engineering.compare_tags",
+            args = new { left = "PLC", right = "DCS", tag = "P101", snapshot = stamp } });
+        run = runtime.Run(localPair, None, reply: (answer, error, kind) => pairText = answer);
+        Check(run.State == "succeeded" && pairText.Contains("工程单位 (EngineeringUnit)    A  kPa    B  bar") &&
+            pairText.Contains("版本 1") && pairText.Contains("SHA-256 " + source.Source.Sha256) &&
+            !pairText.Contains("参考地址") && !pairText.Contains("P9 ·"),
+            "selected Tag returns the changed A and B values and their real source without unrelated fields");
+        linked.EngineeringUnit = "MPa";
+        tags.Save(project, linked, linked.Revision, None);
+        string stale = "";
+        run = runtime.Run(localPair, None, reply: (answer, error, kind) => stale = error);
+        Check(run.State == "failed" && stale.Contains("台账已变化") && !stale.Contains("MPa"),
+            "an out-of-date Tag draft cannot silently read a different revision");
 
         var validation = new ValidationService(root);
         var requirement = (ValidationRequirement)validation.Save(project, new ValidationRequirement

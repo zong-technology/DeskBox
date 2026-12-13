@@ -51,6 +51,8 @@ namespace DeskBox.UI
             }
             using (var form = new EngineeringDataForm(scope, context, firstPath, category, initialEncoding))
             {
+                var main = owner as MainForm;
+                if (main != null) form.EnableTagDraft(command => main.OpenTagDraft(scope, command));
                 form.ShowDialog(owner);
                 return form.document != null && form.path == firstPath && scope.SameScope(context())
                     ? form.appliedEncoding : initialEncoding;

@@ -41,8 +41,7 @@ namespace DeskBox.AppServices
             text.AppendLine(row.Name + " · " + State(row.State));
             if (row.Changed.Count + row.Missing.Count > 0) text.AppendLine(Findings(row));
             text.AppendLine("A  " + report.LeftSystem + "    B  " + report.RightSystem);
-            foreach (string field in TagCenter.Fields.Where(name => name != "SystemId" && name != "Description"))
-                text.AppendLine(field + "    A  " + Display(row.Left, field) + "    B  " + Display(row.Right, field));
+            AddFields(text, row, true);
             text.AppendLine("按位号配对。地址和描述仅供参考，未核验现场设备或工程连接。");
             text.AppendLine((report.Recovered ? "备份快照 " : "台账快照 ") + report.LedgerStamp);
             AddSource(text, "A", row.Left);
@@ -50,11 +49,64 @@ namespace DeskBox.AppServices
             return text.ToString().TrimEnd();
         }
 
+        // Project queries only need the compared fields and the current source reference.
+        // Keep free-text descriptions, address and the full source history in the ledger.
+        internal static string QueryResult(TagMatch row)
+        {
+            var text = new StringBuilder();
+            text.AppendLine(OneLine(row.Name) + " · " + State(row.State));
+            if (row.Changed.Count + row.Missing.Count > 0) text.AppendLine(Findings(row));
+            AddFields(text, row, false);
+            AddReference(text, "A", row.Left);
+            AddReference(text, "B", row.Right);
+            return text.ToString().TrimEnd();
+        }
+
+        private static void AddFields(StringBuilder text, TagMatch row, bool includeReference)
+        {
+            // List differences first so an engineer can see the decision in a small detail pane.
+            var fields = row.Changed.Concat(row.Missing).Concat(TagCenter.Fields).Distinct();
+            foreach (string field in fields)
+            {
+                string label;
+                switch (field)
+                {
+                    case "DataType": label = "数据类型"; break;
+                    case "SignalType": label = "信号类型"; break;
+                    case "EngineeringUnit": label = "工程单位"; break;
+                    case "RangeLow": label = "量程下限"; break;
+                    case "RangeHigh": label = "量程上限"; break;
+                    case "EquipmentId": label = "设备编号"; break;
+                    case "TagName": if (!includeReference) continue; label = "原始位号"; break;
+                    case "Address": if (!includeReference) continue; label = "参考地址"; break;
+                    default: continue;
+                }
+                text.AppendLine(label + " (" + field + ")    A  " + Display(row.Left, field) + "    B  " + Display(row.Right, field));
+            }
+        }
+
+        private static string OneLine(string value)
+        {
+            return (value ?? "").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+        }
+
+        private static void AddReference(StringBuilder text, string side, EngineeringTag tag)
+        {
+            if (tag == null) return;
+            text.AppendLine(side + " · TagId " + tag.TagId + " · 版本 " + tag.Revision);
+            if (!string.IsNullOrEmpty(tag.SourceSha256))
+            {
+                text.AppendLine(OneLine(tag.SourceDocument) + " · " + OneLine(tag.SourceLocation));
+                text.AppendLine("SHA-256 " + tag.SourceSha256);
+            }
+            else text.AppendLine("无来源文件摘要");
+        }
+
         private static string Display(EngineeringTag tag, string field)
         {
             if (tag == null) return "（无此位号）";
             string value = TagCenter.Value(tag, field);
-            return string.IsNullOrWhiteSpace(value) ? "（未填）" : value;
+            return string.IsNullOrWhiteSpace(value) ? "（未填）" : OneLine(value);
         }
 
         private static void AddSource(StringBuilder text, string side, EngineeringTag tag)

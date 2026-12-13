@@ -509,6 +509,11 @@ public static class V5ContextAcceptance
         VerifyBoundPlcWorkspace(form, newTia, output, dpi);
         new TagCenter().Save(scopes.Context, new EngineeringTag
             { TagName = "A-MANUAL", SystemId = "PLC-A", DataType = "Bool" }, 0, CancellationToken.None);
+        form.SwitchView("ai");
+        var pairChat = (ChatService)Field(form, "_chat");
+        var pairEditor = (TextBox)Find(workspace, "ai-compose-input");
+        string earlierSession = pairChat.Current.Id;
+        pairEditor.Text = "earlier draft · 保留";
         form.SwitchView("project-context");
         UseDialog(Find(workspace, "project-tag-center"), "engineering-data-dialog", panel =>
         {
@@ -516,8 +521,30 @@ public static class V5ContextAcceptance
             WaitFor(() => list.Items.Count == 1, "project Tag ledger loads", true);
             Check(list.Items[0].SubItems[1].Text == "A-MANUAL", "project route queries actual project Tag data");
             CaptureWindow(panel, Path.Combine(output, "project-tags-dpi" + dpi + ".png"));
-            VerifyTagPairUi(panel, scopes.Context, output, dpi);
+            VerifyTagPairUi(panel, scopes.Context, pairChat, output, dpi);
         });
+        Pump();
+        string localSession = pairChat.Current.Id;
+        Check(pairEditor.Visible && pairEditor.Focused && pairEditor.Text.Contains("engineering.compare_tags") &&
+            pairEditor.Text.Contains("位号末尾") && pairEditor.Text.Contains("snapshot") && pairChat.Current.ContainsValidationData &&
+            pairChat.Current.ProjectId == scopes.Context.Id && pairChat.Current.Messages.Count == 0 && !pairChat.Busy &&
+            localSession != earlierSession, "Tag handoff opens an unsent local-only draft in the correct project");
+        string command = pairEditor.Text;
+        CaptureWindow(form, Path.Combine(output, "tag-comparison-draft-dpi" + dpi + ".png"));
+        pairChat.SwitchSession(earlierSession);
+        Pump();
+        Check(pairEditor.Text == "earlier draft · 保留", "Tag handoff preserves the previous conversation draft");
+        pairChat.SwitchSession(localSession);
+        Pump();
+        Check(pairEditor.Text == command && pairEditor.Focus(), "returning to the protected Tag session restores the exact command");
+        SendKeys.SendWait("{ENTER}");
+        WaitFor(() => !pairChat.Busy && pairChat.Current.Messages.Any(item => item.Role == "assistant" &&
+            item.Content.Contains("字段差异") && item.Content.Contains("RangeHigh")), "user sends prepared Tag comparison", true);
+        Check(pairChat.ActiveTask.Mode == "local" && pairChat.ActiveTask.State == "succeeded" &&
+            pairChat.ActiveTask.Steps.Single().Name == "engineering.compare_tags" &&
+            Find(workspace, "ai-current-receipt").Text.Contains(pairChat.ActiveTask.Id),
+            "explicit Tag submission records a real local task with its own visible receipt");
+        CaptureWindow(form, Path.Combine(output, "tag-comparison-answer-dpi" + dpi + ".png"));
         var validation = new ValidationService();
         validation.Save(scopes.Context, new ValidationRequirement { Number = "URS-UI", Stage = "URS",
             Description = "Synthetic validation input for native UI acceptance." }, 0, CancellationToken.None);
@@ -1317,7 +1344,7 @@ public static class V5ContextAcceptance
         finally { scopes.SetCurrent(a.Id); form.Bounds = previous; Pump(); }
     }
 
-    private static void VerifyTagPairUi(Form panel, ProjectContext project, string output, uint dpi)
+    private static void VerifyTagPairUi(Form panel, ProjectContext project, ChatService chat, string output, uint dpi)
     {
         var tabs = Descendants(panel).OfType<TabControl>().Single(item => item.TabPages.ContainsKey("tag-comparison-page"));
         tabs.SelectedTab = tabs.TabPages["tag-comparison-page"];
@@ -1417,6 +1444,17 @@ public static class V5ContextAcceptance
         Check(!start.Enabled && list.Items.Count == 0 && !details.Text.Contains(first.Left.TagId) &&
             expected.LedgerStamp == service.CompareSystems(project, "PLC-A", "DCS-B", CancellationToken.None).LedgerStamp,
             "changing systems drops the stale comparison and leaves the ledger untouched");
+        right.SelectedItem = "DCS-B";
+        start.PerformClick();
+        var draft = (Button)Find(panel, "tag-match-draft");
+        WaitFor(() => draft.Visible && draft.Enabled && details.Text.Contains(first.Left.TagId), "selected Tag can be handed to AI", true);
+        string existingSession = chat.Current.Id;
+        Check(chat.AttachPath(path), "queue a project attachment before switching tasks");
+        draft.PerformClick();
+        Check(status.Text.Contains("待发附件") && chat.Current.Id == existingSession && panel.Visible &&
+            chat.PendingFiles.Single() == path, "Tag handoff does not discard another task's pending attachment");
+        chat.ClearPendingFiles();
+        draft.PerformClick();
     }
 
     private static void VerifyPlcTabs(MainForm form, TiaEngineerView view, string output, uint dpi)

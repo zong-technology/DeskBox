@@ -239,11 +239,31 @@ namespace DeskBox.Ai
 
         public ChatSession NewSession()
         {
+            return CreateSession(false);
+        }
+
+        internal void CheckLocalQuerySession(ProjectContext expected)
+        {
+            if (expected == null || !expected.SameScope(_project) || environment != AiEnvironment.Mode)
+                throw new InvalidOperationException("项目或 AI 环境已切换，请重新选择资料。");
+            if (Busy) throw new InvalidOperationException("AI 任务运行中，请在结束后转入新会话。");
+            if (PendingFiles.Length > 0) throw new InvalidOperationException("会话有待发附件，已保留原选择。请处理附件后再转入。");
+        }
+
+        internal ChatSession NewLocalQuerySession(ProjectContext expected)
+        {
+            CheckLocalQuerySession(expected);
+            return CreateSession(true);
+        }
+
+        private ChatSession CreateSession(bool localQuery)
+        {
             ClearPendingFiles();
             var s = new ChatSession
             {
                 Id = "c_" + Guid.NewGuid().ToString("N"),
                 ProjectId = ProjectId,
+                ContainsValidationData = localQuery,
                 CreatedAt = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
                 UpdatedAt = DateTimeOffset.Now.ToUnixTimeMilliseconds()
             };

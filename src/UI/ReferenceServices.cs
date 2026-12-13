@@ -12,6 +12,15 @@ namespace DeskBox.UI
 {
     public partial class ReferenceWorkspace
     {
+        internal Views.ChatView ChatPage
+        {
+            get
+            {
+                Views.ViewBase view;
+                return _serviceViews.TryGetValue("ai", out view) ? view as Views.ChatView : null;
+            }
+        }
+
         private Control BuildServicePage(string id)
         {
             if(id=="automation")return BuildWorkflowStudio();

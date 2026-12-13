@@ -1126,6 +1126,13 @@ namespace DeskBox.UI.Views
             FocusInput();
         }
 
+        internal void SetTagDraft(string command)
+        {
+            SetPrompt(command);
+            if (_intentSelect != null) _intentSelect.SelectedIndex = 1;
+            ShowAttachmentStatus("已准备本机只读核对命令 · 请检查位号后按 Enter 发送");
+        }
+
         public override void ApplyPalette(Palette palette)
         {
             base.ApplyPalette(palette);
