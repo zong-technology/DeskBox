@@ -21,7 +21,7 @@ namespace DeskBox.UI
         public DarkButton(string text)
         {
             Text = text;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Regular);
             Height = 28;
             Cursor = Cursors.Hand;
@@ -59,9 +59,10 @@ namespace DeskBox.UI
             if (Navigation || SectionTab)
             {
                 var surface = SectionTab ? p.Bg : p.HeaderBg;
-                var background = _hover || _down ? p.Hover : Primary && Navigation ? UiKit.Mix(surface, p.Accent, 0.15) : surface;
+                var background = _hover || _down ? p.Hover : Primary ? UiKit.Mix(surface, p.CommandFill, p.IsLight ? .42 : .33) : surface;
                 g.Clear(surface);
                 Palette.FillRounded(g, background, new Rectangle(0, 0, Width - 1, Height - 1), 6);
+                if (Primary) Palette.DrawRounded(g, UiKit.Mix(surface, p.CommandFill, .8), new Rectangle(0, 0, Width - 1, Height - 1), 6, 1);
                 var ink = Primary || _hover ? p.Text : p.TextDim;
                 var accent = p.IsLight ? UiKit.Mix(p.Accent, p.Text, 0.62) : p.Accent;
                 var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;

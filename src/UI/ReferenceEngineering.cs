@@ -22,6 +22,7 @@ namespace DeskBox.UI
             _dashboardNotifications.Name = "dashboard-notifications-open";
             SetPageActions(page, Button("项目中心", () => Navigate("projects")),
                 Button("AI 工程助手", () => Navigate("ai")), _dashboardNotifications);
+            toolbar.BackColor = Color.FromArgb(192, _p.Bg);
             toolbar.AutoScroll = false;
             toolbar.WrapContents = true;
             toolbar.AutoSize = true;
@@ -29,8 +30,8 @@ namespace DeskBox.UI
             AddEngineeringLaunchers(toolbar);
             toolbar.Controls.Add(Button("工程启动台", () => Navigate("operations"), false, 110));
 
-            var scroll = new Panel { Name = "dashboard-content", AutoScroll = true };
-            var grid = new Panel { Dock = DockStyle.Top };
+            var scroll = new Panel { Name = "dashboard-content", AutoScroll = true, BackColor = Color.Transparent };
+            var grid = new Panel { Dock = DockStyle.Top, BackColor = Color.Transparent };
             scroll.Controls.Add(grid);
             var totalValues = new Label[3];
             var totals = new TableLayoutPanel { Name = "dashboard-totals", ColumnCount = 3, RowCount = 1,

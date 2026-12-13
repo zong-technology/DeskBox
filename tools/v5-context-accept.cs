@@ -2151,6 +2151,24 @@ public static class V5ContextAcceptance
                 }
                 string name = Path.Combine(output, size.Width + "x" + size.Height + "-dpi" + dpi + "-" + route + ".png");
                 CaptureWindow(form, name);
+                if (route == "incidents")
+                {
+                    var bar = Find(page, "incident-toolbar");
+                    Check(bar.Controls.Cast<Control>().All(child => bar.ClientRectangle.Contains(child.Bounds)),
+                        "all incident toolbar actions remain reachable at " + size);
+                    if (size.Width == 1366)
+                        UseDialog(Find(page, "incident-create"), "incident-editor", dialog =>
+                        {
+                            CheckMediaCommands(dialog);
+                            CaptureWindow(dialog, Path.Combine(output, "editor-dpi" + dpi + "-incidents.png"));
+                            dialog.Size = dialog.MinimumSize;
+                            Pump();
+                            Press(Find(dialog, "incident-media-tab"), Keys.Enter);
+                            Pump();
+                            CheckMediaCommands(dialog);
+                            CaptureWindow(dialog, Path.Combine(output, "empty-dpi" + dpi + "-incidents.png"));
+                        });
+                }
             }
         }
         workspace.Navigate("projects");
@@ -2613,18 +2631,19 @@ public static class V5ContextAcceptance
             grid.CurrentCell = rowPhoto.Cells[1];
             WaitFor(() => photo.Image != null, "archived photo decoded from verified bytes", true);
             CaptureWindow(dialog, Path.Combine(output, "incident-archive-dpi" + dpi + ".png"));
-            UseDialog(Find(dialog, "incident-media-open"), "incident-media-viewer", viewer =>
+            var open = Find(dialog, "incident-media-open");
+            UseDialog(open, "incident-media-viewer", viewer =>
             {
                 Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null), "verified archive opens in a photo viewer");
-            });
+            }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "photo viewer closed", true);
             grid.CurrentCell = grid.Rows.Cast<DataGridViewRow>().Single(row => ((Evidence)row.Tag).Source.Type == IncidentMediaFile.Video).Cells[1];
-            UseDialog(Find(dialog, "incident-media-open"), "incident-media-viewer", viewer =>
+            UseDialog(open, "incident-media-viewer", viewer =>
             {
                 var state = Find(viewer, "incident-playback-status").Text;
                 Console.WriteLine("Incident video renderer: " + state);
                 Check(state.Contains("播放") || state.Contains("导出原件"), "video viewer reports native player or explicit codec limitation");
-            });
+            }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "video viewer closed", true);
         });
         UseDialog(Find(page, "incident-evidence-open"), "incident-evidence", dialog =>
@@ -2642,9 +2661,10 @@ public static class V5ContextAcceptance
             query.Text = "附图.png";
             Press(query, Keys.Enter);
             Pump();
-            UseDialog(Descendants(dialog).OfType<Button>().Single(button => button.Text == "预览或定位原件…"), "incident-media-viewer",
+            var preview = Descendants(dialog).OfType<Button>().Single(button => button.Text == "预览或定位原件…");
+            UseDialog(preview, "incident-media-viewer",
                 viewer => Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null),
-                    "photo preview also works from the original evidence list"));
+                    "photo preview also works from the original evidence list"), trigger: () => preview.PerformClick());
         });
     }
 

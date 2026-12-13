@@ -287,6 +287,23 @@ public static class V5ScreenshotAcceptance
         Expect<IOException>(() => stored.EvidencePath(a, recorded, Token), "damaged video is not presented as intact");
         stored.RestoreEvidence(a, recorded.Id, export, Token);
         Check(stored.VerifyEvidence(a, recorded, Token) == "verified", "video restored from an exact copy");
+        var phone = new[] { "incident-camera.heic", "incident-quicktime.mov" };
+        var cameraPicks = phone.Select(file =>
+        {
+            var destination = Path.Combine(a.Root, file);
+            File.Copy(Path.Combine("tools", "fixtures", file), destination);
+            return stored.PrepareIncidentMedia(a, destination, Token);
+        }).ToArray();
+        var phoneFiles = stored.AttachIncidentMedia(a, incident.Id, 1, cameraPicks, Token);
+        Check(phoneFiles.Count == 2 && phoneFiles[0].Source.Type == IncidentMediaFile.Photo &&
+            phoneFiles[1].Source.Type == IncidentMediaFile.Video, "HEIC and QuickTime camera originals recognized independently of installed playback codecs");
+        foreach (var record in phoneFiles)
+        {
+            var original = Path.Combine(a.Root, record.FileName);
+            var copy = Path.Combine(a.Root, "export-" + record.FileName);
+            stored.ExportEvidence(a, record, copy, Token);
+            Check(File.ReadAllBytes(original).SequenceEqual(File.ReadAllBytes(copy)), "camera export preserves all bytes: " + record.FileType);
+        }
     }
 
 

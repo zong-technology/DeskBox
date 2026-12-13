@@ -70,9 +70,15 @@ namespace DeskBox.UI
 
         private Panel Page(string title, string subtitle, bool panorama = false)
         {
-            var page = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg, AccessibleDescription = subtitle,
-                Padding = new Padding(WorkbenchPixels(16), WorkbenchPixels(8), WorkbenchPixels(16), WorkbenchPixels(10)) };
-            var heading = new AlpineBand { Name = "page-heading", Dock = DockStyle.Top };
+            var scene = panorama ? new AlpineBand() : null;
+            var page = (Panel)scene ?? new Panel();
+            page.Dock = DockStyle.Fill;
+            page.BackColor = _p.Bg;
+            page.AccessibleDescription = subtitle;
+            page.Padding = new Padding(WorkbenchPixels(16), WorkbenchPixels(8), WorkbenchPixels(16), WorkbenchPixels(10));
+            var heading = panorama ? new Panel { BackColor = Color.Transparent } : new AlpineBand();
+            heading.Name = "page-heading";
+            heading.Dock = DockStyle.Top;
             var label = TextLabel(title, 17, true, AlpineBand.TitleInk);
             label.Name = "engineering-page-title";
             label.TextAlign = ContentAlignment.MiddleLeft;
@@ -119,6 +125,7 @@ namespace DeskBox.UI
                         tall ? hint.Font.Height + gap : row);
                     hint.Visible = hint.Width >= TextRenderer.MeasureText(subtitle, hint.Font).Width;
                     heading.Height = tall ? hint.Bottom + gap : (stacked ? actions.Last().Bottom : row) + gap / 2;
+                    if (scene != null) scene.Horizon = page.Padding.Top + heading.Height;
                     if (tall) foreach (var button in actions) button.Top = (heading.Height - button.Height) / 2;
                 }
                 finally { arranging = false; }
@@ -137,6 +144,7 @@ namespace DeskBox.UI
             for (int i = 0; i < buttons.Length; i++)
             {
                 buttons[i].TabIndex = i;
+                buttons[i].BackColor = Color.Transparent;
                 buttons[i].Font = FontOf(9.5f);
                 heading.Controls.Add(buttons[i]);
             }

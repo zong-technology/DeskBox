@@ -36,15 +36,24 @@ namespace DeskBox.UI.Views
         public override void UseReferenceLayout()
         {
             base.UseReferenceLayout();
+            SetReadingSurfaces();
             FitResults();
         }
 
         public override void ApplyPalette(Palette palette)
         {
             base.ApplyPalette(palette);
-            results.BackColor = palette.Bg;
-            inspector.BackColor = _detailText.BackColor = palette.CardBg;
-            _detailText.ForeColor = palette.Text;
+            SetReadingSurfaces();
+        }
+
+        private void SetReadingSurfaces()
+        {
+            BackColor = Body.BackColor = Color.Transparent;
+            inspector.BackColor = _detailText.BackColor = Palette.CardBg;
+            results.BackColor = Palette.Line;
+            _detailText.ForeColor = Palette.Text;
+            _summary.BackColor = Palette.HeaderBg;
+            _summary.ForeColor = Palette.TextDim;
         }
 
         private void ShowSelection()
@@ -63,6 +72,7 @@ namespace DeskBox.UI.Views
         {
             if (results.Width <= 0 || results.Height <= 0) return;
             bool stacked = results.Width < Px(855) && results.Height > Px(295);
+            inspector.Padding = new Padding(Px(14));
             inspector.Dock = stacked ? DockStyle.Bottom : DockStyle.Right;
             if (stacked) inspector.Height = results.Height * 41 / 100;
             else inspector.Width = Math.Min(Px(365), results.Width * 34 / 100);
@@ -134,6 +144,7 @@ namespace DeskBox.UI.Views
             _filter.Width = _filter.MeasureItemsWidth() + Px(8);
             _search.Width = Px(265);
             _search.AccessibleName = "搜索现场事件";
+            _search.UseDrawnPlaceholder = true;
             _filter.AccessibleName = "事件状态";
             toolbar.Controls.AddRange(new Control[] { add, edit, media, screenshot, evidence, cases, instruments, linked, communications, _search, _filter });
             foreach (Control child in toolbar.Controls)
@@ -142,6 +153,7 @@ namespace DeskBox.UI.Views
                 child.Height = Px(36);
                 var button = child as DarkButton;
                 if (button == null) continue;
+                button.BackColor = Color.Transparent;
                 button.Font = UiKit.CachedFont("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
                 button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + Px(23);
                 button.AccessibleName = button.Text;
