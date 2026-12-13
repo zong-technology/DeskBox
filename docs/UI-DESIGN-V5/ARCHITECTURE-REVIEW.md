@@ -36,3 +36,5 @@ DBX-T05 将旧路线统一到现场工程目录。离线计算仍复用 [Enginee
 DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunStatus.cs)从窗口文字中独立出来。[ChatService](../../src/Ai/ChatService.cs)校验历史读取范围和取消目标。执行记录与会话共用[状态文字和步骤格式](../../src/UI/AgentTaskText.cs)。[网关](../../src/Application/McpGateway.cs)的远端结果不确定性可以随步骤落盘。窗口仍负责跨线程刷新、焦点和可用空间。更换 UI 时按[已有信号](AI-INTERACTION.md)复用服务，补齐真实语音及规划事件后再呈现对应状态。
 
 [跨系统 Tag 核对](../UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对)复用 [TagCenter](../../src/Application/TagSystemComparison.cs) 的快照配对与判定。核验文件走 `EngineeringDocuments.SourceLocation`，执行本地核对命令走 AgentRuntime。三者不依赖窗体控件。现有 [EngineeringDataForm](../../src/UI/EngineeringTagComparison.cs) 仍负责选择、翻页、来源视图和模态窗口交接，主窗体持有经典与当前工作区的 AI 视图。Beta 迁移时用宿主导航接口传递项目、系统、位号和快照，保留转入前预检、创建会话前复检、执行时快照检查和草稿隔离。不能通过换窗体直接把对象发送到模型。
+
+[命令窗口定位位号](../UI-HANDOFF/USER-FLOWS.md#全局命令定位位号)的排序、项目隔离与版本复查由 [TagCenter.SearchNames / Locate](../../src/Application/TagCenter.cs) 完成。窗体只组合结果、管理输入和跳转。旧的功能、文件、任务等命令仍通过 MainForm 路由。Beta.1 应复验搜索中改词、窗口关闭、工程切换和对象被更新这四种情形，避免延迟结果跳错对象。

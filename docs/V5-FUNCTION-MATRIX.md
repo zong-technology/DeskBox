@@ -11,6 +11,7 @@ R3.1 后续 Alpha 记录当前工程增量。此前基线与 alpha.1 至 alpha.6
 | Agent 执行回执与 MCP | VERIFIED | 会话与历史记录区分活动、等待审批、停止请求、终态与远端结果未知。键盘可展开长工具正文并读到末行。[Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-agent-执行回执) |
 | 跨系统 Tag 与来源 | VERIFIED | 同一项目内按两个系统的位号核对，支持筛选、分页、只读来源核验和文件变更提示。XML、FHX 预览与导入使用同一组校验值。[操作](UI-HANDOFF/USER-FLOWS.md#跨系统-tag-核对) |
 | Tag 本机核对草稿 | VERIFIED | 保留原会话草稿，手动发送时复查台账版本，过期时拒绝执行。本机工具直接返回差异与缺项。[Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) |
+| Ctrl+K 定位位号 | VERIFIED | 按名称和项目查找，核验同名系统与版本，Esc 返回原草稿，支持直达台账和跨系统核对。[三档 Windows 实测](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号) |
 | 双模式工作空间 | PARTIAL | 已确认两种视觉基准。Alpha 保留可操作的 WinForms 工作台。完整重构与工作空间验收排在 Beta／RC。[阶段范围](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md) |
 
 ## V5.0-alpha.5 仪表资产首批增量

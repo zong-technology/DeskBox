@@ -3,6 +3,7 @@
 | 宿主 / 入口 | 实际表现层 | 现有内容与设计交接 |
 | --- | --- | --- |
 | 全局工作区 | `ReferenceWorkspace` / `MainForm` | 项目选择器、工作模式、一级模块、各模块的二级入口。 |
+| Ctrl+K / 顶栏命令 | `CommandPaletteForm` → `EngineeringDataForm` | [按名称定位当前项目位号](USER-FLOWS.md#全局命令定位位号)，保留功能与文件入口。选中项全文独立显示。 |
 | 智能桌面 | `MainForm.BuildReferenceDesktop` | 文件画板处理真实 Windows 文件。Ctrl+F 聚焦可见筛选框。工程模式按项目展示最近文件和待办，普通桌面保留通用本机历史。 |
 | 工程驾驶舱 | `ReferenceWorkspace.BuildEngineeringDashboard` | 空任务紧凑显示。选中任务或事件后，Enter 跳到同一 ProjectId 下的原记录并在目标页选中。最近文件须校验当前项目的访问范围。 |
 | AI 工程中心的工程会话 | `ChatView` | 空会话上方是可直接输入的多行编辑器，已有消息时移到下方。附件、模型、发送、停止和执行记录分属已有入口。同项目各会话草稿在当前运行中独立。 |

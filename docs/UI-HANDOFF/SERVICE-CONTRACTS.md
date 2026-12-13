@@ -38,6 +38,8 @@
 | `TagCenter.Commit(project, preview, replaceExistingFields, token)` | 原预览、合并决定 | TagImportResult 和各 TagId。复制待写记录，核对预览字段、诊断、映射、工程、源哈希、台账版本，单次原子写入。返回值与原预览隔离。 |
 | `TagCenter.Query / Save / History / CompareRevisions / Link` | 项目、查询/筛选/排序、TagId、预期版本或关联 ID | 查询分页、版本和关联。写入检查并发。 |
 | `TagCenter.Export / Restore` | 项目、新 CSV 或 XLSX 路径，或明确恢复请求 | 导出或恢复完成。恢复保留损坏原件。 |
+| `TagCenter.SearchNames(project,keyword,limit,token)` | 项目、非空位号关键字、数量、取消令牌 | TagPage。先按名称完整、开头、包含匹配排序，再按位号、系统和 ID 排序。Total 不限页，Items 上限 500，命令窗口取 20。 |
+| `TagCenter.Locate(project,selection,token)` | 当前项目与选中记录 | 重新读台账，核验 ProjectId、TagId、Revision、TagName、SystemId，返回一条新快照。两个接口都报告 Recovered。 |
 | `TagCenter.SystemIds(project,token)`、`CompareSystems(project,left,right,token)` | 工程快照、台账中的两个系统 ID | 全量去重系统列表，或一次读取两侧的 [TagSystemComparison](DATA-MODELS.md#跨系统-tag-判据)。保留快照标记与备份状态，支持取消。 |
 | `EngineeringDocuments.SourceLocation(project,link,token)` | 所选侧及版本的 TagSourceLink | 在工程范围内核验 SHA-256。返回来源和位置，有行号的文本最多摘录 16 行。摘要不符或文件无法访问时不返回旧内容。 |
 | `AgentEngineeringTools.TagComparisonCommand` | 核对结果与其中一行 | 生成含位号和快照的[本机命令](COMMANDS.md#跨系统-tag-命令)。人工发送后才由 Runtime 重新取数、校验并生成回执。 |

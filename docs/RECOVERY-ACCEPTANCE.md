@@ -334,3 +334,43 @@ Windows 以 `9eeec2c7d67cdfe9ae7d890c4fe149625ba8e04b` 构建候选。在 1366×
 - 上下限取均空、只有下限 0、只有上限 1、0 至 1、0.000 至 1.00 或 0 至 2。
 
 419,904 组配对中，296,424 组字段差异、122,895 组资料不足、585 组可比字段相同。另测 1,296 条单侧记录。含中文与特殊符号的 512 字符位号在详情和本机结果中均完整保留，本机结果未带出测试地址和自由描述。该项补充检查不涉及 Windows 绘制、设备在线状态或生产数据。
+
+## Alpha 全局命令定位位号
+
+从工作台「命令」和 Ctrl+K 进入，与原有统一工程 Tag 台账、跨系统核对共用项目上下文。搜索只使用本地台账，打开记录时再次按项目、TagId、系统、名称和修订读取。[操作指南](UI-HANDOFF/USER-FLOWS.md#全局命令定位位号) · [接口](UI-HANDOFF/SERVICE-CONTRACTS.md)
+
+### 输入、跳转与截图检查
+
+原命令面板在复合控件外层监听文本变更，实际输入位于内部 TextBox，导致键入后旧命令仍可被选中。现从原生输入事件更新结果。位号查找期间隐藏通用 AI 提问候选，避免回车抢先切换会话。已选对象可在下方全文框中复制。详细用例见 [Windows 操作测试](../tools/v5-context-accept.cs) 和[工程数据测试](../tools/v5-engineering-data-accept.cs)。
+
+[首轮窗口测试](https://github.com/zong-technology/DeskBox/actions/runs/49070646673)在 96 DPI 的命令窗口截图阶段失败。旧检查只比对左上角、中心、右下角三个像素，无法区分纯色空白和列表留白。新检查排除边框后在窗口内部按行采样，至少五行、三十处出现明显局部对比才接受截图。补充复查使用同一判据读取上轮工程 UI 的 453 张 PNG，全部通过，纯色与只有边框的输入均被拒绝。该检查用于发现空白截图，文字和操作仍以控件边界、键盘用例和原图复核为准。
+
+[第二轮](https://github.com/zong-technology/DeskBox/actions/runs/49071127856)确认可从 AI 编辑框通过 Ctrl+K 打开查找。Esc 用例在模态按键回调内立即检查窗口可见性时失败。现由窗口统一处理 Esc 并立即撤销在途查找。用例发送 Windows 按键，等待取消结果，返回编辑器后检查命令窗口已退出、草稿原文未变。
+
+[第三轮](https://github.com/zong-technology/DeskBox/actions/runs/49071546850)三档均通过，复看 462 张工程 UI 归档内的命令窗口时发现两条风险。六张命令窗口截图在旧检查的三个位置确实同色，窗口内部仍可见列表和正文。另有少量结果时，列表下方的空白挤占了详情，窄窗最后一行只显示上半部分。单条定位后的台账同样保留了半屏列表。后续按实际缩放和行高分配空间，检查末字符底部、单条来源摘要和再次查找后的分隔位置。
+
+### 大批量位号排序检查
+
+在 Linux / .NET 8 隔离内存用例中，提取本轮 [SearchNames 与 Locate](../src/Application/TagCenter.cs) 方法，使用程序的数据类型并以内存列表代替磁盘读取。构造 100,007 条记录，包含前缀、子串、同名不同系统、中文、标点和长名称。按 14 个关键词、3 种区域设置（zh-CN、en-US、tr-TR）、6 个返回数量边界逐项对照独立排序，共 252 组。查找 `PT-1` 匹配 10,003 条，末尾插入的两条完整匹配按系统顺序排在最前。原始顺序不变，取消、身份不符、版本变化和备份标记符合预期。这项补充检查不衡量 Windows 磁盘或窗口性能。
+
+### Windows 操作与原图
+
+受测源码 `b241cfe8ea85f9337cc85b31729ac5a73de896a4`。[完整复跑 49073026732](https://github.com/zong-technology/DeskBox/actions/runs/49073026732) · [界面归档](https://github.com/zong-technology/DeskBox/actions/runs/49073026732/artifacts/16659316264) · [测试包](https://github.com/zong-technology/DeskBox/actions/runs/49073026732/artifacts/16659366494) · [构建校验](V5-BUILD-PROVENANCE.md#alpha-全局命令定位位号验收构建)
+
+| Windows 缩放 | 工程上下文 | 命令窗口 | 缩窄后 | 所选位号详情 |
+| --- | --- | --- | --- | --- |
+| 100%（96 DPI） | 513 通过 | [720×520](recovery-evidence/alpha-command-tag-normal-dpi96.png) | [560×420](recovery-evidence/alpha-command-tag-compact-dpi96.png) | [976×669](recovery-evidence/alpha-command-tag-ledger-dpi96.png) |
+| 125%（120 DPI） | 515 通过 | [900×650](recovery-evidence/alpha-command-tag-normal-dpi120.png) | [560×420](recovery-evidence/alpha-command-tag-compact-dpi120.png) | [978×677](recovery-evidence/alpha-command-tag-ledger-dpi120.png) |
+| 150%（144 DPI） | 514 通过 | [1080×780](recovery-evidence/alpha-command-tag-normal-dpi144.png) | [560×420](recovery-evidence/alpha-command-tag-compact-dpi144.png) | [982×686](recovery-evidence/alpha-command-tag-ledger-dpi144.png) |
+
+三档均为零失败。每档的工程上下文结果包含 19 项命令检查、31 项跨系统位号检查和 48 项 AI 检查。另测一级页面深色和浅色，每种主题在三档分别通过 96、97、98 项。上表九张截图从本次归档的 462 张 Windows 原图中逐字节复制。使用隔离项目和合成测试记录。
+
+1. 在 AI 编辑框输入草稿，发送 Windows Ctrl+K 按键，输入限定查询并在等待期间按 Esc。窗口关闭后草稿保持不变。另从顶栏进入，原生文本框键入跨系统关键词后，首行更新为对应功能。
+2. 105 条匹配只展示前 20 条并提示总数。快速改词后，空结果不会留下先前位号。普通关键词和限定查询均能选中两个系统中的相同长位号。查找期间提前按回车不会提交 AI。
+3. 用方向键从 DCS-B 选到 PLC-A。缩窄后保留选择，列表可缩略，全文区完整呈现位号、系统、修订和 TagId。150% 下末行 Y 为 144，行距为 24，全文可读高度为 168 像素。回车后仅定位所选系统的记录。台账 SHA-256 末行 Y 为 301，行距为 20，可读高度为 361 像素。两处均在滚动前核验。更长内容可滚动和复制。
+4. 上下拖动台账分隔条，再次查找，分隔位置保留。通过命令直接打开跨系统核对时，系统列表加载完成，未自动启动比较。
+5. 离线工程数据通过 132 项，Agent 与 MCP 回环通过 103 项，原生应用通过 138 项，安装、升级及回退通过 85 项。便携包从解压目录独立启动两次，均正常退出并保留配置。
+
+[同一源码的首次运行](https://github.com/zong-technology/DeskBox/actions/runs/49072378889)通过了上述界面检查，在独立桌面测试中未能在时限内确认 Explorer 重启后的新图标窗口。[完整复跑的桌面记录](https://github.com/zong-technology/DeskBox/actions/runs/49073026732/artifacts/16658374061)通过了接管、恢复和偏好保持。该差异按 DBX-D04 间歇故障继续跟踪，不能仅凭复跑成功判为已修复。
+
+环境为 Windows Server 2025 单屏 1920×1080。2560×1440、3840×2160 的显示请求返回 -2。200% 不受支持，175% 未运行。Windows 10/11、多屏及工业实机仍待验证。
