@@ -2601,6 +2601,9 @@ public static class V5ContextAcceptance
         {
             var table = (DataGridView)Find(panel, "validation-records");
             WaitFor(() => table.Rows.Count == 2, "field event linked evidence list", true);
+            table.Refresh();
+            Check(table.Visible && table.DisplayedRowCount(false) >= 2,
+                "both linked evidence rows are fully visible before capture");
             Check(table.Rows.Cast<DataGridViewRow>().All(row => ((Evidence)row.Tag).ExecutionId == execution.Id),
                 "field-event route opens only its recorded evidence");
             Check(new HashSet<string>(table.Rows.Cast<DataGridViewRow>().Select(row => Convert.ToString(row.Cells[0].Value)))
@@ -3046,18 +3049,32 @@ public static class V5ContextAcceptance
 
     private static void CaptureWindow(Form window, string path)
     {
-        using (var image = new Bitmap(window.Width, window.Height))
+        // PrintWindow can return success before a newly shown child control has painted.
+        // Retry only an empty frame, on the original live window, without replaying UI actions.
+        IntPtr handle = window.Handle;
+        for (int attempt = 1; attempt <= 3; attempt++)
         {
-            using (var graphics = Graphics.FromImage(image))
+            if (window.IsDisposed || !window.Visible || !window.IsHandleCreated || window.Handle != handle)
+                throw new InvalidOperationException("Capture window closed or changed: " + Path.GetFileName(path));
+            if (attempt > 1) window.Refresh();
+            using (var image = new Bitmap(window.Width, window.Height))
             {
-                var dc = graphics.GetHdc();
-                try { if (!PrintWindow(window.Handle, dc, 2)) throw new IOException("Win32 PrintWindow failed."); }
-                finally { graphics.ReleaseHdc(dc); }
+                using (var graphics = Graphics.FromImage(image))
+                {
+                    var dc = graphics.GetHdc();
+                    try { if (!PrintWindow(handle, dc, 2)) throw new IOException("Win32 PrintWindow failed."); }
+                    finally { graphics.ReleaseHdc(dc); }
+                }
+                if (HasVisibleContent(image))
+                {
+                    image.Save(path, ImageFormat.Png);
+                    return;
+                }
             }
-            if (!HasVisibleContent(image))
-                throw new InvalidDataException("Window capture appears blank: " + Path.GetFileName(path));
-            image.Save(path, ImageFormat.Png);
+            Console.WriteLine("Empty PrintWindow frame {0}/3: {1}", attempt, Path.GetFileName(path));
+            if (attempt < 3) Pump();
         }
+        throw new InvalidDataException("Window capture appears blank after repaint: " + Path.GetFileName(path));
     }
 
     private static bool HasVisibleContent(Bitmap image)
