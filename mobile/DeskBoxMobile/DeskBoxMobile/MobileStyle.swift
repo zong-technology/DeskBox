@@ -8,6 +8,7 @@ enum MobileStyle {
     static let line = Color.white.opacity(0.085)
     static let fieldSurface = Color(red: 0.115, green: 0.155, blue: 0.265)
     static let fieldAccent = Color(red: 0.84, green: 0.82, blue: 1)
+    static let fieldInk = Color(red: 0.82, green: 0.87, blue: 0.97)
 }
 struct MobilePrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

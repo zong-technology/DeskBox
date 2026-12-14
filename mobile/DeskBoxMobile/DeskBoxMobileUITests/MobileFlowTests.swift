@@ -37,12 +37,21 @@ final class MobileFlowTests: XCTestCase {
             print(app.debugDescription)
             return XCTFail("Missing isolated incident")
         }
+        capture("list")
         app.buttons["incident.record.qa-incident"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["incident.project"].firstMatch.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["incident.save"].isHittable)
         capture("editing")
         reach("incident.photo-library").tap()
+        // A newly booted simulator can take longer than the app to load Photos.
+        let loading = app.navigationBars["PUPickerUnavailableView"]
+        if loading.waitForExistence(timeout: 4) {
+            _ = loading.waitForNonExistence(timeout: 90)
+        }
+        capture("library")
         func pick(_ pattern: String, _ name: String) {
             let cell = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] %@", pattern)).firstMatch
-            if !cell.waitForExistence(timeout: 12) {
+            if !cell.waitForExistence(timeout: 35) {
                 capture("picker")
                 print("Picker tree\n" + app.debugDescription)
                 XCTFail("Missing synthetic " + name)
@@ -50,14 +59,14 @@ final class MobileFlowTests: XCTestCase {
             }
             cell.tap()
         }
-        pick("(Photo|照片|图片|Screenshot|屏幕快照)[,， ].*", "photo")
-        pick("(Video|视频)[,， ].*", "video")
+        pick("(Photo|照片|图片|Screenshot|屏幕快照)([,， ].*)?", "photo")
+        pick("(Video|视频)([,， ].*)?", "video")
         let addButton = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(Add|添加|完成|Done)(.*)")).firstMatch
         if !addButton.waitForExistence(timeout: 4) { print(app.debugDescription) }
         XCTAssertTrue(addButton.exists)
         addButton.tap()
         let pending = app.buttons["incident.discard"].firstMatch
-        if !pending.waitForExistence(timeout: 10) {
+        if !pending.waitForExistence(timeout: 35) {
             capture("after-picker")
             print(app.debugDescription)
         }
@@ -77,7 +86,7 @@ final class MobileFlowTests: XCTestCase {
         for kind in ["video", "photo"] {
             reach("incident.view-" + kind).tap()
             let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "完成", "Close", "关闭"])).firstMatch
-            if !done.waitForExistence(timeout: 7) {
+            if !done.waitForExistence(timeout: 25) {
                 capture(kind + "-viewer")
                 print(app.debugDescription)
             }

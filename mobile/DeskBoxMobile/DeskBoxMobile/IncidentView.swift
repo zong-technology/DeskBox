@@ -15,11 +15,16 @@ struct IncidentView: View {
         NavigationStack {
             List {
                 Section {
-                    Picker("处理状态", selection: $state) {
-                        Text("全部状态").tag("all")
-                        ForEach(Incident.states, id: \.self) { value in Text(Incident(status: value).stateLabel).tag(value) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Picker("处理状态", selection: $state) {
+                            Text("全部状态").tag("all")
+                            ForEach(Incident.states, id: \.self) { value in Text(Incident(status: value).stateLabel).tag(value) }
+                        }
+                        Text("\(store.incidents.count) 项现场事件 · \(store.pending.filter { $0.entityType == "incident" }.count) 项文字待同步")
+                            .font(.callout).foregroundStyle(MobileStyle.fieldInk)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    Text("\(store.incidents.count)项现场事件 · 待上传\(store.pending.filter { $0.entityType == "incident" }.count)项").font(.caption).foregroundStyle(.secondary)
+                    .padding(.vertical, 6)
                 }.listRowBackground(FieldMountain())
                 Section("调查与处理记录") {
                     if visible.isEmpty { ContentUnavailableView("暂无匹配事件", systemImage: "checkmark.shield", description: Text("记录现场现象、设备位号、根因和措施，并与电脑同步。")) }
@@ -28,10 +33,15 @@ struct IncidentView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack { Label(item.severity, systemImage: "exclamationmark.triangle.fill").foregroundStyle(item.severity == "S1" ? .red : .orange); Spacer(); Text(item.stateLabel).foregroundStyle(.cyan) }.font(.caption.bold())
                                 Text(item.description).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                                Text(projectName(item.projectId) + (item.equipment.isEmpty ? "" : " · " + item.equipment)).font(.caption).foregroundStyle(.secondary)
-                                HStack { Text(item.owner.isEmpty ? "未指定负责人" : item.owner); Spacer(); Text(Date(timeIntervalSince1970: Double(item.updatedAt) / 1000), style: .date) }.font(.caption).foregroundStyle(.secondary)
+                                Text(projectName(item.projectId) + (item.equipment.isEmpty ? "" : " · " + item.equipment))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text((item.owner.isEmpty ? "未指定负责人" : item.owner) + "  ·  " +
+                                    Date(timeIntervalSince1970: Double(item.updatedAt) / 1000).formatted(date: .numeric, time: .omitted))
+                                    .fixedSize(horizontal: false, vertical: true)
                             }.padding(.vertical, 6)
-                        }.buttonStyle(.plain).accessibilityIdentifier("incident.record." + item.id)
+                                .font(.subheadline).foregroundStyle(MobileStyle.fieldInk)
+                        }.buttonStyle(.plain).listRowBackground(MobileStyle.fieldSurface)
+                            .accessibilityIdentifier("incident.record." + item.id)
                     }
                 }
             }.workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively).navigationTitle("现场事件")
@@ -54,17 +64,37 @@ struct IncidentView: View {
         _session = StateObject(wrappedValue: IncidentEditingSession(incident, isNew: isNew))
     }
 
+    private var projectSelector: some View {
+        let id = session.draft.projectId
+        let project = store.projects.first { $0.id == id }
+        return Menu {
+            Picker("关联项目", selection: $session.draft.projectId) {
+                Text("未关联项目").tag("")
+                if !id.isEmpty && project == nil { Text("原项目（待同步）").tag(id) }
+                ForEach(store.projects) { Text($0.name).tag($0.id) }
+            }.pickerStyle(.inline)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("关联项目").font(.caption).foregroundStyle(MobileStyle.fieldInk)
+                    Text(project?.name ?? (id.isEmpty ? "未关联项目" : "原项目（待同步）"))
+                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: session.locksProject ? "lock" : "chevron.up.chevron.down")
+            }
+            .multilineTextAlignment(.leading).frame(minHeight: 44)
+        }
+        .disabled(session.locksProject)
+        .accessibilityIdentifier("incident.project")
+        .listRowBackground(FieldMountain())
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section("工程上下文") {
-                    Picker("关联项目", selection: $session.draft.projectId) {
-                        Text("未关联项目").tag("")
-                        if !session.draft.projectId.isEmpty && !store.projects.contains(where: { $0.id == session.draft.projectId }) {
-                            Text("原项目（待同步）").tag(session.draft.projectId)
-                        }
-                        ForEach(store.projects) { Text($0.name).tag($0.id) }
-                    }.disabled(session.locksProject)
+                    projectSelector
                     TextField("设备名称 / 位号，例如 PT-101", text: $session.draft.equipment, axis: .vertical)
                     TextField("负责人", text: $session.draft.owner, axis: .vertical)
                     DatePicker("发生时间", selection: Binding(

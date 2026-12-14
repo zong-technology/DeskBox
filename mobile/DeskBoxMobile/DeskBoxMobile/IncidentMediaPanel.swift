@@ -30,7 +30,7 @@ private struct OriginalExport: UIViewControllerRepresentable, Identifiable {
 struct FieldMountain: View {
     var body: some View {
         GeometryReader { size in
-            Image("FieldWorkspace").resizable().scaledToFill()
+            Image(decorative: "FieldWorkspace").resizable().scaledToFill()
                 .frame(width: size.size.width, height: size.size.height).clipped()
                 .overlay(LinearGradient(colors: [MobileStyle.fieldSurface.opacity(0.96), MobileStyle.fieldSurface.opacity(0.60)],
                                         startPoint: .leading, endPoint: .trailing))
@@ -57,7 +57,7 @@ struct FieldMountain: View {
                 }
                 .buttonStyle(.borderless)
                 .tint(MobileStyle.fieldAccent)
-                .listRowBackground(FieldMountain())
+                .listRowBackground(MobileStyle.fieldSurface)
                 ForEach(session.pending + session.archived) { asset in mediaRow(asset) }
             } else if session.notice.isEmpty {
                 Text("选择本机已有的项目后，可从相册或文件添加原件。")

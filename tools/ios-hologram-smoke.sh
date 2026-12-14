@@ -44,7 +44,7 @@ for label in main small; do
     status=0
     xcodebuild -project "$ROOT/mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj" -scheme DeskBoxMobile -configuration Debug \
       -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$WORK/derived" \
-      -only-testing:DeskBoxMobileUITests/MobileFlowTests/testIncidentMediaFromPhotos -parallel-testing-enabled NO \
+      -only-testing:DeskBoxMobileUITests/MobileFlowTests/testIncidentMediaFromPhotos -parallel-testing-enabled NO -collect-test-diagnostics never \
       -resultBundlePath "$OUT/$label-flows.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/$label-flows.log" 2>&1 || status=$?
     xcrun xcresulttool export attachments --path "$OUT/$label-flows.xcresult" --output-path "$OUT/$label-screens" || true
     tail -90 "$OUT/$label-flows.log"
