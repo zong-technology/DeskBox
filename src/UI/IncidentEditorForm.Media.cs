@@ -252,7 +252,8 @@ namespace DeskBox.UI
                 + (draft != null ? "项目文件 · " + draft.Document : "归档原件 · SHA-256  " + record.Sha256);
             if (kind == IncidentMediaFile.Video || IncidentMediaPreview.NeedsCodec(name))
             {
-                previewHint.Text = kind == IncidentMediaFile.Video ? "视频  ·  选择“查看”播放" : "HEIF 照片  ·  可导出原件查看";
+                previewHint.Text = kind == IncidentMediaFile.Video ? "视频  ·  选择“查看”播放" :
+                    (draft == null ? "HEIF 照片  ·  可导出原件查看" : "HEIF 照片  ·  可保存原件");
                 return;
             }
             previewHint.Text = "正在读取照片…";

@@ -71,6 +71,7 @@ namespace DeskBox.UI
             status = new TextBox { Name = "incident-editor-status", AccessibleName = "保存与附件状态", ReadOnly = true,
                 BorderStyle = BorderStyle.None, Multiline = true, ScrollBars = ScrollBars.Vertical, ForeColor = colors.TextDim,
                 Dock = DockStyle.Fill, BackColor = footer.BackColor, WordWrap = true };
+            status.SizeChanged += delegate { FitStatus(); };
             save = Command("保存事件", "incident-save", true);
             save.Click += async delegate { await SaveAsync(); };
             back = Command("返回", "incident-back");
@@ -256,12 +257,18 @@ namespace DeskBox.UI
             return project == null ? active == null : project.SameScope(active);
         }
 
+        private void FitStatus()
+        {
+            if (!status.IsHandleCreated || status.ClientSize.Width < 1 || status.ClientSize.Height < 1) return;
+            // Ask the native edit control where a long filename actually wrapped after resizing.
+            int lines = status.GetLineFromCharIndex(Math.Max(0, status.TextLength - 1)) + 1;
+            status.ScrollBars = lines * status.Font.Height > status.ClientSize.Height ? ScrollBars.Vertical : ScrollBars.None;
+        }
+
         private void Report(string message, bool error = false)
         {
             status.Text = message;
-            var required = TextRenderer.MeasureText(message, status.Font, new Size(Math.Max(1, status.Width - 8), int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl);
-            status.ScrollBars = required.Height > status.Height ? ScrollBars.Vertical : ScrollBars.None;
+            FitStatus();
             status.ForeColor = error ? TiaWorkbenchStyle.Error(colors) : colors.TextDim;
             status.SelectionStart = 0;
             status.ScrollToCaret();

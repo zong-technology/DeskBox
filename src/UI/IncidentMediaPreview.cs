@@ -43,7 +43,8 @@ namespace DeskBox.UI
             {
                 token.ThrowIfCancellationRequested();
                 if ((long)original.Width * original.Height > 64000000)
-                    throw new InvalidDataException("原图尺寸较大，请导出原件查看。");
+                    throw new InvalidDataException(draft == null ? "原图尺寸较大，请导出原件查看。" :
+                        "原图尺寸较大，可继续保存。请在项目目录查看原件。");
                 var max = Math.Max(original.Width, original.Height);
                 double ratio = Math.Min(1d, (double)maxEdge / max);
                 var output = new Bitmap(Math.Max(1, (int)(original.Width * ratio)), Math.Max(1, (int)(original.Height * ratio)));

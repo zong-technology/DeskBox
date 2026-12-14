@@ -2592,10 +2592,25 @@ public static class V5ContextAcceptance
                 CheckMediaCommands(dialog);
                 CaptureWindow(dialog, Path.Combine(output, "incident-edit-wide-dpi" + dpi + ".png"));
                 var wide = dialog.Size;
+                var rejected = Path.Combine(project.Root, "错误样本-" + new string('长', 72) + ".mp4");
+                File.WriteAllText(rejected, "invalid video container");
+                DropMedia(grid, rejected);
+                WaitFor(() => save.Enabled, "invalid selection report", true);
+                File.Delete(rejected);
+                var note = (TextBox)message;
+                var failure = note.Text;
+                Check(failure.Contains(Path.GetFileName(rejected)) && failure.Contains("未添加") && grid.RowCount == 2,
+                    "a bad file is identified without losing previously selected files");
                 dialog.Size = dialog.MinimumSize;
                 Pump();
                 Press(Find(dialog, "incident-media-tab"), Keys.Enter);
                 Pump();
+                Check(note.Text == failure && note.ScrollBars == ScrollBars.Vertical &&
+                    (note.GetLineFromCharIndex(note.TextLength - 1) + 1) * note.Font.Height > note.ClientSize.Height,
+                    "long media error becomes scrollable when the window shrinks");
+                CaptureWindow(dialog, Path.Combine(output, "incident-error-compact-dpi" + dpi + ".png"));
+                DropMedia(grid, shot);
+                WaitFor(() => save.Enabled && message.Text.Contains("重复"), "rechecking original after rejected pick", true);
                 Check(grid.Visible && !Find(dialog, "incident-fields").Visible && grid.DisplayedRowCount(false) > 0 &&
                     grid.GetRowDisplayRectangle(grid.CurrentCell.RowIndex, true).Height >= grid.CurrentRow.Height,
                     "compact media tab keeps a reachable file list");
@@ -2781,6 +2796,8 @@ public static class V5ContextAcceptance
                 WaitFor(() => save.Enabled, "HEIF pending selection", true);
                 Check(grid.RowCount == 3 && grid.CurrentRow.Tag is IncidentMediaFile,
                     "adding a phone photo to an existing event preserves both earlier originals");
+                Check(Find(dialog, "incident-preview-hint").Text.Contains("可保存原件") &&
+                    !Find(dialog, "incident-media-export").Enabled, "pending HEIF guidance only offers available actions");
                 var open = Find(dialog, "incident-media-open");
                 UseDialog(open, "incident-media-viewer", viewer =>
                 {
