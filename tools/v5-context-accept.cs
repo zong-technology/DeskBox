@@ -2599,7 +2599,7 @@ public static class V5ContextAcceptance
                 File.Delete(rejected);
                 var note = (TextBox)message;
                 var failure = note.Text;
-                Check(failure.Contains(Path.GetFileName(rejected)) && failure.Contains("未添加") && grid.RowCount == 2,
+                Check(failure.StartsWith("本次选择未添加。") && failure.EndsWith(Path.GetFileName(rejected)) && grid.RowCount == 2,
                     "a bad file is identified without losing previously selected files");
                 dialog.Size = dialog.MinimumSize;
                 Pump();
@@ -2608,7 +2608,19 @@ public static class V5ContextAcceptance
                 Check(note.Text == failure && note.ScrollBars == ScrollBars.Vertical &&
                     (note.GetLineFromCharIndex(note.TextLength - 1) + 1) * note.Font.Height > note.ClientSize.Height,
                     "long media error becomes scrollable when the window shrinks");
+                int firstLine = note.GetPositionFromCharIndex(0).Y;
+                int lineStep = note.GetPositionFromCharIndex(note.GetFirstCharIndexFromLine(1)).Y - firstLine;
+                int thirdLine = note.GetPositionFromCharIndex(note.GetFirstCharIndexFromLine(2)).Y;
+                Check(firstLine >= 0 && lineStep > 0 && Math.Abs(note.ClientSize.Height - thirdLine - lineStep) <= 1,
+                    "the compact warning shows three whole text lines at native DPI: " + firstLine + "/" + lineStep +
+                    "/" + thirdLine + "/" + note.ClientSize.Height);
                 CaptureWindow(dialog, Path.Combine(output, "incident-error-compact-dpi" + dpi + ".png"));
+                note.Select(note.TextLength - 1, 0);
+                note.ScrollToCaret();
+                Pump();
+                var lastChar = note.GetPositionFromCharIndex(note.TextLength - 1);
+                Check(note.ClientRectangle.Contains(lastChar) && lastChar.Y + lineStep <= note.ClientSize.Height + 1,
+                    "the end of a long rejected file name can be read in the same status field");
                 DropMedia(grid, shot);
                 WaitFor(() => save.Enabled && message.Text.Contains("重复"), "rechecking original after rejected pick", true);
                 Check(grid.CurrentRow.Cells[1].Value.ToString() == Path.GetFileName(shot) && grid.RowCount == 2,

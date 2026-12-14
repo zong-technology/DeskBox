@@ -72,13 +72,19 @@ namespace DeskBox.UI
             // the edit handle during layout and can prevent the modal form from opening.
             status = new TextBox { Name = "incident-editor-status", AccessibleName = "保存与附件状态", ReadOnly = true,
                 BorderStyle = BorderStyle.None, Multiline = true, ScrollBars = ScrollBars.Vertical, ForeColor = colors.TextDim,
-                Dock = DockStyle.Fill, BackColor = footer.BackColor, WordWrap = true };
+                Font = Font, Margin = Padding.Empty, Anchor = AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = footer.BackColor, WordWrap = true };
+            // Measure the actual edit font before parenting. The default control font and
+            // the table's margins can otherwise leave part of the last line visible at high DPI.
+            int lineHeight = TextRenderer.MeasureText("国", status.Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+            status.Height = lineHeight * 3;
             save = Command("保存事件", "incident-save", true);
             save.Click += async delegate { await SaveAsync(); };
             back = Command("返回", "incident-back");
             back.Width = Math.Max(back.Width, ButtonWidth("取消操作"));
             back.Click += delegate { if (work != null) CancelWork(); else Close(); };
-            footer.Height = Math.Max(Px(64), status.Font.Height * 3 + Px(22));
+            footer.Height = Math.Max(Px(64), status.Height + footer.Padding.Vertical);
             footer.Controls.Add(status, 0, 0);
             footer.Controls.Add(back, 1, 0);
             footer.Controls.Add(save, 2, 0);

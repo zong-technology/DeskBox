@@ -171,7 +171,7 @@ namespace DeskBox.UI
                         progress.Report("正在核对 " + (i + 1) + " / " + paths.Length + " · " + name);
                         try { result.Add(service.PrepareIncidentMedia(project, paths[i], token)); }
                         catch (OperationCanceledException) { throw; }
-                        catch (Exception error) { throw new InvalidDataException(name + " · " + error.Message + " 本次选择未添加。", error); }
+                        catch (Exception error) { throw new InvalidDataException("本次选择未添加。" + error.Message + Environment.NewLine + name, error); }
                     }
                     return result;
                 }, token);
