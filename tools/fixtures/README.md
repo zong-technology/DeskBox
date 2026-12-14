@@ -4,7 +4,7 @@
 
 | 文件 | 内容 | 检查 |
 | --- | --- | --- |
-| `incident-test.mp4` | FFmpeg testsrc2 测试图案 | 视频轨识别、混合导入、取消、原件校验、本机播放器和导出 |
+| `incident-test.mp4` | FFmpeg testsrc2，320×180 H.264，6 秒，12 帧/秒 | 视频轨识别、混合导入、取消、原件校验、本机播放、按键定位、继续、重播及导出 |
 | `incident-quicktime.mov` | FFmpeg 纯色 H.264 QuickTime 短片 | MOV 识别和逐字节导出 |
 | `incident-camera.heic` | libheif 编码的 64×64 测试图 | 缺少显示解码器时仍能存档并逐字节导出 |
 

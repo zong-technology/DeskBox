@@ -125,7 +125,7 @@ namespace DeskBox.UI
 
         public DarkInput()
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Palette = Palette.For("midnight", "#6EE7FF");
             Height = 30;
             _tb = new TextBox
@@ -251,7 +251,7 @@ namespace DeskBox.UI
 
         public DarkSelect(string[] items)
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Palette = Palette.For("midnight", "#6EE7FF");
             SetStyle(ControlStyles.Selectable, true);
             Height = 30;

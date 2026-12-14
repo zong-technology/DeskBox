@@ -19,12 +19,14 @@ namespace DeskBox.UI
         private readonly Panel surface;
         private readonly Label message, guidance;
         private readonly FlowLayoutPanel transport;
+        private readonly TrackBar seek;
+        private readonly DarkButton pause, resume;
         private readonly string path;
         private readonly bool archived;
         private readonly System.Windows.Forms.Timer check = new System.Windows.Forms.Timer { Interval = 100 };
         private readonly Stopwatch opening = new Stopwatch();
         private LocalVideoPlayer player;
-        private bool started;
+        private bool started, seekRejected;
         private int Px(int size) { return TiaWorkbenchStyle.Pixels(this, size); }
 
         internal static bool NeedsCodec(string name)
@@ -106,7 +108,13 @@ namespace DeskBox.UI
             message = new Label { Name = "incident-playback-status", Height = Math.Max(Px(40), Font.Height + Px(16)),
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Px(12), 0, Px(12), 0), Dock = DockStyle.Bottom,
                 ForeColor = colors.TextDim, Text = "正在打开本机视频…" };
+            seek = new TrackBar { Name = "incident-viewer-position", AccessibleName = "视频播放位置", Dock = DockStyle.Bottom,
+                AutoSize = false, Height = Px(28), TickStyle = TickStyle.None, Visible = false, BackColor = colors.HeaderBg,
+                Minimum = 0, Maximum = 1000, SmallChange = 10, LargeChange = 100 };
+            seek.Scroll += delegate { if ((MouseButtons & MouseButtons.Left) == 0) SeekToSelection(); };
+            seek.MouseUp += delegate(object sender, MouseEventArgs e) { if (e.Button == MouseButtons.Left) SeekToSelection(); };
             Controls.Add(surface);
+            Controls.Add(seek);
             Controls.Add(message);
             Controls.Add(bar);
             if (NeedsCodec(name))
@@ -115,8 +123,9 @@ namespace DeskBox.UI
                 return;
             }
             transport.Controls.Add(Command("重播", "restart", colors, () => Transport(() => player.Play(true))));
-            transport.Controls.Add(Command("暂停", "pause", colors, () => Transport(() => player.Pause())));
-            transport.Controls.Add(Command("继续", "resume", colors, () => Transport(() => player.Play(false))));
+            pause = Command("暂停", "pause", colors, () => Transport(() => player.Pause()));
+            resume = Command("继续", "resume", colors, () => Transport(() => player.Play(false)));
+            transport.Controls.AddRange(new Control[] { pause, resume });
             surface.Paint += delegate { if (player != null) player.Repaint(); };
             surface.Resize += delegate { if (player != null) player.Repaint(); };
             check.Tick += delegate { CheckState(); };
@@ -151,6 +160,22 @@ namespace DeskBox.UI
             catch (Exception error) { VideoError(error); }
         }
 
+        private void SeekToSelection()
+        {
+            if (player == null || !seek.Visible || seekRejected) return;
+            if (!player.TrySeek((double)seek.Value / seek.Maximum))
+            {
+                seekRejected = true;
+                seek.Visible = false;
+            }
+        }
+
+        private static string Clock(TimeSpan time)
+        {
+            return (time.TotalHours >= 1 ? (int)time.TotalHours + ":" : "") +
+                time.Minutes.ToString("00") + ":" + time.Seconds.ToString("00");
+        }
+
         private void CheckState()
         {
             if (player == null) return;
@@ -158,14 +183,30 @@ namespace DeskBox.UI
             {
                 Size size;
                 var state = player.ReadState(out size);
+                pause.Enabled = state == LocalVideoPlayer.State.Playing;
+                resume.Enabled = state == LocalVideoPlayer.State.Paused;
                 if (state == LocalVideoPlayer.State.Playing || state == LocalVideoPlayer.State.Paused)
                 {
                     if (size.Width <= 0 || size.Height <= 0) { Unavailable("无法读取视频画面。", "视频解码失败"); return; }
                     started = true;
                     transport.Visible = true;
-                    message.Text = (state == LocalVideoPlayer.State.Playing ? "本机播放" : "已暂停") + "  ·  " + size.Width + " × " + size.Height;
+                    string status = (state == LocalVideoPlayer.State.Playing ? "本机播放" : "已暂停") + "  ·  " + size.Width + " × " + size.Height;
+                    TimeSpan elapsed, length;
+                    if (player.ReadTiming(out elapsed, out length))
+                    {
+                        status += "   " + Clock(elapsed) + " / " + Clock(length);
+                        seek.Visible = !seekRejected;
+                        if (!seek.Capture)
+                            seek.Value = (int)Math.Round((double)elapsed.Ticks / length.Ticks * seek.Maximum);
+                    }
+                    else seek.Visible = false;
+                    message.Text = status + (seekRejected ? "  ·  不支持定位" : "");
                 }
-                else if (started && state == LocalVideoPlayer.State.Stopped) message.Text = "播放结束";
+                else if (started && state == LocalVideoPlayer.State.Stopped)
+                {
+                    seek.Visible = false;
+                    message.Text = "播放结束";
+                }
                 else if (state == LocalVideoPlayer.State.Shutdown || (!started && opening.ElapsedMilliseconds >= 8000))
                     Unavailable("本机播放器未能打开该视频。", "无法启动播放");
             }
@@ -180,6 +221,7 @@ namespace DeskBox.UI
         private void Unavailable(string reason, string status)
         {
             ClosePlayer();
+            seek.Visible = false;
             transport.Visible = false;
             message.Text = archived ? status + "  ·  可导出原件" : status + "  ·  可继续保存";
             guidance.Text = reason + "\r\n\r\n" + (archived ? "请选择“导出原件”，用兼容的本机应用打开。"

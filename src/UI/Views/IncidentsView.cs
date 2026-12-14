@@ -154,9 +154,9 @@ namespace DeskBox.UI.Views
             {
                 child.Margin = new Padding(Px(3), Px(3), Px(3), Px(3));
                 child.Height = Px(36);
+                child.BackColor = Color.Transparent;
                 var button = child as DarkButton;
                 if (button == null) continue;
-                button.BackColor = Color.Transparent;
                 button.Font = UiKit.CachedFont("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
                 button.Width = TextRenderer.MeasureText(button.Text, button.Font).Width + Px(23);
                 button.AccessibleName = button.Text;

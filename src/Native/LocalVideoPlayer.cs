@@ -10,6 +10,16 @@ namespace DeskBox.Native
     {
         internal enum State { Empty, Stopped, Playing, Paused, Shutdown }
         private IMediaPlayer player;
+        private long duration;
+
+        // MFP_POSITIONTYPE_100NS is GUID_NULL. MFPlay uses a VT_I8 PROPVARIANT
+        // for this format, in the same units as TimeSpan.Ticks.
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        private struct MediaTime
+        {
+            [FieldOffset(0)] internal ushort Type;
+            [FieldOffset(8)] internal long Ticks;
+        }
 
         [DllImport("mfplay.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -38,11 +48,41 @@ namespace DeskBox.Native
 
         internal void Play(bool restart)
         {
-            if (restart) player.Stop();
-            player.Play();
+            State state;
+            player.GetState(out state);
+            if (restart && state != State.Stopped && !TrySeek(0))
+            {
+                player.Stop();
+                state = State.Stopped;
+            }
+            if (state != State.Playing) player.Play();
         }
 
         internal void Pause() { player.Pause(); }
+
+        internal bool ReadTiming(out TimeSpan elapsed, out TimeSpan length)
+        {
+            elapsed = length = TimeSpan.Zero;
+            Guid units = Guid.Empty;
+            MediaTime time;
+            if (duration == 0)
+            {
+                if (player.GetDuration(ref units, out time) < 0 || time.Type != 20 || time.Ticks <= 0) return false;
+                duration = time.Ticks;
+            }
+            if (player.GetPosition(ref units, out time) < 0 || time.Type != 20 || time.Ticks < 0) return false;
+            elapsed = TimeSpan.FromTicks(Math.Min(duration, time.Ticks));
+            length = TimeSpan.FromTicks(duration);
+            return true;
+        }
+
+        internal bool TrySeek(double fraction)
+        {
+            if (duration <= 0 || fraction < 0 || fraction > 1 || double.IsNaN(fraction)) return false;
+            Guid units = Guid.Empty;
+            var value = new MediaTime { Type = 20, Ticks = (long)(fraction * (duration - 1)) };
+            return player.SetPosition(ref units, ref value) >= 0;
+        }
 
         internal void Repaint()
         {
@@ -65,9 +105,9 @@ namespace DeskBox.Native
             void Pause();
             void Stop();
             void FrameStep();
-            void SetPosition(ref Guid format, IntPtr position);
-            void GetPosition(ref Guid format, IntPtr position);
-            void GetDuration(ref Guid format, IntPtr duration);
+            [PreserveSig] int SetPosition(ref Guid format, ref MediaTime position);
+            [PreserveSig] int GetPosition(ref Guid format, out MediaTime position);
+            [PreserveSig] int GetDuration(ref Guid format, out MediaTime duration);
             void SetRate(float rate);
             void GetRate(out float rate);
             void GetSupportedRates(bool forward, out float slowest, out float fastest);

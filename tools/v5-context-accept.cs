@@ -2656,6 +2656,27 @@ public static class V5ContextAcceptance
         selected.SelectIndex(index);
         WaitFor(() => thumbnail.Image != null, "selected incident restores its own image", true);
         CaptureWindow(main, Path.Combine(output, "incident-list-dpi" + dpi + ".png"));
+        var originalWindow = main.Bounds;
+        try
+        {
+            main.Bounds = new Rectangle(0, 0, 1366, 768);
+            Pump();
+            Check(selected.SelectedRow != null && ((SyncRecord)selected.SelectedRow.Tag).Id == created.Id &&
+                summary.Visible && summary.Text.Contains("照片 1") && summary.Text.Contains("视频 1"),
+                "1366x768 keeps selection and media totals for a populated project");
+            Check(detail.Text.Contains(description) && detail.Height >= 3 * detail.Font.Height &&
+                (thumbnail.Visible ? summary.Bottom <= thumbnail.Top && thumbnail.Bottom <= detail.Top : summary.Bottom <= detail.Top),
+                "1366x768 keeps the selected description readable after media reflow");
+            var bar = Find(page, "incident-toolbar");
+            var controls = bar.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+            Check(controls.All(c => bar.ClientRectangle.Contains(c.Bounds) &&
+                controls.All(other => c == other || !c.Bounds.IntersectsWith(other.Bounds))),
+                "1366x768 populated toolbar actions do not overlap after resizing");
+            CaptureWindow(main, Path.Combine(output, "incident-list-compact-dpi" + dpi + ".png"));
+        }
+        finally { main.Bounds = originalWindow; Pump(); }
+        Check(thumbnail.Visible && thumbnail.Image != null && detail.Text.Contains(description),
+            "restoring the window also restores the thumbnail without losing selected text");
         var entry = dpi == 120 ? summary : Find(page, "incident-media-open-editor");
         UseDialog(entry, "incident-editor", dialog =>
         {
@@ -2692,10 +2713,35 @@ public static class V5ContextAcceptance
                     "verified original cannot be replaced during playback or export choice");
                 CheckMediaCommands(viewer);
                 CaptureWindow(viewer, Path.Combine(output, "incident-video-dpi" + dpi + ".png"));
-                Check((state.StartsWith("本机播放") && state.Contains("96 × 64") && Find(viewer, "incident-viewer-pause").Visible) ||
+                Check((state.StartsWith("本机播放") && state.Contains("320 × 180") && Find(viewer, "incident-viewer-pause").Visible) ||
                     (state.Contains("导出原件") && Find(viewer, "incident-viewer-export").Visible &&
                      Find(viewer, "incident-media-guidance").Visible && !Find(viewer, "incident-viewer-pause").Visible),
                     "video viewer shows a confirmed local picture size or explicit export fallback");
+                if (state.StartsWith("本机播放"))
+                {
+                    var seek = (TrackBar)Find(viewer, "incident-viewer-position");
+                    var pause = Find(viewer, "incident-viewer-pause");
+                    var resume = Find(viewer, "incident-viewer-resume");
+                    WaitFor(() => seek.Visible && seek.Value > 0 && report.Text.Contains("00:06"), "read the actual media clock", true);
+                    Press(pause, Keys.Enter);
+                    WaitFor(() => report.Text.StartsWith("已暂停"), "pause the video", true);
+                    Check(!pause.Enabled && resume.Enabled && seek.Value > 0 && seek.Value < seek.Maximum,
+                        "paused video has a real position and its six second duration");
+                    var initial = report.Text;
+                    int previousTime = seek.Value;
+                    seek.Focus();
+                    for (int jump = 0; jump < 4; jump++) Press(seek, Keys.PageDown);
+                    WaitFor(() => report.Text.StartsWith("已暂停") && report.Text != initial && seek.Value > previousTime + 150,
+                        "keyboard seek updates the decoded position while paused", true);
+                    int position = seek.Value;
+                    Check(report.Text.Contains("00:06"), "paused frame can be located using the keyboard: " + report.Text);
+                    CaptureWindow(viewer, Path.Combine(output, "incident-video-paused-dpi" + dpi + ".png"));
+                    Press(resume, Keys.Enter);
+                    WaitFor(() => report.Text.StartsWith("本机播放") && seek.Value > position, "resume advances from paused frame", true);
+                    Press(Find(viewer, "incident-viewer-restart"), Keys.Enter);
+                    WaitFor(() => report.Text.StartsWith("本机播放") && seek.Value < position && seek.Value < 200, "restart from the beginning", true);
+                    Check(pause.Enabled && !resume.Enabled, "native video resumes and restarts from the beginning: " + report.Text);
+                }
             }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "video viewer closed", true);
         });

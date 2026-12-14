@@ -227,6 +227,25 @@ public static class V5ScreenshotAcceptance
         var batch = new[] { photoFile, videoFile };
         Check(photoFile.Kind == IncidentMediaFile.Photo && videoFile.Kind == IncidentMediaFile.Video &&
             photoFile.Document == Path.GetFileName(image), "JPEG and MP4 recognized by content, project-relative name only");
+        foreach (var alias in new[] { new[] { image, "image.JPEG" }, new[] { clip, "movie.M4V" },
+            new[] { Path.Combine("tools", "fixtures", "incident-camera.heic"), "photo.HEIF" } })
+        {
+            var alternate = Path.Combine(a.Root, alias[1]);
+            File.Copy(alias[0], alternate);
+            var match = validation.PrepareIncidentMedia(a, alternate, Token);
+            Check(match.Kind == (alias[1] == "movie.M4V" ? IncidentMediaFile.Video : IncidentMediaFile.Photo) &&
+                match.Size == new FileInfo(alias[0]).Length, "valid camera file with alternate extension: " + alias[1]);
+        }
+        string overLimit = Path.Combine(a.Root, "over-limit.mp4");
+        try
+        {
+            using (var excessive = File.Create(overLimit)) excessive.SetLength(512L * 1024 * 1024 + 1);
+            bool limited = false;
+            try { validation.PrepareIncidentMedia(a, overLimit, Token); }
+            catch (InvalidDataException error) { limited = error.Message.Contains("512 MiB"); }
+            Check(limited, "oversized video rejected by the 512 MiB cap before media inspection");
+        }
+        finally { if (File.Exists(overLimit)) File.Delete(overLimit); }
         Expect<UnauthorizedAccessException>(() => validation.PrepareIncidentMedia(a, foreign, Token), "cannot read another project's camera roll");
         Expect<InvalidDataException>(() => validation.PrepareIncidentMedia(a, wrong, Token), "renamed image is not a video");
         File.WriteAllBytes(wrong, File.ReadAllBytes(clip).Take(47).ToArray());
