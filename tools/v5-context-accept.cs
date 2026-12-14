@@ -2545,7 +2545,7 @@ public static class V5ContextAcceptance
     {
         main.SwitchView("incidents");
         var page = Find(workspace, "page-incidents");
-        var description = "现场检查记录 · 仅用于隔离测试";
+        var description = "现场检查记录 · 仅用于隔离测试\r\n附现场照片与短片";
         var shot = Path.Combine(project.Root, "现场观察-长文件名-" + new string('A', 45) + "-附图.png");
         var movie = Path.Combine(project.Root, "现场短片.mp4");
         File.Copy(Path.Combine("assets", "engineering-factory.png"), shot);
@@ -2611,6 +2611,8 @@ public static class V5ContextAcceptance
                 CaptureWindow(dialog, Path.Combine(output, "incident-error-compact-dpi" + dpi + ".png"));
                 DropMedia(grid, shot);
                 WaitFor(() => save.Enabled && message.Text.Contains("重复"), "rechecking original after rejected pick", true);
+                Check(grid.CurrentRow.Cells[1].Value.ToString() == Path.GetFileName(shot) && grid.RowCount == 2,
+                    "duplicate selection keeps the previously focused photo");
                 Check(grid.Visible && !Find(dialog, "incident-fields").Visible && grid.DisplayedRowCount(false) > 0 &&
                     grid.GetRowDisplayRectangle(grid.CurrentCell.RowIndex, true).Height >= grid.CurrentRow.Height,
                     "compact media tab keeps a reachable file list");
@@ -2679,6 +2681,9 @@ public static class V5ContextAcceptance
             Check(selected.SelectedRow != null && ((SyncRecord)selected.SelectedRow.Tag).Id == created.Id &&
                 summary.Visible && summary.Text.Contains("照片 1") && summary.Text.Contains("视频 1"),
                 "1366x768 keeps selection and media totals for a populated project");
+            Check(selected.SelectedRow.Cells[2] == "TEST-A" && selected.SelectedRow.Cells[3] == description &&
+                selected.SelectedRow.Tip.Contains(project.Name) && selected.RowHeight >= 2 * selected.Font.Height + 3,
+                "project rows give the equipment its own column and reserve space for two lines");
             Check(detail.Text.Contains(description) && detail.Height >= 3 * detail.Font.Height &&
                 (thumbnail.Visible ? summary.Bottom <= thumbnail.Top && thumbnail.Bottom <= detail.Top : summary.Bottom <= detail.Top),
                 "1366x768 keeps the selected description readable after media reflow");

@@ -21,6 +21,7 @@ namespace DeskBox.UI.Views
             if (changed)
             {
                 _list.SelectIndex(-1);
+                FitResults();
                 _search.Text = "";
             }
             ReloadData();
@@ -86,7 +87,7 @@ namespace DeskBox.UI.Views
             int owner = available >= Px(670) ? Px(83) : 0;
             int time = available >= Px(760) ? Px(131) : 0;
             int description = Math.Max(Px(78), available - status - severity - equipment - owner - time);
-            _list.SetColumns(new[] { "状态", "级别", "项目 / 设备", "事件描述", "负责人", "更新时间" },
+            _list.SetColumns(new[] { "状态", "级别", _project == null ? "项目 / 设备" : "设备 / 位号", "事件描述", "负责人", "更新时间" },
                 new[] { status, severity, equipment, description, owner, time });
         }
 
@@ -164,7 +165,7 @@ namespace DeskBox.UI.Views
             _summary = new Label { Name = "incident-summary", Dock = DockStyle.Bottom, Height = Px(37), ForeColor = Palette.TextDim,
                 TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, AccessibleRole = AccessibleRole.StatusBar };
             _list = new DarkList { Name = "project-incident-list", Dock = DockStyle.Fill, Palette = Palette, RowHeight = Px(43),
-                CardSurface = true, ScaleHeaderWithFont = true, ShowKeyboardFocus = true, AccessibleName = "现场事件列表" };
+                CardSurface = true, ScaleHeaderWithFont = true, ShowKeyboardFocus = true, WrapCells = true, AccessibleName = "现场事件列表" };
             _list.RowActivated += delegate { if (_list.SelectedRow != null) Edit(_list.SelectedRow.Tag as SyncRecord); };
             _list.SelectionChanged += delegate { ShowSelection(); };
             inspector = new Panel { Name = "incident-inspector", Dock = DockStyle.Right, Padding = new Padding(Px(15)), BackColor = Palette.CardBg };
@@ -212,7 +213,20 @@ namespace DeskBox.UI.Views
             var query=(_search.Text??"").Trim();int state=_filter.SelectedIndex;
             var selected = _list.SelectedRow == null ? null : (SyncRecord)_list.SelectedRow.Tag;
             var visibleRows = rows.Where(x=>(state<=0||x.Item.Status==States[state-1])&&(query.Length==0||(ProjectName(x.Item.ProjectId)+" "+x.Item.Equipment+" "+x.Item.Description+" "+x.Item.Owner+" "+x.Item.Cause+" "+x.Item.Solution).IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))
-                .Select(x=>new ListRow{Cells=new[]{StateText(x.Item.Status),x.Item.Severity,ProjectName(x.Item.ProjectId)+" / "+x.Item.Equipment,x.Item.Description,x.Item.Owner,x.Item.UpdatedAt<=0?"—":DateTimeOffset.FromUnixTimeMilliseconds(x.Item.UpdatedAt).LocalDateTime.ToString("MM-dd HH:mm")},Tag=x.Record,Tip=x.Item.Description,Accent=x.Item.Severity=="S1"?TiaWorkbenchStyle.Error(Palette):(Color?)null}).ToList();
+                .Select(x =>
+                {
+                    var equipment = string.IsNullOrWhiteSpace(x.Item.Equipment) ? "—" : x.Item.Equipment;
+                    var scope = ProjectName(x.Item.ProjectId);
+                    var updated = x.Item.UpdatedAt <= 0 ? "—" :
+                        DateTimeOffset.FromUnixTimeMilliseconds(x.Item.UpdatedAt).LocalDateTime.ToString("MM-dd HH:mm");
+                    return new ListRow
+                    {
+                        Cells = new[] { StateText(x.Item.Status), x.Item.Severity,
+                            _project == null ? scope + "\r\n" + equipment : equipment, x.Item.Description, x.Item.Owner, updated },
+                        Tag = x.Record, Tip = scope + " · " + equipment + "\r\n" + x.Item.Description,
+                        Accent = x.Item.Severity == "S1" ? TiaWorkbenchStyle.Error(Palette) : (Color?)null
+                    };
+                }).ToList();
             int selectedIndex = selected == null ? -1 : visibleRows.FindIndex(row => ((SyncRecord)row.Tag).Id == selected.Id);
             _list.SetRows(visibleRows);
             _summary.Text="共 "+rows.Count+" 项 · 待处理 "+rows.Count(x=>x.Item.Status=="open")+" · 调查中 "+rows.Count(x=>x.Item.Status=="investigating")+" · 已关闭 "+rows.Count(x=>x.Item.Status=="closed")+" · 影像仅存本机";

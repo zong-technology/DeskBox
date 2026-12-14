@@ -36,6 +36,7 @@ namespace DeskBox.UI
         public bool ShowHeader = true;
         public bool CardSurface;
         internal bool InsetRows, StackFirstTwoCells;
+        internal bool WrapCells;
         internal bool ShowRowToolTips = true;
         internal bool ScaleHeaderWithFont;
         internal bool ShowKeyboardFocus;
@@ -153,6 +154,10 @@ namespace DeskBox.UI
                 return;
             }
 
+            // A partially scrolled row must never paint over the column headings.
+            var body = g.Save();
+            if (ShowHeader)
+                g.SetClip(new Rectangle(0, HeaderHeight, Width, Math.Max(0, Height - HeaderHeight)), CombineMode.Intersect);
             int first = Math.Max(0, _scroll / _rowH);
             int last = Math.Min(_rows.Count - 1, ( _scroll + Height - HeaderHeight) / _rowH + 1);
             for (int i = first; i <= last; i++)
@@ -200,14 +205,27 @@ namespace DeskBox.UI
                     {
                         int w = _colWidths[c] - (c == 0 && !string.IsNullOrEmpty(row.Icon) ? 20 : 0);
                         if (w <= 4) { x += _colWidths[c]; continue; }
-                        var txt = Palette.Ellipsis(g, row.Cells[c] ?? "", Font, w - 8);
-                        using (var brush = new SolidBrush(c == 0 || i == _selected ? fg : Palette.TextDim)) g.DrawString(txt, Font, brush, x, y + (_rowH-Font.Height)/2f);
+                        using (var brush = new SolidBrush(c == 0 || i == _selected ? fg : Palette.TextDim))
+                        {
+                            var text = row.Cells[c] ?? "";
+                            if (WrapCells)
+                            {
+                                // Bound both explicit newlines and wrapped words to this one row.
+                                var area = new RectangleF(x, y + 1, Math.Max(1, w - 8), _rowH - 3);
+                                using (var format = new StringFormat(StringFormatFlags.LineLimit)
+                                    { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter })
+                                    g.DrawString(text, Font, brush, area, format);
+                            }
+                            else
+                                g.DrawString(Palette.Ellipsis(g, text, Font, w - 8), Font, brush, x, y + (_rowH-Font.Height)/2f);
+                        }
                         x += _colWidths[c];
                         if (x > Width) break;
                     }
                 }
             }
 
+            g.Restore(body);
             // 滚动条
             if (MaxScroll > 0)
             {

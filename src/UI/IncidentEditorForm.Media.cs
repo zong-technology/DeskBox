@@ -179,8 +179,11 @@ namespace DeskBox.UI
                 if (IsDisposed || !SameScope()) return;
                 var hashes = new HashSet<string>(pending.Select(p => p.Sha256).Concat(archived.Select(p => p.Sha256)));
                 var fresh = picked.Where(file => hashes.Add(file.Sha256)).ToArray();
-                pending.AddRange(fresh);
-                FillMedia(fresh.LastOrDefault());
+                if (fresh.Length > 0)
+                {
+                    pending.AddRange(fresh);
+                    FillMedia(fresh.Last());
+                }
                 int duplicates = paths.Length - fresh.Length;
                 Report("待存 " + pending.Count + " 个附件，保存事件后归档。" + (duplicates > 0 ? "已跳过 " + duplicates + " 个重复文件。" : ""));
             });
