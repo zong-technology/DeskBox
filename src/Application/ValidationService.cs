@@ -612,18 +612,32 @@ namespace DeskBox.AppServices
             return Blob(store.ProjectDirectory(project.Id), evidence);
         }
 
+        // Keep the same read handle through preview/export. A successful check on an earlier
+        // handle must not authorize a replacement file that happens to have the same path.
+        internal FileStream OpenVerifiedEvidence(ProjectContext project, Evidence evidence, CancellationToken token)
+        {
+            string id = Scope(project);
+            if (evidence == null || evidence.ProjectId != id) throw new UnauthorizedAccessException("证据不属于当前项目。");
+            token.ThrowIfCancellationRequested();
+            var stream = File.OpenRead(Blob(store.ProjectDirectory(id), evidence));
+            try
+            {
+                if (!MatchesBlob(stream, evidence, token)) throw new IOException("证据缺失或校验失败。");
+                stream.Position = 0;
+                return stream;
+            }
+            catch { stream.Dispose(); throw; }
+        }
+
         public void ExportEvidence(ProjectContext project, Evidence evidence, string destination, CancellationToken token)
         {
-            string path = EvidencePath(project, evidence, token);
-            EngineeringFiles.Export(project, destination, output =>
-            {
-                using (var input = File.OpenRead(path))
+            using (var input = OpenVerifiedEvidence(project, evidence, token))
+                EngineeringFiles.Export(project, destination, output =>
                 {
                     var buffer = new byte[65536];
                     int count;
                     while ((count = input.Read(buffer, 0, buffer.Length)) > 0) { token.ThrowIfCancellationRequested(); output.Write(buffer, 0, count); }
-                }
-            }, token);
+                }, token);
         }
 
         private static string Blob(string directory, Evidence evidence)
@@ -640,24 +654,29 @@ namespace DeskBox.AppServices
             try
             {
                 using (var stream = File.OpenRead(path))
-                using (var hash = SHA256.Create())
-                {
-                    if (stream.Length != evidence.Size) return "corrupt";
-                    var bytes = new byte[65536];
-                    int count;
-                    while ((count = stream.Read(bytes, 0, bytes.Length)) > 0)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        hash.TransformBlock(bytes, 0, count, bytes, 0);
-                    }
-                    hash.TransformFinalBlock(new byte[0], 0, 0);
-                    return Same(BitConverter.ToString(hash.Hash).Replace("-", ""), evidence.Sha256) ? "verified" : "corrupt";
-                }
+                    return MatchesBlob(stream, evidence, token) ? "verified" : "corrupt";
             }
             catch (FileNotFoundException) { return "missing"; }
             catch (DirectoryNotFoundException) { return "missing"; }
             catch (IOException) { return "unreadable"; }
             catch (UnauthorizedAccessException) { return "unreadable"; }
+        }
+
+        private static bool MatchesBlob(Stream stream, Evidence evidence, CancellationToken token)
+        {
+            if (stream.Length != evidence.Size) return false;
+            using (var hash = SHA256.Create())
+            {
+                var bytes = new byte[65536];
+                int count;
+                while ((count = stream.Read(bytes, 0, bytes.Length)) > 0)
+                {
+                    token.ThrowIfCancellationRequested();
+                    hash.TransformBlock(bytes, 0, count, bytes, 0);
+                }
+                hash.TransformFinalBlock(new byte[0], 0, 0);
+                return Same(BitConverter.ToString(hash.Hash).Replace("-", ""), evidence.Sha256);
+            }
         }
 
         public void Restore(ProjectContext project, CancellationToken token)

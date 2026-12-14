@@ -2099,7 +2099,7 @@ public static class V5ContextAcceptance
             Check(Find(header, "engineering-global-search").Visible != Find(header, "engineering-global-search-open").Visible,
                 "global search remains visible as a field or button at " + size);
             var brand = Find(header, "engineering-brand");
-            Check(!brand.Visible || brand.Width >= TextRenderer.MeasureText(brand.Text, brand.Font).Width + 8 * dpi / 96,
+            Check(!brand.Visible || brand.Width >= brand.Padding.Horizontal + TextRenderer.MeasureText(brand.Text, brand.Font).Width + 8 * dpi / 96,
                 "header leaves room for the complete product name at " + size);
             CheckHeaderLayout(header, size);
             foreach (var route in ReferenceWorkspace.ReferencePages)
@@ -2642,8 +2642,14 @@ public static class V5ContextAcceptance
         var summary = Find(page, "incident-selected-media");
         var thumbnail = (PictureBox)Find(page, "incident-selected-photo");
         WaitFor(() => thumbnail.Image != null, "incident inspector loads the verified local photo", true);
+        var detail = Find(page, "incident-detail");
+        Console.WriteLine("Incident inspector at " + dpi + " DPI: " + summary.Text + " / summary " + summary.Bounds +
+            " / thumbnail " + thumbnail.Bounds + " / detail " + detail.Bounds + " / line " + detail.Font.Height);
+        CaptureWindow(main, Path.Combine(output, "incident-inspector-dpi" + dpi + ".png"));
         Check(summary.Text.Contains("照片 1") && summary.Text.Contains("视频 1") && summary.Visible && thumbnail.Visible,
             "selected incident shows attachment counts and verified photo after the source files are gone");
+        Check(summary.Bottom <= thumbnail.Top && thumbnail.Bottom <= detail.Top && detail.Height >= 4 * detail.Font.Height,
+            "selected media, its thumbnail and four lines of incident details fit without overlap");
         int index = selected.SelectedIndex;
         selected.SelectIndex(index == 0 ? 1 : 0);
         Check(thumbnail.Image == null && !thumbnail.Visible && !summary.Visible, "other incident clears previous image and counts immediately");
@@ -2667,17 +2673,29 @@ public static class V5ContextAcceptance
             UseDialog(open, "incident-media-viewer", viewer =>
             {
                 Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null), "verified archive opens in a photo viewer");
+                Check(Find(viewer, "incident-viewer-export").Enabled, "photo viewer offers explicit original export");
+                CheckMediaCommands(viewer);
             }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "photo viewer closed", true);
             grid.CurrentCell = grid.Rows.Cast<DataGridViewRow>().Single(row => ((Evidence)row.Tag).Source.Type == IncidentMediaFile.Video).Cells[1];
             UseDialog(open, "incident-media-viewer", viewer =>
             {
-                var state = Find(viewer, "incident-playback-status").Text;
+                var report = Find(viewer, "incident-playback-status");
+                WaitFor(() => !report.Text.Contains("正在打开"), "video decoder status", true);
+                var state = report.Text;
                 Console.WriteLine("Windows media components: " + string.Join(", ", new[] { "mfplay.dll", "mfplat.dll", "mciqtz32.dll" }
                     .Select(file => file + "=" + File.Exists(Path.Combine(Environment.SystemDirectory, file)))));
                 Console.WriteLine("Incident video renderer: " + state);
+                var movieRecord = (Evidence)grid.CurrentRow.Tag;
+                var path = new ValidationService().EvidencePath(project, movieRecord, CancellationToken.None);
+                ExpectFailure(() => { using (File.Open(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite)) { } },
+                    "verified original cannot be replaced during playback or export choice");
+                CheckMediaCommands(viewer);
                 CaptureWindow(viewer, Path.Combine(output, "incident-video-dpi" + dpi + ".png"));
-                Check(state.Contains("播放") || state.Contains("导出原件"), "video viewer reports native player or explicit codec limitation");
+                Check((state.StartsWith("本机播放") && state.Contains("96 × 64") && Find(viewer, "incident-viewer-pause").Visible) ||
+                    (state.Contains("导出原件") && Find(viewer, "incident-viewer-export").Visible &&
+                     Find(viewer, "incident-media-guidance").Visible && !Find(viewer, "incident-viewer-pause").Visible),
+                    "video viewer shows a confirmed local picture size or explicit export fallback");
             }, trigger: () => Press(open, Keys.Enter));
             WaitFor(() => Find(dialog, "incident-save").Enabled, "video viewer closed", true);
         });
@@ -2701,6 +2719,39 @@ public static class V5ContextAcceptance
                 viewer => Check(Descendants(viewer).OfType<PictureBox>().Any(box => box.Image != null),
                     "photo preview also works from the original evidence list"), trigger: () => preview.PerformClick());
         });
+        var camera = Path.Combine(project.Root, "手机原片.heic");
+        File.Copy(Path.Combine("tools", "fixtures", "incident-camera.heic"), camera);
+        var beforeText = sync.Sync.Records.Single(r => r.EntityType == "incident" && r.Id == created.Id).Json;
+        UseDialog(Find(page, "incident-update"), "incident-editor", dialog =>
+        {
+            try
+            {
+                var save = Find(dialog, "incident-save");
+                var grid = (DataGridView)Find(dialog, "incident-media-list");
+                WaitFor(() => save.Enabled, "open existing event to append", true);
+                DropMedia(grid, camera);
+                WaitFor(() => save.Enabled, "HEIF pending selection", true);
+                Check(grid.RowCount == 3 && grid.CurrentRow.Tag is IncidentMediaFile,
+                    "adding a phone photo to an existing event preserves both earlier originals");
+                var open = Find(dialog, "incident-media-open");
+                UseDialog(open, "incident-media-viewer", viewer =>
+                {
+                    Check(Find(viewer, "incident-playback-status").Text.Contains("可继续保存") &&
+                        !viewer.Controls.Find("incident-viewer-export", true).Any(), "pending HEIF can be saved without offering a nonexistent archive");
+                }, trigger: () => Press(open, Keys.Enter));
+                WaitFor(() => save.Enabled, "pending HEIF viewer closed", true);
+                Press(save, Keys.Enter);
+                WaitFor(() => dialog.DialogResult == DialogResult.OK || save.Enabled, "append archive only", true);
+                Check(dialog.DialogResult == DialogResult.OK, "attachment-only event save completed");
+            }
+            finally { if (dialog.DialogResult != DialogResult.OK) dialog.Dispose(); }
+        }, true);
+        var after = sync.Sync.Records.Single(r => r.EntityType == "incident" && r.Id == created.Id);
+        Check(after.Version == 1 && after.Json == beforeText, "adding a camera original changes neither synchronized JSON nor its version");
+        File.Delete(camera);
+        WaitFor(() => thumbnail.Image != null && summary.Text.Contains("照片 2") && summary.Text.Contains("视频 1"),
+            "attachment counts and first decodable photo refresh after append", true);
+        Check(thumbnail.AccessibleName.Contains(Path.GetFileName(shot)), "inspector identifies the actual PNG when the newest photo is HEIF");
     }
 
 

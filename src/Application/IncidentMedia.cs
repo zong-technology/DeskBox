@@ -83,6 +83,23 @@ namespace DeskBox.AppServices
                 return new IncidentMediaFile(project, source, IncidentMediaFile.Identify(input, source.Document, token));
         }
 
+        internal FileStream OpenIncidentMedia(ProjectContext project, IncidentMediaFile draft, Evidence record, CancellationToken token)
+        {
+            if (draft == null)
+            {
+                if (!IncidentMediaFile.IsMedia(record)) throw new InvalidDataException("请选择现场照片或视频。");
+                return OpenVerifiedEvidence(project, record, token);
+            }
+            Scope(project);
+            if (!project.SameScope(draft.Project)) throw new UnauthorizedAccessException("附件不属于当前工程范围。");
+            EngineeringSource source;
+            var input = EngineeringFiles.Open(project, Path.Combine(project.Root, draft.Document), draft.Kind,
+                project.Version, MaxEvidence, token, out source);
+            if (source.Sha256 == draft.Sha256 && source.Bytes == draft.Size) return input;
+            input.Dispose();
+            throw new IOException("文件在选择后已变化，请移除并重新添加：" + draft.FileName);
+        }
+
         private void CheckIncidentVersion(ProjectContext project, string id, long version, CancellationToken token)
         {
             var row = LocalIncidentRecords.Read(dataDirectory, project.Id, token).SingleOrDefault(pair => pair.Key.Id == id);
@@ -112,22 +129,18 @@ namespace DeskBox.AppServices
                     token.ThrowIfCancellationRequested();
                     var file = picks[i];
                     if (progress != null) progress.Report("正在复核并归档 " + (i + 1) + " / " + picks.Length + " · " + file.FileName);
-                    EngineeringSource source;
-                    using (var input = EngineeringFiles.Open(project, Path.Combine(project.Root, file.Document), file.Kind,
-                        project.Version, MaxEvidence, token, out source))
+                    using (var input = OpenIncidentMedia(project, file, null, token))
                     {
-                        if (file.Size != input.Length || file.Sha256 != source.Sha256)
-                            throw new IOException("文件在选择后已变化，请移除并重新添加：" + file.FileName);
                         Evidence existing;
-                        if (known.TryGetValue(source.Sha256, out existing))
+                        if (known.TryGetValue(file.Sha256, out existing))
                         {
                             if (VerifyBlob(Blob(directory, existing), existing, token) != "verified")
                                 throw new IOException("已有附件损坏，请从证据库恢复。");
                             continue;
                         }
                         var draft = new Evidence { Title = file.Kind == IncidentMediaFile.Photo ? "现场照片" : "现场视频" };
-                        var origin = new ValidationSource { Document = source.Document, Type = file.Kind,
-                            Version = Clean(project.Version, 240), Sha256 = source.Sha256 };
+                        var origin = new ValidationSource { Document = file.Document, Type = file.Kind,
+                            Version = Clean(project.Version, 240), Sha256 = file.Sha256 };
                         var saved = StageEvidence(snapshot, directory, added, draft, input, file.FileName, file.Size, origin, token);
                         known.Add(saved.Sha256, saved);
                         result.Add(saved);

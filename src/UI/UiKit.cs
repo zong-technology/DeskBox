@@ -58,13 +58,22 @@ namespace DeskBox.UI
             var p = Palette;
             if (Navigation || SectionTab)
             {
-                var surface = SectionTab ? p.Bg : p.HeaderBg;
-                var background = _hover || _down ? p.Hover : Primary ? UiKit.Mix(surface, p.CommandFill, p.IsLight ? .42 : .33) : surface;
-                g.Clear(surface);
-                Palette.FillRounded(g, background, new Rectangle(0, 0, Width - 1, Height - 1), 6);
-                if (Primary) Palette.DrawRounded(g, UiKit.Mix(surface, p.CommandFill, .8), new Rectangle(0, 0, Width - 1, Height - 1), 6, 1);
-                var ink = Primary || _hover ? p.Text : p.TextDim;
-                var accent = p.IsLight ? UiKit.Mix(p.Accent, p.Text, 0.62) : p.Accent;
+                var surface = SectionTab ? p.Bg : p.RailSurface;
+                var hovered = SectionTab ? p.Hover : UiKit.Mix(surface, p.CommandFill, .19);
+                var background = Primary ? (SectionTab ? UiKit.Mix(surface, p.CommandFill, .38) : p.ActiveRail)
+                    : _hover || _down ? hovered : surface;
+                if (SectionTab) g.Clear(surface);
+                var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+                if (Primary && Width > 2 && Height > 2)
+                {
+                    using (var path = Palette.RoundedRect(bounds, 8))
+                    using (var wash = new LinearGradientBrush(bounds, UiKit.Mix(background, p.CommandFill, .13),
+                        UiKit.Mix(background, surface, .20), 20f)) g.FillPath(wash, path);
+                    Palette.DrawRounded(g, UiKit.Mix(surface, p.CommandFill, .8), bounds, 8, 1);
+                }
+                else if (_hover || _down) Palette.FillRounded(g, background, bounds, 8);
+                var ink = Navigation ? p.RailText : Primary || _hover ? p.Text : p.TextDim;
+                var accent = SectionTab && p.IsLight ? UiKit.Mix(p.Accent, p.Text, 0.62) : p.Accent;
                 var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
                 var caption = ClientRectangle;
                 if (Navigation)

@@ -47,8 +47,12 @@ namespace DeskBox.UI.Views
             attachmentSummary.Visible = label.Length > 0 && height >= Px(99) && width >= Px(105);
             attachmentSummary.Text = TextRenderer.MeasureText(label, attachmentSummary.Font).Width + Px(12) <= width
                 ? label : "照片与视频";
-            attachmentPhoto.Height = Math.Max(1, Math.Min(height / 3, width * 9 / 16));
-            attachmentPhoto.Visible = attachmentPhoto.Image != null && attachmentPhoto.Height >= Px(104);
+            // Reserve readable lines for the incident first. A scaled 1080p desktop can
+            // fit a useful preview even after the toolbar wraps onto a second row.
+            int room = height - attachmentSummary.Height - _detailText.Font.Height * 4 - Px(8);
+            int preferred = Math.Min(height / 3, width * 9 / 16);
+            attachmentPhoto.Height = Math.Max(1, Math.Min(room, preferred));
+            attachmentPhoto.Visible = attachmentPhoto.Image != null && attachmentPhoto.Height >= Px(64);
         }
 
         private void ClearAttachmentPreview()

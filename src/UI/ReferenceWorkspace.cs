@@ -120,11 +120,12 @@ namespace DeskBox.UI
                     bool tall = panorama && !stacked && page.ClientSize.Height >= WorkbenchPixels(535);
                     int titleSpace = Math.Max(1, right - 2 * gap);
                     int hintLeft = tall ? 2 * gap : 3 * gap + titleWidth;
-                    label.SetBounds(2 * gap, tall ? gap : 0, Math.Min(titleWidth, titleSpace), row);
-                    hint.SetBounds(hintLeft, tall ? gap + row : 0, Math.Max(0, Math.Min(right, heading.Width * 54 / 100) - hintLeft),
+                    int headingInset = tall ? Math.Min(3 * gap, Math.Max(gap, (page.Height - WorkbenchPixels(520)) / 8)) : 0;
+                    label.SetBounds(2 * gap, headingInset, Math.Min(titleWidth, titleSpace), row);
+                    hint.SetBounds(hintLeft, tall ? headingInset + row : 0, Math.Max(0, Math.Min(right, heading.Width * 54 / 100) - hintLeft),
                         tall ? hint.Font.Height + gap : row);
                     hint.Visible = hint.Width >= TextRenderer.MeasureText(subtitle, hint.Font).Width;
-                    heading.Height = tall ? hint.Bottom + gap : (stacked ? actions.Last().Bottom : row) + gap / 2;
+                    heading.Height = tall ? hint.Bottom + headingInset : (stacked ? actions.Last().Bottom : row) + gap / 2;
                     if (scene != null) scene.Horizon = page.Padding.Top + heading.Height;
                     if (tall) foreach (var button in actions) button.Top = (heading.Height - button.Height) / 2;
                 }
@@ -180,6 +181,27 @@ namespace DeskBox.UI
             var brand = TextLabel("DeskBox", 13, true);
             brand.Name = "engineering-brand";
             brand.TextAlign = ContentAlignment.MiddleLeft;
+            brand.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                int side = WorkbenchPixels(26);
+                int left = WorkbenchPixels(2), top = (brand.Height - side) / 2;
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                var path = new[] { new Point(left, top + side / 4), new Point(left + side / 2, top),
+                    new Point(left + side, top + side / 4), new Point(left + side, top + 3 * side / 4),
+                    new Point(left + side / 2, top + side), new Point(left, top + 3 * side / 4) };
+                var center = new Point(left + side / 2, top + side / 2);
+                using (var fill = new LinearGradientBrush(new Rectangle(left, top, side, side),
+                    _p.Accent, _p.CommandFill, 46f)) g.FillPolygon(fill, path);
+                using (var shadow = new SolidBrush(Color.FromArgb(120, _p.RailSurface)))
+                    g.FillPolygon(shadow, new[] { path[0], center, path[4], path[5] });
+                using (var line = new Pen(_p.IsLight ? _p.TextDim : _p.Text, Math.Max(1, WorkbenchPixels(1))))
+                {
+                    g.DrawPolygon(line, path);
+                    g.DrawLines(line, new[] { path[0], center, path[2] });
+                    g.DrawLine(line, center, path[4]);
+                }
+            };
             var expand = Button("\uE700", () => SetNavigationPreference(!NavigationExpanded), false, 38);
             expand.Name = "engineering-navigation-toggle";
             expand.Font = UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular);
@@ -251,7 +273,8 @@ namespace DeskBox.UI
                 int modeWidth = Math.Max(px(narrow ? 116 : 151), _mode.MeasureItemsWidth());
                 expand.SetBounds(px(10), top, px(40), height);
                 brand.Visible = !narrow;
-                int brandWidth = Math.Max(px(108), TextRenderer.MeasureText(brand.Text, brand.Font).Width + px(12));
+                brand.Padding = new Padding(px(35), 0, 0, 0);
+                int brandWidth = TextRenderer.MeasureText(brand.Text, brand.Font).Width + brand.Padding.Left + px(10);
                 brand.SetBounds(expand.Right + gap, top, brandWidth, height);
                 int left = (narrow ? expand.Right : brand.Right) + gap;
                 bool labelFits = width >= px(1090);
@@ -288,8 +311,16 @@ namespace DeskBox.UI
             };
             header.SizeChanged += delegate { layout(); };
 
-            _rail = new Panel { Name = "engineering-navigation", Dock = DockStyle.Left, BackColor = _p.HeaderBg, AutoScroll = true };
-            _railBody = new Panel { Dock = DockStyle.Top, BackColor = _p.HeaderBg, Margin = Padding.Empty };
+            _rail = new Panel { Name = "engineering-navigation", Dock = DockStyle.Left, BackColor = _p.RailSurface, AutoScroll = true };
+            _railBody = new Panel { Dock = DockStyle.Top, BackColor = _p.RailSurface, Margin = Padding.Empty };
+            _railBody.Paint += delegate(object sender, PaintEventArgs e)
+            {
+                if (_railBody.Width < 2 || _railBody.Height < 2 || SystemInformation.HighContrast) return;
+                using (var tint = new LinearGradientBrush(_railBody.ClientRectangle,
+                    UiKit.Mix(_p.RailSurface, _p.CommandFill, .11), _p.RailSurface, 90f))
+                    e.Graphics.FillRectangle(tint, e.ClipRectangle);
+                using (var rim = new Pen(_p.GlassEdge)) e.Graphics.DrawLine(rim, _railBody.Width - 1, 0, _railBody.Width - 1, _railBody.Height);
+            };
             _rail.Controls.Add(_railBody);
             foreach (int i in Enumerable.Range(0, EngineeringNavigation.Modules.GetLength(0)))
             {
@@ -298,7 +329,7 @@ namespace DeskBox.UI
                 string group = EngineeringNavigation.Modules[i, 4];
                 if (group.Length > 0)
                 {
-                    var section = TextLabel(group, 9, true, _p.TextDim);
+                    var section = TextLabel(group, 9, true, _p.RailHint);
                     section.TextAlign = ContentAlignment.MiddleLeft;
                     section.Name = "nav-group-" + id;
                     _navGroups.Add(id, section);
@@ -310,6 +341,7 @@ namespace DeskBox.UI
                 button.TabIndex = i;
                 button.AccessibleName = title;
                 button.Navigation = true;
+                button.BackColor = Color.Transparent;
                 button.ShortNavigationText = EngineeringNavigation.Modules[i, 3];
                 button.Symbol = EngineeringNavigation.Modules[i, 1];
                 button.PreviewKeyDown += delegate(object sender, PreviewKeyDownEventArgs e)
@@ -605,8 +637,11 @@ namespace DeskBox.UI
             Action<Control> apply=null;apply=control=>{var calendar=control as Views.TaskMonthCalendar;if(calendar!=null)calendar.Palette=palette;var workflowGraph=control as Views.WorkflowGraphControl;if(workflowGraph!=null)workflowGraph.ApplyPalette(palette);var validationFlow=control as Views.ValidationFlowControl;if(validationFlow!=null)validationFlow.ApplyPalette(palette);var dataGrid=control as DataGridView;if(dataGrid!=null){dataGrid.BackgroundColor=palette.CardBg;dataGrid.GridColor=palette.Line;dataGrid.DefaultCellStyle.BackColor=palette.CardBg;dataGrid.DefaultCellStyle.ForeColor=palette.Text;dataGrid.DefaultCellStyle.SelectionBackColor=palette.Hover;dataGrid.DefaultCellStyle.SelectionForeColor=palette.Text;dataGrid.ColumnHeadersDefaultCellStyle.BackColor=palette.HeaderBg;dataGrid.ColumnHeadersDefaultCellStyle.ForeColor=palette.TextDim;}var health=control as ReferenceProjectHealth;if(health!=null)health.ApplyPalette(palette);var preview=control as PreviewPanel;if(preview!=null)preview.ApplyPalette(palette);var card=control as ReferenceCard;if(card!=null)card.ApplyPalette(palette);var view=control as Views.ViewBase;if(view!=null)view.ApplyPalette(palette);var button=control as DarkButton;if(button!=null)button.ApplyPalette(palette);var input=control as DarkInput;if(input!=null)input.ApplyPalette(palette);var list=control as DarkList;if(list!=null)list.ApplyPalette(palette);var select=control as DarkSelect;if(select!=null)select.Palette=palette;
                 if(control.BackColor==previous.Bg)control.BackColor=palette.Bg;else if(control.BackColor==previous.HeaderBg)control.BackColor=palette.HeaderBg;else if(control.BackColor==previous.CardBg)control.BackColor=palette.CardBg;else if(control.BackColor==previous.PanelAlt)control.BackColor=palette.PanelAlt;
                 else if (control.BackColor == Color.FromArgb(192, previous.Bg)) control.BackColor = Color.FromArgb(192, palette.Bg);
+                else if (control.BackColor == Color.FromArgb(211, previous.PanelAlt)) control.BackColor = Color.FromArgb(211, palette.PanelAlt);
                 if(control.ForeColor==previous.Text)control.ForeColor=palette.Text;else if(control.ForeColor==previous.TextDim)control.ForeColor=palette.TextDim;else if(control.ForeColor==previous.Accent)control.ForeColor=palette.Accent;
                 foreach(Control child in control.Controls)apply(child);control.Invalidate();};apply(this);
+            _rail.BackColor = _railBody.BackColor = palette.RailSurface;
+            foreach (var heading in _navGroups.Values) heading.ForeColor = palette.RailHint;
         }
         private void DataChanged(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(DataChanged));}catch{}return;}RefreshStatus();Action reload;if(new[]{"home","operations","mission","projects","project-detail","project-context","tasks","incidents","validation","dcs"}.Contains(_current)&&_reload.TryGetValue(_current,out reload))reload();}
         private void CloudChanged(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(CloudChanged));}catch{}return;}RefreshStatus();Action reload;if(_current=="mobile"&&_reload.TryGetValue("mobile",out reload))reload();}

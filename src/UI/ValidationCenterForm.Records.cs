@@ -374,19 +374,24 @@ namespace DeskBox.UI
         {
             var record = SelectedRecord as Evidence;
             if (record == null) return;
-            if (IncidentMediaFile.IsMedia(record) && !IncidentMediaPreview.NeedsCodec(record.FileName))
+            if (IncidentMediaFile.IsMedia(record))
             {
                 var palette = FieldWindowStyle.Colors(this);
-                if (record.Source.Type == IncidentMediaFile.Video)
-                    Run("核对现场视频", token => service.EvidencePath(project, record, token), path =>
+                Action<IncidentMediaPreview> show = viewer =>
+                {
+                    using (viewer)
+                        if (viewer.ShowDialog(this) == DialogResult.Retry && SelectedRecord == record && project.SameScope(activeProject()))
+                            ExportEvidence();
+                };
+                if (record.Source.Type == IncidentMediaFile.Video || IncidentMediaPreview.NeedsCodec(record.FileName))
+                    Run("核对现场影像", token => service.OpenIncidentMedia(project, null, record, token), input =>
                     {
-                        using (var viewer = new IncidentMediaPreview(record.FileName, null, path, palette)) viewer.ShowDialog(this);
+                        using (input) show(new IncidentMediaPreview(record.FileName, null, input, palette));
                     });
                 else
                     Run("读取现场照片", token => IncidentMediaPreview.Photo(service, project, null, record, token), photo =>
                     {
-                        using (photo)
-                        using (var viewer = new IncidentMediaPreview(record.FileName, photo, "", palette)) viewer.ShowDialog(this);
+                        using (photo) show(new IncidentMediaPreview(record.FileName, photo, null, palette));
                     });
                 return;
             }

@@ -2,14 +2,13 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Text;
+using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
 using DeskBox.AppServices;
 using DeskBox.Domain;
 using DeskBox.Engineering;
-using DeskBox.Integration;
+using DeskBox.Native;
 using DeskBox.UI.Views;
 
 namespace DeskBox.UI
@@ -17,14 +16,16 @@ namespace DeskBox.UI
     // Playback stays in a child window. Never shell-execute an attachment or leave a temporary video copy.
     internal sealed class IncidentMediaPreview : Form
     {
-        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-        private static extern int mciSendString(string command, StringBuilder output, int length, IntPtr callback);
-        [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
-        private static extern bool mciGetErrorString(int code, StringBuilder buffer, int length);
-        private readonly string alias = "dbx" + Guid.NewGuid().ToString("N");
         private readonly Panel surface;
-        private readonly Label message;
-        private bool opened;
+        private readonly Label message, guidance;
+        private readonly FlowLayoutPanel transport;
+        private readonly string path;
+        private readonly bool archived;
+        private readonly System.Windows.Forms.Timer check = new System.Windows.Forms.Timer { Interval = 100 };
+        private readonly Stopwatch opening = new Stopwatch();
+        private LocalVideoPlayer player;
+        private bool started;
+        private int Px(int size) { return TiaWorkbenchStyle.Pixels(this, size); }
 
         internal static bool NeedsCodec(string name)
         {
@@ -32,20 +33,10 @@ namespace DeskBox.UI
             return extension == ".heic" || extension == ".heif";
         }
 
-        internal static string PathFor(ValidationService service, ProjectContext project, IncidentMediaFile draft, Evidence record, CancellationToken token)
-        {
-            if (draft == null) return service.EvidencePath(project, record, token);
-            var path = EngineeringFiles.Require(project, Path.Combine(project.Root, draft.Document));
-            if (!project.SameScope(draft.Project) || service.PrepareIncidentMedia(project, path, token).Sha256 != draft.Sha256)
-                throw new IOException("附件已变化，请重新选择。");
-            return path;
-        }
-
         internal static Bitmap Photo(ValidationService service, ProjectContext project, IncidentMediaFile draft, Evidence record,
             CancellationToken token, int maxEdge = 1920)
         {
-            var path = PathFor(service, project, draft, record, token);
-            using (var input = File.OpenRead(path))
+            using (var input = service.OpenIncidentMedia(project, draft, record, token))
             using (var original = Image.FromStream(input, false, false))
             {
                 token.ThrowIfCancellationRequested();
@@ -76,7 +67,7 @@ namespace DeskBox.UI
             }
         }
 
-        internal IncidentMediaPreview(string name, Image image, string videoPath, Palette colors)
+        internal IncidentMediaPreview(string name, Image image, FileStream original, Palette colors, bool canExport = true)
         {
             Name = "incident-media-viewer";
             Text = name;
@@ -84,58 +75,131 @@ namespace DeskBox.UI
             StartPosition = FormStartPosition.CenterParent;
             BackColor = colors.HeaderBg;
             ForeColor = colors.Text;
+            archived = canExport;
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-            ClientSize = new Size(Math.Min(1060, area.Width - 64), Math.Min(720, area.Height - 100));
-            MinimumSize = new Size(420, 315);
+            ClientSize = new Size(Math.Min(Px(940), area.Width - Px(76)), Math.Min(Px(640), area.Height - Px(108)));
+            MinimumSize = new Size(Math.Min(Px(490), area.Width - 16), Math.Min(Px(345), area.Height - 16));
             KeyPreview = true;
             KeyDown += delegate(object sender, KeyEventArgs args) { if (args.KeyCode == Keys.Escape) Close(); };
+
+            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(Px(7)),
+                BackColor = colors.CardBg, WrapContents = true };
+            transport = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty,
+                Visible = false, WrapContents = false };
+            bar.Controls.Add(transport);
+            if (archived)
+                bar.Controls.Add(Command("导出原件", "export", colors, delegate { DialogResult = DialogResult.Retry; Close(); }, true));
+            bar.Controls.Add(Command("返回", "back", colors, Close));
             if (image != null)
             {
                 Controls.Add(new PictureBox { Image = image, Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = name });
+                Controls.Add(bar);
                 return;
             }
-            surface = new Panel { Dock = DockStyle.Fill };
-            message = new Label { Name = "incident-playback-status", AutoSize = true, Padding = new Padding(8), Dock = DockStyle.Bottom,
-                Text = "正在打开本机视频…" };
-            var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(6) };
-            foreach (var action in new[] { new[] { "重播", "play", " from 0" }, new[] { "暂停", "pause", "" }, new[] { "继续", "resume", "" } })
-            {
-                var button = new DarkButton(action[0]) { Palette = colors, Font = Font, Width = TiaWorkbenchStyle.Pixels(this, 78),
-                    Height = TiaWorkbenchStyle.Pixels(this, 34), AccessibleName = action[0] };
-                button.Click += delegate { if (Send(action[1] + " " + alias + action[2])) message.Text = "已请求" + action[0]; };
-                bar.Controls.Add(button);
-            }
+
+            path = original.Name;
+            surface = new Panel { Dock = DockStyle.Fill, BackColor = colors.HeaderBg };
+            guidance = new Label { Name = "incident-media-guidance", Visible = false, TextAlign = ContentAlignment.MiddleCenter,
+                Dock = DockStyle.Fill, BackColor = colors.HeaderBg, UseMnemonic = false, Padding = new Padding(Px(16)),
+                Font = UiKit.CachedFont("Microsoft YaHei UI", 11, FontStyle.Regular) };
+            surface.Controls.Add(guidance);
+            message = new Label { Name = "incident-playback-status", Height = Math.Max(Px(40), Font.Height + Px(16)),
+                TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(Px(12), 0, Px(12), 0), Dock = DockStyle.Bottom,
+                ForeColor = colors.TextDim, Text = "正在打开本机视频…" };
             Controls.Add(surface);
-            Controls.Add(bar);
             Controls.Add(message);
-            surface.Resize += delegate { if (opened && surface.Width > 0 && surface.Height > 0) FitVideo(); };
+            Controls.Add(bar);
+            if (NeedsCodec(name))
+            {
+                Unavailable("HEIF 照片需使用兼容的查看器。", "已核对照片原件");
+                return;
+            }
+            transport.Controls.Add(Command("重播", "restart", colors, () => Transport(() => player.Play(true))));
+            transport.Controls.Add(Command("暂停", "pause", colors, () => Transport(() => player.Pause())));
+            transport.Controls.Add(Command("继续", "resume", colors, () => Transport(() => player.Play(false))));
+            surface.Paint += delegate { if (player != null) player.Repaint(); };
+            surface.Resize += delegate { if (player != null) player.Repaint(); };
+            check.Tick += delegate { CheckState(); };
             Shown += delegate
             {
-                if (videoPath.IndexOf('"') >= 0) throw new InvalidDataException("视频路径无效。");
-                opened = Send("open \"" + videoPath + "\" type MPEGVideo alias " + alias + " parent " + surface.Handle + " style child");
-                bar.Enabled = opened;
-                if (opened && FitVideo() && Send("play " + alias)) message.Text = "本机播放 · Esc 返回";
+                try
+                {
+                    player = new LocalVideoPlayer(path, surface.Handle);
+                    opening.Start();
+                    check.Start();
+                    CheckState();
+                }
+                catch (DllNotFoundException) { Unavailable("此电脑未启用 Windows 媒体组件。", "本机无法解码视频"); }
+                catch (EntryPointNotFoundException) { Unavailable("当前 Windows 媒体组件不兼容。", "本机无法解码视频"); }
+                catch (Exception error) { VideoError(error); }
             };
         }
 
-        private bool FitVideo()
+        private DarkButton Command(string text, string id, Palette colors, Action action, bool primary = false)
         {
-            return Send("put " + alias + " window at 0 0 " + surface.Width + " " + surface.Height);
+            var button = new DarkButton(text) { Name = "incident-viewer-" + id, Palette = colors, Primary = primary,
+                Font = Font, AccessibleName = text, Height = Math.Max(Px(35), Font.Height + Px(10)), BackColor = Color.Transparent,
+                Width = TextRenderer.MeasureText(text, Font).Width + Px(26), Margin = new Padding(Px(3)) };
+            button.Click += delegate { action(); };
+            return button;
         }
 
-        private bool Send(string command)
+        private void Transport(Action action)
         {
-            int code = mciSendString(command, null, 0, IntPtr.Zero);
-            if (code == 0) return true;
-            var reason = new StringBuilder(240);
-            mciGetErrorString(code, reason, reason.Capacity);
-            message.Text = "系统播放器无法完成操作，可导出原件后使用兼容播放器。" + Environment.NewLine + reason;
-            return false;
+            if (player == null) return;
+            try { action(); }
+            catch (Exception error) { VideoError(error); }
+        }
+
+        private void CheckState()
+        {
+            if (player == null) return;
+            try
+            {
+                Size size;
+                var state = player.ReadState(out size);
+                if (state == LocalVideoPlayer.State.Playing || state == LocalVideoPlayer.State.Paused)
+                {
+                    if (size.Width <= 0 || size.Height <= 0) { Unavailable("无法读取视频画面。", "视频解码失败"); return; }
+                    started = true;
+                    transport.Visible = true;
+                    message.Text = (state == LocalVideoPlayer.State.Playing ? "本机播放" : "已暂停") + "  ·  " + size.Width + " × " + size.Height;
+                }
+                else if (started && state == LocalVideoPlayer.State.Stopped) message.Text = "播放结束";
+                else if (state == LocalVideoPlayer.State.Shutdown || (!started && opening.ElapsedMilliseconds >= 8000))
+                    Unavailable("本机播放器未能打开该视频。", "无法启动播放");
+            }
+            catch (Exception error) { VideoError(error); }
+        }
+
+        private void VideoError(Exception error)
+        {
+            Unavailable("Windows 媒体组件无法播放此文件。", "视频解码失败  ·  0x" + error.HResult.ToString("X8"));
+        }
+
+        private void Unavailable(string reason, string status)
+        {
+            ClosePlayer();
+            transport.Visible = false;
+            message.Text = archived ? status + "  ·  可导出原件" : status + "  ·  可继续保存";
+            guidance.Text = reason + "\r\n\r\n" + (archived ? "请选择“导出原件”，用兼容的本机应用打开。"
+                : "可以继续保存附件，也可用本机应用查看项目内原件。");
+            guidance.Visible = true;
+        }
+
+        private void ClosePlayer()
+        {
+            check.Stop();
+            if (player != null) { var closing = player; player = null; closing.Dispose(); }
         }
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && opened) { opened = false; mciSendString("close " + alias, null, 0, IntPtr.Zero); }
+            if (disposing)
+            {
+                ClosePlayer();
+                check.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

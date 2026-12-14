@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -34,14 +35,29 @@ namespace DeskBox.UI
             var grid = new Panel { Dock = DockStyle.Top, BackColor = Color.Transparent };
             scroll.Controls.Add(grid);
             var totalValues = new Label[3];
+            double? progressValue = null;
+            var ring = new Panel { Name = "dashboard-progress-ring", Dock = DockStyle.Right, Visible = false,
+                Width = WorkbenchPixels(58), BackColor = Color.Transparent };
+            ring.Paint += delegate(object sender, PaintEventArgs args)
+            {
+                if (!progressValue.HasValue) return;
+                int side = Math.Min(ring.Width, ring.Height) - WorkbenchPixels(13);
+                if (side < 5) return;
+                var circle = new Rectangle((ring.Width - side) / 2, (ring.Height - side) / 2, side, side);
+                args.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var track = new Pen(_p.Line, WorkbenchPixels(4))) args.Graphics.DrawEllipse(track, circle);
+                using (var color = new LinearGradientBrush(circle, _p.Accent, _p.CommandFill, 35f))
+                using (var arc = new Pen(color, WorkbenchPixels(4)))
+                    args.Graphics.DrawArc(arc, circle, -90, (float)(3.6 * Math.Max(0, Math.Min(100, progressValue.Value))));
+            };
             var totals = new TableLayoutPanel { Name = "dashboard-totals", ColumnCount = 3, RowCount = 1,
-                BackColor = _p.PanelAlt, Margin = Padding.Empty };
+                BackColor = Color.FromArgb(211, _p.PanelAlt), Margin = Padding.Empty };
             totals.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             string[] totalNames = { "到期及近七日待办", "未关闭现场问题", "阶段加权进度" };
             for (int i = 0; i < totalNames.Length; i++)
             {
                 totals.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-                var cell = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty,
+                var cell = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Color.Transparent,
                     Padding = new Padding(WorkbenchPixels(12), 0, 0, 0) };
                 var value = TextLabel("—", 17, true);
                 value.Dock = DockStyle.Left;
@@ -55,6 +71,18 @@ namespace DeskBox.UI
                 caption.Padding = new Padding(WorkbenchPixels(6), 0, 0, 0);
                 cell.Controls.Add(caption);
                 cell.Controls.Add(value);
+                if (i == 2)
+                {
+                    cell.Controls.Add(ring);
+                    Action fitRing = delegate
+                    {
+                        int needed = value.Width + caption.Padding.Horizontal + TextRenderer.MeasureText(caption.Text, caption.Font).Width;
+                        ring.Visible = progressValue.HasValue && cell.ClientSize.Width - cell.Padding.Horizontal >= needed + ring.Width;
+                        ring.Invalidate();
+                    };
+                    cell.Resize += delegate { fitRing(); };
+                    value.TextChanged += delegate { fitRing(); };
+                }
                 totals.Controls.Add(cell, i, 0);
                 totalValues[i] = value;
             }
@@ -148,10 +176,12 @@ namespace DeskBox.UI
                     || (project.StageProgress != null && project.StageProgress.Any(stage => stage.Value > 0)));
                 totalValues[0].Text = scope == null ? "—" : pending.Length.ToString();
                 totalValues[1].Text = scope == null ? "—" : openIssues.Length.ToString();
-                totalValues[2].Text = hasProgress ? ValidationProgress.Display(project) : "—";
+                progressValue = hasProgress ? ValidationProgress.Overall(project) : null;
+                totalValues[2].Text = progressValue.HasValue ? ValidationProgress.Display(project) : "—";
+                ring.Invalidate();
                 progress.Item2.Text = scope == null ? "请在项目中心选择项目或绑定工程目录。"
                     : "阶段 " + ValueOr(scope.Stage) + "   ·   版本 " + ValueOr(scope.Version)
-                       + "\r\n加权进度 " + (hasProgress ? ValidationProgress.Display(project) : "待录入")
+                       + "\r\n加权进度 " + (progressValue.HasValue ? ValidationProgress.Display(project) : "待录入")
                        + "\r\n当前任务 " + ValueOr(DashboardSingleLine(scopedTasks.Where(task => task.Id == scope.CurrentTaskId)
                            .Select(task => task.Title).FirstOrDefault()));
 
@@ -248,13 +278,14 @@ namespace DeskBox.UI
             var heading = TextLabel(title, DesignTokens.BodySm, true);
             heading.TextAlign = ContentAlignment.MiddleLeft;
             heading.Dock = DockStyle.Fill;
-            var header = new Panel { Dock = DockStyle.Top, TabIndex = 0, Height = Math.Max(WorkbenchPixels(34), heading.Font.Height + 6) };
+            var header = new Panel { Dock = DockStyle.Top, TabIndex = 0, BackColor = Color.Transparent, Height = Math.Max(WorkbenchPixels(34), heading.Font.Height + 6) };
             header.Controls.Add(heading);
             DarkButton open = null;
             if (!string.IsNullOrEmpty(action))
             {
                 open = Button(action, () => Navigate(_projects.Context == null ? "projects" : route));
                 open.Name = "dashboard-" + panelName + "-open";
+                open.BackColor = Color.Transparent;
                 open.Font = FontOf(DesignTokens.Caption);
                 open.Dock = DockStyle.Right;
                 header.Controls.Add(open);

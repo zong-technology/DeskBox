@@ -12,6 +12,13 @@ namespace DeskBox.UI
         /// <summary>是否浅色主题（用于半透明底板/描边的明暗选择）</summary>
         public bool IsLight { get; private set; }
 
+        // Both approved workspaces keep navigation on a dark surface, even beside a silver document.
+        internal Color RailSurface { get { return IsLight ? Color.FromArgb(30, 43, 70) : HeaderBg; } }
+        internal Color RailText { get { return IsLight ? Color.FromArgb(244, 248, 255) : Text; } }
+        internal Color RailHint { get { return IsLight ? Color.FromArgb(192, 207, 234) : TextDim; } }
+        internal Color ActiveRail { get { return UiKit.Mix(RailSurface, CommandFill, .34); } }
+        internal Color GlassEdge { get { return UiKit.Mix(Line, CommandFill, IsLight ? .26 : .39); } }
+
         // Separate the primary action from cyan engineering status indicators. Keep custom accents intact.
         internal Color CommandFill
         {

@@ -279,25 +279,22 @@ namespace DeskBox.UI
             var draft = selected as IncidentMediaFile;
             var record = selected as Evidence;
             string name = draft == null ? record.FileName : draft.FileName;
-            if (IncidentMediaPreview.NeedsCodec(name))
+            bool exportRequested = false;
+            bool checkedFile = await RunAsync("正在核对原件…", async (token, progress) =>
             {
-                Report(record == null ? "此格式保留原文件，请使用本机 HEIF 查看器打开项目内原件。" : "请选择“导出原件”，用本机 HEIF 查看器打开照片。");
-                return;
-            }
-            await RunAsync("正在核对原件…", async (token, progress) =>
-            {
-                bool video = (draft == null ? record.Source.Type : draft.Kind) == IncidentMediaFile.Video;
-                using (var photo = video ? null : await Task.Run(() => IncidentMediaPreview.Photo(service, project, draft, record, token), token))
+                bool decodePhoto = (draft == null ? record.Source.Type : draft.Kind) == IncidentMediaFile.Photo && !IncidentMediaPreview.NeedsCodec(name);
+                using (var photo = !decodePhoto ? null : await Task.Run(() => IncidentMediaPreview.Photo(service, project, draft, record, token), token))
+                using (var input = decodePhoto ? null : await Task.Run(() => service.OpenIncidentMedia(project, draft, record, token), token))
                 {
-                    string path = video ? await Task.Run(() => IncidentMediaPreview.PathFor(service, project, draft, record, token), token) : "";
                     token.ThrowIfCancellationRequested();
                     if (IsDisposed || !SameScope()) return;
-                    using (var viewer = new IncidentMediaPreview(name, photo, path, colors))
+                    using (var viewer = new IncidentMediaPreview(name, photo, input, colors, record != null))
                     using (token.Register(() => { if (viewer.IsHandleCreated) viewer.BeginInvoke(new Action(viewer.Close)); }))
-                        viewer.ShowDialog(this);
+                        exportRequested = viewer.ShowDialog(this) == DialogResult.Retry;
                     Report("已核对原件 · " + name);
                 }
             });
+            if (checkedFile && exportRequested && !IsDisposed && CurrentFile == record) await ExportAsync();
         }
 
         private async Task ExportAsync()
