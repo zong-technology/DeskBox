@@ -1,0 +1,156 @@
+import SwiftUI
+import PhotosUI
+import CoreTransferable
+import UniformTypeIdentifiers
+import QuickLook
+
+private struct FieldImport: Transferable {
+    let asset: IncidentMediaLibrary.Asset
+
+    // The system owns a picked URL only for the lifetime of this closure.
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image) { received in
+            FieldImport(asset: try await IncidentMediaLibrary.select(received.file))
+        }
+        FileRepresentation(importedContentType: .movie) { received in
+            FieldImport(asset: try await IncidentMediaLibrary.select(received.file))
+        }
+    }
+}
+
+private struct OriginalExport: UIViewControllerRepresentable, Identifiable {
+    let id = UUID()
+    let url: URL
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+    }
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+}
+
+struct FieldMountain: View {
+    var body: some View {
+        GeometryReader { size in
+            Image("FieldWorkspace").resizable().scaledToFill()
+                .frame(width: size.size.width, height: size.size.height).clipped()
+                .overlay(LinearGradient(colors: [MobileStyle.fieldSurface.opacity(0.96), MobileStyle.fieldSurface.opacity(0.60)],
+                                        startPoint: .leading, endPoint: .trailing))
+        }.accessibilityHidden(true)
+    }
+}
+
+@MainActor struct IncidentMediaPanel: View {
+    @EnvironmentObject private var store: OfflineStore
+    @ObservedObject var session: IncidentEditingSession
+    @Binding var work: Task<Void, Never>?
+    @Binding var error: String
+    @State private var picks = [PhotosPickerItem]()
+    @State private var chooseFiles = false
+    @State private var preview: URL?
+    @State private var export: OriginalExport?
+
+    var body: some View {
+        Section {
+            if session.ready && session.current(in: store) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 24) { importButtons }
+                    VStack(alignment: .leading, spacing: 6) { importButtons }
+                }
+                .buttonStyle(.borderless)
+                .tint(MobileStyle.fieldAccent)
+                .listRowBackground(FieldMountain())
+                ForEach(session.pending + session.archived) { asset in mediaRow(asset) }
+            } else if session.notice.isEmpty {
+                Text("选择本机已有的项目后，可从相册或文件添加原件。")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if !session.notice.isEmpty {
+                Text(session.notice).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        } header: {
+            Text("照片与视频  ·  \(session.archived.count) 已归档  /  \(session.pending.count) 待保存")
+                .fixedSize(horizontal: false, vertical: true)
+        } footer: {
+            Text("影像只保存在这台 iPhone，每份最多 512 MiB。保留照片定位等原始信息。需要传到电脑时，保存后选择「导出原件」。")
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onChange(of: picks) { _, items in
+            guard !items.isEmpty else { return }
+            picks = []
+            perform {
+                try await session.select(count: items.count, store: store) { index in
+                    guard let value = try await items[index].loadTransferable(type: FieldImport.self) else {
+                        throw IncidentMediaLibrary.Failure("系统未能提供所选原件，请检查文件是否可用。")
+                    }
+                    return value.asset
+                }
+            }
+        }
+        .fileImporter(isPresented: $chooseFiles, allowedContentTypes: [.jpeg, .png, .heic, .heif, .mpeg4Movie, .quickTimeMovie, .movie],
+                      allowsMultipleSelection: true) { result in
+            perform {
+                let urls = try result.get()
+                try await session.select(count: urls.count, store: store) { index in
+                    let url = urls[index]
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    return try await IncidentMediaLibrary.select(url)
+                }
+            }
+        }
+        .quickLookPreview($preview)
+        .sheet(item: $export) { picker in picker }
+    }
+
+    @ViewBuilder private var importButtons: some View {
+        PhotosPicker(selection: $picks, selectionBehavior: .ordered, matching: .any(of: [.images, .videos]),
+                     preferredItemEncoding: .current) {
+            Label("从相册选择", systemImage: "photo.on.rectangle.angled").fixedSize().frame(minHeight: 44)
+        }.accessibilityIdentifier("incident.photo-library")
+        Button { chooseFiles = true } label: {
+            Label("从文件添加", systemImage: "folder.badge.plus").fixedSize().frame(minHeight: 44)
+        }.accessibilityIdentifier("incident.files")
+    }
+
+    private func mediaRow(_ asset: IncidentMediaLibrary.Asset) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                Text(asset.name).font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: asset.video ? "film" : "photo").foregroundStyle(MobileStyle.fieldAccent)
+            }
+            Text("\(asset.pending ? "待保存" : "本机已归档") · \(asset.video ? "视频" : "照片") · \(ByteCountFormatter.string(fromByteCount: asset.bytes, countStyle: .file))")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 26) { rowActions(asset) }
+                VStack(alignment: .leading) { rowActions(asset) }
+            }.buttonStyle(.borderless)
+        }.listRowBackground(MobileStyle.fieldSurface)
+    }
+
+    @ViewBuilder private func rowActions(_ asset: IncidentMediaLibrary.Asset) -> some View {
+        Button(asset.video ? "查看视频" : "查看照片") {
+            perform { preview = try await session.preview(asset, in: store) }
+        }
+        .accessibilityIdentifier(asset.video ? "incident.view-video" : "incident.view-photo")
+        .fixedSize().frame(minHeight: 44)
+        if asset.pending {
+            Button("移除待存") { session.discard(asset) }
+                .accessibilityIdentifier("incident.discard").fixedSize().frame(minHeight: 44)
+        } else {
+            Button("导出原件") {
+                perform { export = OriginalExport(url: try await session.preview(asset, in: store)) }
+            }
+            .accessibilityIdentifier("incident.export").fixedSize().frame(minHeight: 44)
+        }
+    }
+
+    private func perform(_ operation: @escaping () async throws -> Void) {
+        guard work == nil else { return }
+        work = Task { @MainActor in
+            defer { work = nil }
+            do { try await operation() }
+            catch is CancellationError {}
+            catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        }
+    }
+}

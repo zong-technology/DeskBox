@@ -20,21 +20,21 @@ struct IncidentView: View {
                         ForEach(Incident.states, id: \.self) { value in Text(Incident(status: value).stateLabel).tag(value) }
                     }
                     Text("\(store.incidents.count)项现场事件 · 待上传\(store.pending.filter { $0.entityType == "incident" }.count)项").font(.caption).foregroundStyle(.secondary)
-                }
+                }.listRowBackground(FieldMountain())
                 Section("调查与处理记录") {
                     if visible.isEmpty { ContentUnavailableView("暂无匹配事件", systemImage: "checkmark.shield", description: Text("记录现场现象、设备位号、根因和措施，并与电脑同步。")) }
                     ForEach(visible) { item in
                         Button { editing = item } label: {
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack { Label(item.severity, systemImage: "exclamationmark.triangle.fill").foregroundStyle(item.severity == "S1" ? .red : .orange); Spacer(); Text(item.stateLabel).foregroundStyle(.cyan) }.font(.caption.bold())
-                                Text(item.description).foregroundStyle(.primary).lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                                Text(item.description).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                                 Text(projectName(item.projectId) + (item.equipment.isEmpty ? "" : " · " + item.equipment)).font(.caption).foregroundStyle(.secondary)
                                 HStack { Text(item.owner.isEmpty ? "未指定负责人" : item.owner); Spacer(); Text(Date(timeIntervalSince1970: Double(item.updatedAt) / 1000), style: .date) }.font(.caption).foregroundStyle(.secondary)
                             }.padding(.vertical, 6)
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("incident.record." + item.id)
                     }
                 }
-            }.workspacePage().scrollDismissesKeyboard(.interactively).navigationTitle("现场事件")
+            }.workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively).navigationTitle("现场事件")
             .searchable(text: $query, prompt: "搜索项目、设备、现象或负责人")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { editing = Incident() } label: { Label("新建事件", systemImage: "plus") } } }
             .sheet(item: $editing) { item in IncidentEditor(incident: item, isNew: !store.incidents.contains(where: { $0.id == item.id })) }
@@ -42,42 +42,103 @@ struct IncidentView: View {
     }
 }
 
-struct IncidentEditor: View {
-    @EnvironmentObject var store: OfflineStore
+@MainActor struct IncidentEditor: View {
+    @EnvironmentObject private var store: OfflineStore
     @Environment(\.dismiss) private var dismiss
-    @State private var incident: Incident
+    @StateObject private var session: IncidentEditingSession
     @State private var error = ""
-    @State private var expectedUpdatedAt: Int64?
-    init(incident: Incident, isNew: Bool = false) { _incident = State(initialValue: incident); _expectedUpdatedAt = State(initialValue: isNew ? nil : incident.updatedAt) }
+    @State private var confirmDiscard = false
+    @State private var work: Task<Void, Never>?
+
+    init(incident: Incident, isNew: Bool = false) {
+        _session = StateObject(wrappedValue: IncidentEditingSession(incident, isNew: isNew))
+    }
+
     var body: some View {
         NavigationStack {
             Form {
                 Section("工程上下文") {
-                    Picker("关联项目", selection: $incident.projectId) {
+                    Picker("关联项目", selection: $session.draft.projectId) {
                         Text("未关联项目").tag("")
-                        if !incident.projectId.isEmpty && !store.projects.contains(where: { $0.id == incident.projectId }) { Text("原项目（待同步）").tag(incident.projectId) }
+                        if !session.draft.projectId.isEmpty && !store.projects.contains(where: { $0.id == session.draft.projectId }) {
+                            Text("原项目（待同步）").tag(session.draft.projectId)
+                        }
                         ForEach(store.projects) { Text($0.name).tag($0.id) }
-                    }
-                    TextField("设备名称 / 位号，例如 PT-101", text: $incident.equipment)
-                    TextField("负责人", text: $incident.owner)
-                    DatePicker("发生时间", selection: Binding(get: { Date(timeIntervalSince1970: Double(incident.occurredAt) / 1000) }, set: { incident.occurredAt = Int64($0.timeIntervalSince1970 * 1000) }))
+                    }.disabled(session.locksProject)
+                    TextField("设备名称 / 位号，例如 PT-101", text: $session.draft.equipment, axis: .vertical)
+                    TextField("负责人", text: $session.draft.owner, axis: .vertical)
+                    DatePicker("发生时间", selection: Binding(
+                        get: { Date(timeIntervalSince1970: Double(session.draft.occurredAt) / 1000) },
+                        set: { session.draft.occurredAt = Int64($0.timeIntervalSince1970 * 1000) }))
                 }
                 Section("现场调查") {
-                    Picker("严重程度", selection: $incident.severity) { ForEach(["S1", "S2", "S3", "S4"], id: \.self) { Text($0) } }
-                    Picker("处理状态", selection: $incident.status) { ForEach(Incident.states, id: \.self) { value in Text(Incident(status: value).stateLabel).tag(value) } }
-                    TextField("现象描述", text: $incident.description, axis: .vertical).lineLimit(4...10)
-                    TextField("调查结果 / 根因", text: $incident.cause, axis: .vertical).lineLimit(3...8)
-                    TextField("处理措施（解决或关闭前必填）", text: $incident.solution, axis: .vertical).lineLimit(3...8)
+                    TextField("现象描述", text: $session.draft.description, axis: .vertical).lineLimit(3...10)
+                    Picker("严重程度", selection: $session.draft.severity) {
+                        ForEach(["S1", "S2", "S3", "S4"], id: \.self) { Text($0) }
+                    }
+                    Picker("处理状态", selection: $session.draft.status) {
+                        ForEach(Incident.states, id: \.self) { value in Text(Incident(status: value).stateLabel).tag(value) }
+                    }
                 }
-                if !error.isEmpty { Section { Text(error).foregroundStyle(.red) } }
-                Section { Text("保存在本机并自动同步。编辑期间收到另一端更新时，会阻止覆盖并提示重新查看。").font(.caption).foregroundStyle(.secondary) }
-            }.workspacePage().scrollDismissesKeyboard(.interactively).navigationTitle("事件详情")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("保存") {
-                    if let message = store.updateIncident(incident, expectedUpdatedAt: expectedUpdatedAt) { error = message } else { dismiss() }
-                } }
+                if session.current(in: store) {
+                    IncidentMediaPanel(session: session, work: $work, error: $error)
+                } else {
+                    Text("这条记录已更新或无法读取。请保留所需文字后重新打开。").foregroundStyle(.orange)
+                }
+                Section("调查与处理") {
+                    TextField("调查结果 / 根因", text: $session.draft.cause, axis: .vertical).lineLimit(3...8)
+                    TextField("处理措施（解决或关闭前必填）", text: $session.draft.solution, axis: .vertical).lineLimit(3...8)
+                }
+                Section {
+                    Text("事件文字按当前设置同步。收到另一端更新时会阻止覆盖，影像不会随文字上传。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
+            .disabled(work != nil)
+            .workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively)
+            .navigationTitle("事件详情")
+            .safeAreaInset(edge: .bottom) {
+                if !session.progress.isEmpty {
+                    HStack { ProgressView(); Text(session.progress).fixedSize(horizontal: false, vertical: true) }
+                        .font(.callout).padding().frame(maxWidth: .infinity).background(.regularMaterial)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(work == nil ? "取消" : "取消操作") {
+                        if let work { work.cancel() }
+                        else if session.dirty { confirmDiscard = true }
+                        else { dismiss() }
+                    }.accessibilityIdentifier("incident.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }
+                        .disabled(work != nil || !session.current(in: store)).accessibilityIdentifier("incident.save")
+                }
+            }
+            .onAppear { session.load(store) }
+            .onChange(of: session.draft.projectId) { _, _ in session.load(store) }
+            .onChange(of: store.projects.map(\.id)) { _, _ in session.load(store) }
+            .interactiveDismissDisabled(session.dirty || work != nil)
+            .confirmationDialog("放弃未保存的修改和待存影像？", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("放弃修改", role: .destructive) { dismiss() }
+                Button("继续编辑", role: .cancel) {}
+            }
+            .alert("现场事件", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
+                Button("知道了") { error = "" }
+            } message: { Text(error) }
+        }
+    }
+
+    private func save() {
+        guard work == nil else { return }
+        work = Task { @MainActor in
+            defer { work = nil }
+            do {
+                try await session.save(in: store)
+                dismiss()
+            } catch is CancellationError {}
+            catch { self.error = error.localizedDescription }
         }
     }
 }

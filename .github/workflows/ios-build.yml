@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Verify local incident photos and videos
+        run: bash tools/check-incident-media.sh
       - name: Build native SwiftUI application
         run: |
           xcodebuild -version
