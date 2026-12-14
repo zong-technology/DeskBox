@@ -68,10 +68,11 @@ namespace DeskBox.UI
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            // Keep the native scroll style stable. Changing ScrollBars inside a resize recreates
+            // the edit handle during layout and can prevent the modal form from opening.
             status = new TextBox { Name = "incident-editor-status", AccessibleName = "保存与附件状态", ReadOnly = true,
                 BorderStyle = BorderStyle.None, Multiline = true, ScrollBars = ScrollBars.Vertical, ForeColor = colors.TextDim,
                 Dock = DockStyle.Fill, BackColor = footer.BackColor, WordWrap = true };
-            status.SizeChanged += delegate { FitStatus(); };
             save = Command("保存事件", "incident-save", true);
             save.Click += async delegate { await SaveAsync(); };
             back = Command("返回", "incident-back");
@@ -257,18 +258,9 @@ namespace DeskBox.UI
             return project == null ? active == null : project.SameScope(active);
         }
 
-        private void FitStatus()
-        {
-            if (!status.IsHandleCreated || status.ClientSize.Width < 1 || status.ClientSize.Height < 1) return;
-            // Ask the native edit control where a long filename actually wrapped after resizing.
-            int lines = status.GetLineFromCharIndex(Math.Max(0, status.TextLength - 1)) + 1;
-            status.ScrollBars = lines * status.Font.Height > status.ClientSize.Height ? ScrollBars.Vertical : ScrollBars.None;
-        }
-
         private void Report(string message, bool error = false)
         {
             status.Text = message;
-            FitStatus();
             status.ForeColor = error ? TiaWorkbenchStyle.Error(colors) : colors.TextDim;
             status.SelectionStart = 0;
             status.ScrollToCaret();
