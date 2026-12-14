@@ -12,12 +12,13 @@ namespace DeskBox.Native
         private IMediaPlayer player;
         private long duration;
 
-        // MFP_POSITIONTYPE_100NS is GUID_NULL. MFPlay uses a VT_I8 PROPVARIANT
-        // for this format, in the same units as TimeSpan.Ticks.
+        // MFP_POSITIONTYPE_100NS is GUID_NULL. The clock is in TimeSpan ticks.
+        // MFPlay returns an unsigned duration (uhVal), but seeks with a signed position (hVal).
         [StructLayout(LayoutKind.Explicit, Size = 24)]
         private struct MediaTime
         {
             [FieldOffset(0)] internal ushort Type;
+            [FieldOffset(8)] internal ulong Duration;
             [FieldOffset(8)] internal long Ticks;
         }
 
@@ -67,10 +68,12 @@ namespace DeskBox.Native
             MediaTime time;
             if (duration == 0)
             {
-                if (player.GetDuration(ref units, out time) < 0 || time.Type != 20 || time.Ticks <= 0) return false;
-                duration = time.Ticks;
+                if (player.GetDuration(ref units, out time) < 0 || time.Type != (ushort)VarEnum.VT_UI8 ||
+                    time.Duration == 0 || time.Duration > long.MaxValue) return false;
+                duration = (long)time.Duration;
             }
-            if (player.GetPosition(ref units, out time) < 0 || time.Type != 20 || time.Ticks < 0) return false;
+            if (player.GetPosition(ref units, out time) < 0 || time.Type != (ushort)VarEnum.VT_I8 || time.Ticks < 0)
+                return false;
             elapsed = TimeSpan.FromTicks(Math.Min(duration, time.Ticks));
             length = TimeSpan.FromTicks(duration);
             return true;
@@ -80,7 +83,7 @@ namespace DeskBox.Native
         {
             if (duration <= 0 || fraction < 0 || fraction > 1 || double.IsNaN(fraction)) return false;
             Guid units = Guid.Empty;
-            var value = new MediaTime { Type = 20, Ticks = (long)(fraction * (duration - 1)) };
+            var value = new MediaTime { Type = (ushort)VarEnum.VT_I8, Ticks = (long)(fraction * (duration - 1)) };
             return player.SetPosition(ref units, ref value) >= 0;
         }
 

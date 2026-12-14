@@ -2722,6 +2722,7 @@ public static class V5ContextAcceptance
                     var seek = (TrackBar)Find(viewer, "incident-viewer-position");
                     var pause = Find(viewer, "incident-viewer-pause");
                     var resume = Find(viewer, "incident-viewer-resume");
+                    Console.WriteLine("Incident timeline: " + report.Text + " / visible " + seek.Visible + " / position " + seek.Value);
                     WaitFor(() => seek.Visible && seek.Value > 0 && report.Text.Contains("00:06"), "read the actual media clock", true);
                     Press(pause, Keys.Enter);
                     WaitFor(() => report.Text.StartsWith("已暂停"), "pause the video", true);
@@ -2731,6 +2732,7 @@ public static class V5ContextAcceptance
                     int previousTime = seek.Value;
                     seek.Focus();
                     for (int jump = 0; jump < 4; jump++) Press(seek, Keys.PageDown);
+                    Console.WriteLine("Incident seek: " + initial + " / requested " + previousTime + " -> " + seek.Value);
                     WaitFor(() => report.Text.StartsWith("已暂停") && report.Text != initial && seek.Value > previousTime + 150,
                         "keyboard seek updates the decoded position while paused", true);
                     int position = seek.Value;
