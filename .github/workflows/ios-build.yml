@@ -2,6 +2,10 @@ name: DeskBox iOS simulator build
 on:
   workflow_dispatch:
     inputs:
+      verify_incidents:
+        description: '在两台一次性 iPhone 模拟器中操作现场事件与系统照片选择器'
+        type: boolean
+        default: false
       runner:
         description: 'github-hosted 使用 GitHub 标准云端构建机；self-hosted 需事先登记专用测试机'
         type: choice
@@ -21,6 +25,7 @@ jobs:
       - name: Verify local incident photos and videos
         run: bash tools/check-incident-media.sh
       - name: Build native SwiftUI application
+        if: ${{ !inputs.verify_incidents }}
         run: |
           xcodebuild -version
           xcodebuild -project mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj \
@@ -28,12 +33,26 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/deskbox-ios" CODE_SIGNING_ALLOWED=NO build
       - name: Package simulator application
+        if: ${{ !inputs.verify_incidents }}
         run: |
           ditto -c -k --sequesterRsrc --keepParent \
             "$RUNNER_TEMP/deskbox-ios/Build/Products/Debug-iphonesimulator/DeskBoxMobile.app" \
             "$RUNNER_TEMP/DeskBoxMobile-simulator.zip"
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.verify_incidents }}
         with:
           name: DeskBoxMobile-simulator-not-iphone
           path: ${{ runner.temp }}/DeskBoxMobile-simulator.zip
+          retention-days: 7
+      - name: Exercise incident media on disposable iPhone simulators
+        if: inputs.verify_incidents
+        run: bash tools/ios-hologram-smoke.sh "$RUNNER_TEMP/incident-qa" --incidents
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.verify_incidents
+        with:
+          name: DeskBoxMobile-Incident-Media
+          path: |
+            ${{ runner.temp }}/incident-qa/*-flows.log
+            ${{ runner.temp }}/incident-qa/*-screens/
+          if-no-files-found: warn
           retention-days: 7

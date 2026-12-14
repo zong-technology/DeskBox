@@ -2,6 +2,102 @@ import XCTest
 
 final class MobileFlowTests: XCTestCase {
     override func setUpWithError() throws { continueAfterFailure = false }
+    func testIncidentMediaFromPhotos() throws {
+        #if targetEnvironment(simulator)
+        let env = ProcessInfo.processInfo.environment
+        guard let marker = env["DESKBOX_INCIDENT_QA"], !marker.isEmpty, marker == env["SIMULATOR_UDID"] else {
+            throw XCTSkip("This test requires an isolated DeskBox simulator with synthetic photos.")
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["--hologram-preview", "incidents", "-AppleLanguages", "(en)"]
+        app.launch()
+        func capture(_ name: String) {
+            let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            image.name = "incident-" + name
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        func reach(_ key: String, scroll: Bool = true) -> XCUIElement {
+            let control = app.buttons[key].firstMatch
+            if scroll {
+                for _ in 0..<5 {
+                    if control.exists && control.isHittable { break }
+                    if control.exists && control.frame.minY < app.frame.minY + 100 { app.swipeDown() }
+                    else { app.swipeUp() }
+                }
+            }
+            if !control.waitForExistence(timeout: 5) || !control.isHittable {
+                capture("missing-" + key)
+                print("Control not reachable: " + key + "\n" + app.debugDescription)
+                XCTFail("Expected reachable control " + key)
+            }
+            return control
+        }
+        guard app.buttons["incident.record.qa-incident"].waitForExistence(timeout: 10) else {
+            print(app.debugDescription)
+            return XCTFail("Missing isolated incident")
+        }
+        app.buttons["incident.record.qa-incident"].tap()
+        capture("editing")
+        reach("incident.photo-library").tap()
+        func pick(_ pattern: String, _ name: String) {
+            let cell = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] %@", pattern)).firstMatch
+            if !cell.waitForExistence(timeout: 12) {
+                capture("picker")
+                print("Picker tree\n" + app.debugDescription)
+                XCTFail("Missing synthetic " + name)
+                return
+            }
+            cell.tap()
+        }
+        pick("(Photo|照片|图片|Screenshot|屏幕快照)[,， ].*", "photo")
+        pick("(Video|视频)[,， ].*", "video")
+        let addButton = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(Add|添加|完成|Done)(.*)")).firstMatch
+        if !addButton.waitForExistence(timeout: 4) { print(app.debugDescription) }
+        XCTAssertTrue(addButton.exists)
+        addButton.tap()
+        let pending = app.buttons["incident.discard"].firstMatch
+        if !pending.waitForExistence(timeout: 10) {
+            capture("after-picker")
+            print(app.debugDescription)
+        }
+        XCTAssertTrue(pending.exists)
+        _ = reach("incident.view-photo")
+        _ = reach("incident.view-video")
+        capture("pending")
+        reach("incident.save", scroll: false).tap()
+        XCTAssertTrue(app.buttons["incident.record.qa-incident"].waitForExistence(timeout: 8))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["incident.record.qa-incident"].waitForExistence(timeout: 10))
+        app.buttons["incident.record.qa-incident"].tap()
+        _ = reach("incident.export")
+        XCTAssertFalse(app.buttons["incident.discard"].firstMatch.exists)
+        capture("archived")
+        for kind in ["video", "photo"] {
+            reach("incident.view-" + kind).tap()
+            let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "完成", "Close", "关闭"])).firstMatch
+            if !done.waitForExistence(timeout: 7) {
+                capture(kind + "-viewer")
+                print(app.debugDescription)
+            }
+            XCTAssertTrue(done.exists)
+            capture(kind)
+            done.tap()
+        }
+        reach("incident.export").tap()
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
+        capture("export")
+        cancel.tap()
+        XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 5))
+        print("PASS native incident photo and video round trip")
+        #else
+        throw XCTSkip("Simulator-only test.")
+        #endif
+    }
+
+
     func testKeyboardAndHologramRoundTrip() {
         let app = XCUIApplication(); app.launchArguments = ["--hologram-preview", "ai-keyboard", "--qa-keyboard"]; app.launch()
         let field = app.descendants(matching: .any)["ai.composer"].firstMatch

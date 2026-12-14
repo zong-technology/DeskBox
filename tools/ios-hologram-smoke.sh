@@ -2,6 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?Output directory required}"
+MODE="${2:-all}"
 mkdir -p "$OUT"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/deskbox-simulator.XXXXXX")"
 xcodebuild -project "$ROOT/mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj" \
@@ -36,6 +37,22 @@ for label in main small; do
   xcrun simctl bootstatus "$device" -b
   xcrun simctl status_bar "$device" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState charged --batteryLevel 100
   xcrun simctl install "$device" "$APP"
+  if [ "$MODE" = "--incidents" ]; then
+    # Only a newly created, disposable simulator gets synthetic camera files.
+    xcrun simctl addmedia "$device" "$ROOT/assets/engineering-factory.png" "$ROOT/tools/fixtures/incident-test.mp4"
+    xcrun simctl spawn "$device" launchctl setenv DESKBOX_INCIDENT_QA "$device"
+    status=0
+    xcodebuild -project "$ROOT/mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj" -scheme DeskBoxMobile -configuration Debug \
+      -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$WORK/derived" \
+      -only-testing:DeskBoxMobileUITests/MobileFlowTests/testIncidentMediaFromPhotos -parallel-testing-enabled NO \
+      -resultBundlePath "$OUT/$label-flows.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/$label-flows.log" 2>&1 || status=$?
+    xcrun xcresulttool export attachments --path "$OUT/$label-flows.xcresult" --output-path "$OUT/$label-screens" || true
+    tail -90 "$OUT/$label-flows.log"
+    if [ "$status" -ne 0 ]; then exit "$status"; fi
+    grep -q 'PASS native incident photo and video round trip' "$OUT/$label-flows.log"
+    xcrun simctl shutdown "$device"
+    continue
+  fi
   xcodebuild -project "$ROOT/mobile/DeskBoxMobile/DeskBoxMobile.xcodeproj" -scheme DeskBoxMobile -configuration Debug \
     -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$WORK/derived" \
     -parallel-testing-enabled NO -resultBundlePath "$OUT/$label-flows.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/$label-flows.log" 2>&1 || { tail -100 "$OUT/$label-flows.log"; exit 1; }
