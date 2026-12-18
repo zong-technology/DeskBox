@@ -81,7 +81,7 @@ namespace DeskBox.UI
             picture.Controls.Add(previewHint);
             information = new TextBox { Name = "incident-media-information", AccessibleName = "附件详情", ForeColor = colors.TextDim,
                 BackColor = colors.CardBg, BorderStyle = BorderStyle.None, Dock = DockStyle.Bottom, Multiline = true,
-                ReadOnly = true, WordWrap = true, ScrollBars = ScrollBars.Vertical, Height = Font.Height * 3 + Px(9) };
+                ReadOnly = true, WordWrap = true, ScrollBars = ScrollBars.Vertical, Font = Font, Height = lineHeight * 4 };
             var preview = new Panel { Dock = DockStyle.Bottom, Padding = new Padding(0, Px(7), 0, Px(7)) };
             preview.Controls.Add(picture);
             files.Paint += delegate(object sender, PaintEventArgs args)
@@ -251,8 +251,11 @@ namespace DeskBox.UI
             string name = draft == null ? record.FileName : draft.FileName;
             string kind = draft == null ? record.Source.Type : draft.Kind;
             long bytes = draft == null ? record.Size : draft.Size;
-            information.Text = name + "  ·  " + (bytes / 1048576.0).ToString("0.##") + " MiB  ·  " + bytes.ToString("N0") + " 字节\r\n"
-                + (draft != null ? "项目文件 · " + draft.Document : "归档原件 · SHA-256  " + record.Sha256);
+            // The grid already displays the full, wrapped file name. Reserve this
+            // pane for the source path or the complete, copyable archive digest.
+            string size = (bytes / 1048576.0).ToString("0.##") + " MiB  ·  " + bytes.ToString("N0") + " 字节";
+            information.Text = draft != null ? "项目文件  ·  " + size + "\r\n" + draft.Document
+                : "归档原件  ·  " + size + "\r\nSHA-256\r\n" + record.Sha256;
             if (kind == IncidentMediaFile.Video || IncidentMediaPreview.NeedsCodec(name))
             {
                 previewHint.Text = kind == IncidentMediaFile.Video ? "视频  ·  选择“查看”播放" :

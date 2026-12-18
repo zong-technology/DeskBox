@@ -2541,6 +2541,25 @@ public static class V5ContextAcceptance
             other.Bounds.IntersectsWith(button.Bounds))), "incident actions do not overlap");
     }
 
+    private static void CheckWideIncidentFields(Form dialog, string lastValue)
+    {
+        var fields = Find(dialog, "incident-fields");
+        var area = fields.RectangleToScreen(fields.ClientRectangle);
+        Check(new[] { "project", "description", "cause", "solution" }.All(id =>
+        {
+            var input = Find(dialog, "incident-" + id);
+            return input.Visible && area.Contains(input.RectangleToScreen(input.ClientRectangle));
+        }), "the wide editor shows the full project, description, investigation and solution inputs together");
+        var information = (TextBox)Find(dialog, "incident-media-information");
+        int line = information.GetPositionFromCharIndex(information.GetFirstCharIndexFromLine(1)).Y;
+        var last = information.GetPositionFromCharIndex(information.TextLength - 1);
+        Check(information.Visible && information.Text.EndsWith(lastValue) && line > 0 &&
+            information.ClientSize.Height == 4 * line && last.Y + line <= information.ClientSize.Height &&
+            information.GetPositionFromCharIndex(0).Y == 0,
+            "attachment metadata fits whole lines through the last source or SHA-256 character: " +
+            information.ClientSize.Height + " px, line " + line + ", last " + last.Y);
+    }
+
     private static void VerifyMediaUi(MainForm main, ReferenceWorkspace workspace, ProjectContext project, string output, uint dpi)
     {
         main.SwitchView("incidents");
@@ -2590,6 +2609,7 @@ public static class V5ContextAcceptance
                 WaitFor(() => photo.Image != null, "pending photo is visible", true);
                 Check(sync.Incidents.Count == original, "staging and preview do not persist incomplete events");
                 CheckMediaCommands(dialog);
+                CheckWideIncidentFields(dialog, Path.GetFileName(shot));
                 CaptureWindow(dialog, Path.Combine(output, "incident-edit-wide-dpi" + dpi + ".png"));
                 var wide = dialog.Size;
                 var rejected = Path.Combine(project.Root, "错误样本-" + new string('长', 72) + ".mp4");
@@ -2721,6 +2741,7 @@ public static class V5ContextAcceptance
             var rowPhoto = grid.Rows.Cast<DataGridViewRow>().Single(row => ((Evidence)row.Tag).Source.Type == IncidentMediaFile.Photo);
             grid.CurrentCell = rowPhoto.Cells[1];
             WaitFor(() => photo.Image != null, "archived photo decoded from verified bytes", true);
+            CheckWideIncidentFields(dialog, ((Evidence)rowPhoto.Tag).Sha256);
             CaptureWindow(dialog, Path.Combine(output, "incident-archive-dpi" + dpi + ".png"));
             var open = Find(dialog, "incident-media-open");
             UseDialog(open, "incident-media-viewer", viewer =>

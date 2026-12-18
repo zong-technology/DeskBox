@@ -30,6 +30,7 @@ namespace DeskBox.UI
         private readonly Panel content, fields, media, switches;
         private readonly DarkButton editTab, mediaTab, save, back;
         private readonly TextBox status;
+        private readonly int lineHeight;
         private readonly System.Windows.Forms.Timer scopeTimer = new System.Windows.Forms.Timer { Interval = 300 };
         private CancellationTokenSource work;
         private bool showMedia, saved, closingForScope, arranging;
@@ -76,7 +77,7 @@ namespace DeskBox.UI
                 BackColor = footer.BackColor, WordWrap = true };
             // Measure the actual edit font before parenting. The default control font and
             // the table's margins can otherwise leave part of the last line visible at high DPI.
-            int lineHeight = TextRenderer.MeasureText("国", status.Font, Size.Empty,
+            lineHeight = TextRenderer.MeasureText("国", status.Font, Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
             status.Height = lineHeight * 3;
             save = Command("保存事件", "incident-save", true);
@@ -131,8 +132,7 @@ namespace DeskBox.UI
             {
                 var fixedProject = Entry("project", project.Name, true);
                 fixedProject.ReadOnly = true;
-                fixedProject.Height = Font.Height * 2 + Px(7);
-                fixedProject.ScrollBars = ScrollBars.Vertical;
+                fixedProject.Height = InputHeight(2);
                 AddField(editor, 0, 0, 2, "关联项目", fixedProject);
             }
             AddField(editor, 1, 0, 1, "设备 / 位号", equipment);
@@ -208,6 +208,12 @@ namespace DeskBox.UI
                 ForeColor = colors.Text, BackColor = colors.PanelAlt, AcceptsReturn = multi, MaxLength = 0 };
         }
 
+        private int InputHeight(int lines)
+        {
+            // The bordered edit also has a pixel of inset above and below its text.
+            return lines * lineHeight + 2 * (SystemInformation.BorderSize.Height + 1);
+        }
+
         private void AddField(TableLayoutPanel form, int row, int column, int span, string label, Control input)
         {
             var title = new Label { Text = label, ForeColor = colors.TextDim, AutoSize = true, UseMnemonic = false,
@@ -215,7 +221,6 @@ namespace DeskBox.UI
             input.AccessibleName = label;
             input.Margin = new Padding(Px(5), 0, Px(5), Px(6));
             input.Dock = DockStyle.Top;
-            if (row >= 3) input.Height = Math.Max(Px(row == 3 ? 93 : 68), Font.Height * 3 + Px(9));
             form.Controls.Add(title, column, row * 2);
             form.Controls.Add(input, column, row * 2 + 1);
             form.SetColumnSpan(title, span);
@@ -252,6 +257,11 @@ namespace DeskBox.UI
                 media.Visible = !compact || showMedia;
                 var area = Rectangle.Inflate(content.ClientRectangle, -gap, -gap);
                 int left = compact ? area.Width : (area.Width - gap) / 2;
+                // Keep all three narrative fields in view on shorter desktops. The
+                // controls keep their values, selection and independent scrolling.
+                bool shortWindow = area.Height < Px(488);
+                description.Height = InputHeight(shortWindow ? 3 : 5);
+                cause.Height = solution.Height = InputHeight(shortWindow ? 2 : 3);
                 fields.SetBounds(gap, gap, left, area.Height);
                 media.SetBounds(compact ? gap : left + gap * 2, gap, compact ? area.Width : area.Width - gap - left, area.Height);
             }
