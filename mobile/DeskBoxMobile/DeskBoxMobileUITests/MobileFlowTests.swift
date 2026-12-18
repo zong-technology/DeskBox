@@ -161,10 +161,18 @@ final class MobileFlowTests: XCTestCase {
             _ = reach("incident.export")
         }
         reach("incident.export").tap()
-        // iOS 26 opens at the local destination and has a Back button, not Cancel.
-        // Require the device-local provider on the disposable QA device before saving.
+        // On a cold launch Files can show Locations, even during export. Only
+        // the local provider on this disposable QA device is an allowed destination.
         let local = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS %@",
                                                "Source: com.apple.FileProvider.LocalStorage")).firstMatch
+        func enterDeviceStorage() {
+            if local.waitForExistence(timeout: 5) { return }
+            let onDevice = app.cells.matching(NSPredicate(
+                format: "identifier == %@ OR label IN %@", "DOC.sidebar.item.On My iPhone",
+                ["On My iPhone", "我的 iPhone"])).firstMatch
+            if onDevice.waitForExistence(timeout: 15), onDevice.isHittable, !local.exists { onDevice.tap() }
+        }
+        enterDeviceStorage()
         let saveCopy = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
                                           ["Save", "存储", "保存"], "incident.save")).firstMatch
         guard local.waitForExistence(timeout: 25), saveCopy.waitForExistence(timeout: 10) else {
@@ -181,11 +189,7 @@ final class MobileFlowTests: XCTestCase {
         // appear there. Browse explicitly to the same device-local provider.
         let browse = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["Browse", "浏览"])).firstMatch
         if browse.waitForExistence(timeout: 20), !local.exists { browse.tap() }
-        if !local.waitForExistence(timeout: 4) {
-            let onDevice = app.descendants(matching: .any).matching(NSPredicate(
-                format: "label IN %@", ["On My iPhone", "我的 iPhone"])).firstMatch
-            if onDevice.waitForExistence(timeout: 12), onDevice.isHittable { onDevice.tap() }
-        }
+        enterDeviceStorage()
         let candidates = local.cells.matching(NSPredicate(
             format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "engineering-factory", "incident-test"))
         guard local.waitForExistence(timeout: 15), candidates.firstMatch.waitForExistence(timeout: 15),
@@ -202,7 +206,8 @@ final class MobileFlowTests: XCTestCase {
         // appear before the local selection has settled. Check the selected cell
         // and the actual provider both before opening and before any retry.
         let selected = candidates.matching(NSPredicate(format: "selected == true")).firstMatch
-        let open = local.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
+        let open = local.navigationBars.buttons.matching(NSPredicate(format: "label IN %@",
+                                       ["Open", "打开", "Import", "导入", "Add", "添加"])).firstMatch
         if selected.waitForExistence(timeout: 10), open.waitForExistence(timeout: 10) {
             capture("selected")
             for attempt in 1...2 {

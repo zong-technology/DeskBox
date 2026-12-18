@@ -35,6 +35,16 @@ import Foundation
         let quicktime = URL(fileURLWithPath: "tools/fixtures/incident-quicktime.mov")
         let photo = test.appendingPathComponent("测试照片-" + String(repeating: "现场", count: 18) + ".PNG")
         try fm.copyItem(at: png, to: photo)
+        let inbox = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString + "-Inbox", isDirectory: true)
+        try fm.createDirectory(at: inbox, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: inbox) }
+        let copy = inbox.appendingPathComponent("picker-copy.png")
+        let link = inbox.appendingPathComponent("provider.png")
+        try fm.copyItem(at: photo, to: copy)
+        try fm.createSymbolicLink(at: link, withDestinationURL: photo)
+        Library.removePickerCopies([copy, photo, link])
+        check(!fm.fileExists(atPath: copy.path) && fm.fileExists(atPath: link.path) && fm.fileExists(atPath: photo.path),
+              "import cleanup only removes temporary inbox copies")
         let bad = test.appendingPathComponent("invalid.mp4")
         try Data("not a video".utf8).write(to: bad)
         await rejected("empty project is blocked") { _ = try Library(projectID: "", incidentID: value.id, storage: media) }

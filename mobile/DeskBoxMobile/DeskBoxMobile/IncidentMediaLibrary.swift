@@ -12,6 +12,24 @@ struct IncidentMediaLibrary: Sendable {
     private static let photos: Set<String> = ["jpg", "jpeg", "png", "heic", "heif"]
     static func isVideo(_ url: URL) -> Bool { videos.contains(url.pathExtension.lowercased()) }
 
+    /// Only remove regular files handed to us by the copy-mode picker in our inbox.
+    /// Provider URLs, exports, drafts and archived originals are never cleanup targets.
+    static func removePickerCopies(_ urls: [URL]) {
+        let manager = FileManager.default
+        let temporary = manager.temporaryDirectory.resolvingSymlinksInPath()
+        let inbox = manager.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Inbox", isDirectory: true).standardizedFileURL
+        for url in urls where url.isFileURL {
+            let parent = url.deletingLastPathComponent().resolvingSymlinksInPath()
+            let transient = parent.lastPathComponent.hasSuffix("-Inbox") &&
+                parent.deletingLastPathComponent().path == temporary.path
+            guard transient || parent.path == inbox?.path,
+                  let info = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  info.isRegularFile == true, info.isSymbolicLink != true else { continue }
+            try? manager.removeItem(at: url)
+        }
+    }
+
     /// Decode only a viewing copy, after the editing session has checked the original.
     /// Keep camera rotation and cap the longest side even for large panoramas.
     static func photoPreview(_ url: URL) async throws -> CGImage {

@@ -48,11 +48,46 @@ struct IncidentOriginalView: View {
     }
 }
 
-struct IncidentOriginalExport: UIViewControllerRepresentable, Identifiable {
+/// The editor owns this sheet across Form row reuse and navigation changes.
+/// Import a system copy, never request write access to the provider's original.
+struct IncidentDocumentPicker: UIViewControllerRepresentable, Identifiable {
+    enum Request {
+        case select(@MainActor ([URL]) -> Void)
+        case export(URL)
+    }
     let id = UUID()
-    let url: URL
+    let request: Request
+
+    @MainActor final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let request: Request
+        let dismiss: DismissAction
+        init(_ request: Request, dismiss: DismissAction) {
+            self.request = request
+            self.dismiss = dismiss
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { dismiss() }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            dismiss()
+            if case .select(let receive) = request, !urls.isEmpty { receive(urls) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(request, dismiss: contextDismiss) }
+    @Environment(\.dismiss) private var contextDismiss
+
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        let picker: UIDocumentPickerViewController
+        switch request {
+        case .select:
+            picker = UIDocumentPickerViewController(forOpeningContentTypes: [
+                .jpeg, .png, .heic, .heif, .mpeg4Movie, .quickTimeMovie, .movie
+            ], asCopy: true)
+            picker.allowsMultipleSelection = true
+        case .export(let url):
+            picker = UIDocumentPickerViewController(forExporting: [url], asCopy: true)
+        }
+        picker.delegate = context.coordinator
+        return picker
     }
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
 }
@@ -74,9 +109,8 @@ struct FieldMountain: View {
     @Binding var work: Task<Void, Never>?
     @Binding var error: String
     @Binding var preview: URL?
-    @Binding var export: IncidentOriginalExport?
+    @Binding var documents: IncidentDocumentPicker?
     @State private var picks = [PhotosPickerItem]()
-    @State private var chooseFiles = false
 
     var body: some View {
         Section {
@@ -115,18 +149,6 @@ struct FieldMountain: View {
                 }
             }
         }
-        .fileImporter(isPresented: $chooseFiles, allowedContentTypes: [.jpeg, .png, .heic, .heif, .mpeg4Movie, .quickTimeMovie, .movie],
-                      allowsMultipleSelection: true) { result in
-            perform {
-                let urls = try result.get()
-                try await session.select(count: urls.count, store: store) { index in
-                    let url = urls[index]
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    return try await IncidentMediaLibrary.select(url)
-                }
-            }
-        }
     }
 
     @ViewBuilder private var importButtons: some View {
@@ -134,7 +156,16 @@ struct FieldMountain: View {
                      preferredItemEncoding: .current) {
             importLabel("从相册选择", icon: "photo.on.rectangle.angled")
         }.accessibilityIdentifier("incident.photo-library")
-        Button { chooseFiles = true } label: {
+        Button {
+            documents = IncidentDocumentPicker(request: .select { urls in
+                perform {
+                    defer { IncidentMediaLibrary.removePickerCopies(urls) }
+                    try await session.select(count: urls.count, store: store) { index in
+                        try await IncidentMediaLibrary.select(urls[index])
+                    }
+                }
+            })
+        } label: {
             importLabel("从文件添加", icon: "folder.badge.plus")
         }.accessibilityIdentifier("incident.files")
     }
@@ -176,7 +207,7 @@ struct FieldMountain: View {
                 .accessibilityIdentifier("incident.discard")
         } else {
             Button {
-                perform { export = IncidentOriginalExport(url: try await session.preview(asset, in: store)) }
+                perform { documents = IncidentDocumentPicker(request: .export(try await session.preview(asset, in: store))) }
             } label: {
                 mediaAction("导出原件")
             }

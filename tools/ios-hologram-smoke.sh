@@ -53,6 +53,9 @@ for label in main small; do
     if [ "$status" -ne 0 ]; then
       # Preserve the failure and still collect diagnostics for the other screen size.
       incident_status=$status
+      xcrun simctl spawn "$device" log show --last 2m --style compact \
+        --predicate '(process == "DeskBoxMobile" OR process CONTAINS "DocumentManager" OR process == "fileproviderd") AND (messageType == error OR messageType == fault)' \
+        2>/dev/null | tail -40 || true
       xcrun simctl shutdown "$device"
       continue
     fi
