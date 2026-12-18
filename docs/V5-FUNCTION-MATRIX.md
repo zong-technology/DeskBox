@@ -13,7 +13,7 @@ R3.1 后续 Alpha 记录当前工程增量。此前基线与 alpha.1 至 alpha.6
 | Tag 本机核对草稿 | VERIFIED | 保留原会话草稿，手动发送时复查台账版本，过期时拒绝执行。本机工具直接返回差异与缺项。[Windows 验收](RECOVERY-ACCEPTANCE.md#alpha-跨系统-tag-核对) |
 | Ctrl+K 定位位号 | VERIFIED | 按名称和项目查找，核验同名系统与版本，Esc 返回原草稿，支持直达台账和跨系统核对。[三档 Windows 实测](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号) |
 | 桌面接管与恢复 | VERIFIED | 隔离 Windows 真实重启 Explorer 后，等待已接管桌面的替换视图可见，再接管并在退出时归还。保留初始隐藏和手动显示选择。[操作日志](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) |
-| 现场事件照片与视频 | VERIFIED | 项目内多选、拖入、核对、归档、查看及导出。时间轴依赖本机解码与定位能力。保留 HEIF 原件，附件不传至手机。[操作说明](V5-INCIDENT-MEDIA.md) · [原生验收](RECOVERY-ACCEPTANCE.md#alpha-现场事件照片与视频) |
+| 现场事件照片与视频 | VERIFIED | 项目内多选、拖入、核对、归档、查看及导出。时间轴依赖本机解码与定位能力。保留 HEIF 原件，附件不传至手机。[操作说明](V5-INCIDENT-MEDIA.md) · [原生验收](RECOVERY-ACCEPTANCE.md#alpha-现场事件照片与视频) · [窗口复测](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) |
 | 现场证据核对 | VERIFIED | 缩放窗口后检查原图与标注副本。按列宽折行，明细和复制内容跟随当前记录，归档值保持完整。[原生 Windows 记录](RECOVERY-ACCEPTANCE.md#alpha-现场证据核对) |
 | 双模式工作空间 | PARTIAL | 已确认两种视觉基准。Alpha 保留 WinForms 工作台，已接入山景与[深浅主题](UI-DESIGN-V5/THEME-SYSTEM.md#alpha-现场工作区的实现范围)。完整重构与工作空间验收排在 Beta／RC。[阶段范围](UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md) |
 

@@ -499,3 +499,21 @@ Windows Server 2025 单屏，1920×1080。2560×1440、3840×2160 的显示请�
 - [49186475985](https://github.com/zong-technology/DeskBox/actions/runs/49186475985) 有画面但取不到总时长。依据 MFPlay 合约分别处理无符号时长和有符号播放位置。[49187369623](https://github.com/zong-technology/DeskBox/actions/runs/49187369623) 三档均确认暂停定位、继续和重播。
 - [49187763640](https://github.com/zong-technology/DeskBox/actions/runs/49187763640) 和 [49189367351](https://github.com/zong-technology/DeskBox/actions/runs/49189367351) 的两个独立窗口流程均在打开事件编辑器时超时。已移除调尺寸时反复切换滚动样式的处理。改为原生文本控件管理滚动后，再次验证了[缩窄后的长错误提示](recovery-evidence/alpha-media-error-compact-dpi144.png)可滚动、先前选择保留和 HEIF 待存提示。
 - [49253939388](https://github.com/zong-technology/DeskBox/actions/runs/49253939388) 操作通过，复看发现缩放后长错误通知的末行只露出一部分。现将失败原因排在文件名前，按实际编辑字体为提示预留三行。实测三档行高依次为 19、21、25 px，可读区域高 57、63、75 px，均能完整显示三行并滚动到文件名最后一字。
+
+## Alpha 现场事件窗口复测
+
+2026-12-18，Windows 源码 `984ee2c7bc2436732060c73ab1a2d1153e49e8ac`，运行 [50203675737](https://github.com/zong-technology/DeskBox/actions/runs/50203675737)。[安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17186028322) · [Windows 截图与操作日志](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17185562731) · [构建与校验值](V5-BUILD-PROVENANCE.md#alpha-现场事件窗口复测构建)
+
+[待存的照片与视频](recovery-evidence/alpha-field-edit-wide-dpi144.png) · [归档照片与完整哈希](recovery-evidence/alpha-field-archive-dpi144.png) · [窄窗失败提示](recovery-evidence/alpha-field-error-compact-dpi120.png)
+
+复看[上一版](#alpha-现场事件照片与视频)的 150% 编辑窗口时，发现附件路径与文件名重复，滚动区域还露出半行校验信息。调整后，表格保留原名，下方四行按实际字体排版，待存显示来源路径，归档显示完整可复制的 SHA-256。调查与处置输入区随高度调整。测试用长文件名和摘要在初始宽窗中完整显示。超长内容仍可滚动查看。
+
+| 缩放 | 工程上下文通过项 | 专项通过项（深 / 浅） | 附件行高 / 可读高度（px） | 暂停截图匹配源帧 / 时间 |
+| --- | --- | --- | --- | --- |
+| 100% | 597 | 104 / 104 | 19 / 76 | 30 / 2.5 s |
+| 125% | 599 | 105 / 105 | 21 / 84 | 30 / 2.5 s |
+| 150% | 598 | 106 / 106 | 25 / 100 | 30 / 2.5 s |
+
+- 三档缩放均在保存前、归档后检查项目、现象、根因和处理措施输入区同时完整可见，并核对路径或 SHA-256 的首尾位置。窄窗继续检查草稿、附件切换、三行错误提示、末字可达及按钮无相交。
+- 逐字节核对 66 张归档 PNG。帧号从零计，沿用上次合成短片与解码对照方法。截图和证据服务 63 项、原生程序 138 项、安装升级及回退 85 项通过。便携包在应用目录外启动两次并正常退出，测试设置保留。
+- Windows Server 2025 单屏，使用合成项目和本机媒体。窗口覆盖 1366×768、1600×900、1920×1080。Windows 10/11 工程电脑、175% 和 200%、2K 和 4K、物理多屏及长时间运行仍待验收。

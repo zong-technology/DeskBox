@@ -414,3 +414,17 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-Incident-Media` 归档 | `ef1652c55474888d5326fba6fab3dc2f675ccbe2d0114228291b4896ff7387bc` |
 | `DeskBox-V5-Engineering-UI` 归档 | `5d8f9b6224b7d18159727bd5059af7e1487bd5b1259e8a054174cb6ed5545a32` |
 | `DeskBox-Recovery-Desktop` 归档 | `3de58f40116abcb9bba5f55ee2bf6c2308334dd5349fb6afe10a8131e706fd7f` |
+
+## Alpha 现场事件窗口复测构建
+
+2026-12-18，Windows 源码 `984ee2c7bc2436732060c73ab1a2d1153e49e8ac`，运行 [50203675737](https://github.com/zong-technology/DeskBox/actions/runs/50203675737)。[安装器与便携包](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17186028322) · [Windows 截图与操作日志](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17185562731) · [窗口复测](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测)
+
+版本沿用 `5.0.0-recovery.r3.1`。按源码和以下校验值区分同版本测试包。`publish=false`，未正式发布。核对两份下载归档和安装文件清单，便携包内程序与已安装程序的 SHA-256 一致。测试程序和安装器均未签名。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox.exe` | `e3b7da6d1953e29ba6e042c9967502f5a32f0735f10e2c454f92c563e0b5ffee` |
+| `DeskBox-5.0.0-recovery.r3.1-Setup.exe` | `6d404301b3958c7304806560443e94314c6e5d78ce6ec4baa9feecdfb017f521` |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `4d905ce966ccfcdd57e55c9682d0f359af2577adb59eed50a0898a81cc5d0217` |
+| `DeskBox-Windows-Setup` 归档 | `627dfb87b11167431582ea4914b535fdc8c469b8a5292fee5cc91d63aee47822` |
+| `DeskBox-Incident-Media` 归档 | `5f0e92a154b2d2dd9f170cd612b0bdb1c850e910410e9298ce1111a28a004285` |

@@ -2,7 +2,7 @@
 
 ## 开始开发前
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-现场事件照片与视频) · [R3.1 基线](#recovery-r31)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [R3.1 基线](#recovery-r31)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -43,6 +43,8 @@ Alpha 已补充 DBX-A02 执行回执。会话与执行记录区分取消请求�
 2026-12-13 Ctrl+K 支持[定位当前项目位号](UI-HANDOFF/USER-FLOWS.md#全局命令定位位号)，同名位号可按系统和修订辨认。缩窄命令窗口会优先保留全文和所选对象。受测源码 `b241cfe` 在 96、120、144 DPI 下通过 513、515、514 项工程检查。初次桌面重启用例出现间歇性失败，相同源码复跑通过。[原图与跟踪](RECOVERY-ACCEPTANCE.md#alpha-全局命令定位位号) · [测试包及校验](V5-BUILD-PROVENANCE.md#alpha-全局命令定位位号验收构建)
 
 2026-12-13 DBX-D04 修复接管桌面重启 Explorer 时遗漏延迟显示的视图。测试保留了人工显示和预先隐藏的选择。源码 `b50ea53` 已在隔离 Windows 通过正常退出、强制终止和真实 Explorer 重启。[复现与验收](RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复) · [测试包和校验](V5-BUILD-PROVENANCE.md#alpha-dbx-d04-桌面恢复验收构建)
+
+2026-12-18 Windows `984ee2c7` 完成附件详情和事件输入区复测。深浅主题、三档 DPI、播放定位、安装与便携启动通过。[窗口复测](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [构建与校验值](V5-BUILD-PROVENANCE.md#alpha-现场事件窗口复测构建)
 
 2026-12-15 现场事件支持在当前项目内添加、核对、播放和导出照片或视频。归档限本机，继续沿用原事件文字协议。驾驶舱、事件及证据窗口采用山景与银蓝、深空蓝紫配色。源码 `4024159a` 在 100%、125%、150% 缩放下分别通过 593、595、594 项工程上下文检查，另有 63 项截图及证据服务检查。[操作说明](V5-INCIDENT-MEDIA.md) · [原生验收](RECOVERY-ACCEPTANCE.md#alpha-现场事件照片与视频) · [下载与 SHA-256](V5-BUILD-PROVENANCE.md#alpha-现场事件照片与视频验收构建)
 
