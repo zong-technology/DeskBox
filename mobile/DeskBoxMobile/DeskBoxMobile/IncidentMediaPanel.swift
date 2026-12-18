@@ -39,7 +39,9 @@ struct IncidentOriginalView: View {
             }
             .padding(.horizontal)
             .background(MobileStyle.fieldSurface)
-            if QLPreviewController.canPreview(url as NSURL) {
+            if IncidentMediaLibrary.isVideo(url) {
+                IncidentVideoView(url: url)
+            } else if QLPreviewController.canPreview(url as NSURL) {
                 OriginalPreview(url: url).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ContentUnavailableView("本机无法预览此格式", systemImage: "photo.badge.exclamationmark",

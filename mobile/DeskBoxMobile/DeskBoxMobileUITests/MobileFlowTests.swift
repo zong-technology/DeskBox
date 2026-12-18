@@ -117,32 +117,65 @@ final class MobileFlowTests: XCTestCase {
             }
             XCTAssertTrue(done.isHittable)
             XCTAssertFalse(app.staticTexts["本机无法预览此格式"].exists)
+            if kind == "video" {
+                let play = app.buttons["incident.video-toggle"]
+                guard play.waitForExistence(timeout: 25) else {
+                    capture("movie-load")
+                    print(app.debugDescription)
+                    return XCTFail("The local movie did not become playable")
+                }
+                play.tap()
+                let elapsed = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label MATCHES %@",
+                                      "incident.video-clock", "00:0[1-6] / 00:06")).firstMatch
+                guard elapsed.waitForExistence(timeout: 25) else {
+                    capture("movie-clock")
+                    print(app.debugDescription)
+                    return XCTFail("The player did not advance on the six-second fixture")
+                }
+                print("PASS native movie playback " + elapsed.label)
+            }
             capture(kind)
             done.tap()
             XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
             _ = reach("incident.export")
         }
         reach("incident.export").tap()
-        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
-                                                     ["Cancel", "取消", "Close", "关闭"], "incident.cancel")).firstMatch
-        guard cancel.waitForExistence(timeout: 20) else {
+        // iOS 26 opens at the local destination and has a Back button, not Cancel.
+        // Require the device-local provider on the disposable QA device before saving.
+        let local = app.otherElements.matching(NSPredicate(format: "identifier CONTAINS %@",
+                                               "Source: com.apple.FileProvider.LocalStorage")).firstMatch
+        let saveCopy = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
+                                          ["Save", "存储", "保存"], "incident.save")).firstMatch
+        guard local.waitForExistence(timeout: 25), saveCopy.waitForExistence(timeout: 10) else {
             capture("export-picker")
             print(app.debugDescription)
-            return XCTFail("The export picker did not appear")
+            return XCTFail("The disposable local Files destination did not appear")
         }
         capture("export")
-        cancel.tap()
+        saveCopy.tap()
+        XCTAssertTrue(local.waitForNonExistence(timeout: 25))
         XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
         reach("incident.files").tap()
-        guard cancel.waitForExistence(timeout: 20) else {
+        let browser = app.otherElements["Browse View (Picker)"]
+        let original = browser.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "engineering-factory", "incident-test")).firstMatch
+        guard browser.waitForExistence(timeout: 20), original.waitForExistence(timeout: 15) else {
             capture("file-picker")
             print(app.debugDescription)
-            return XCTFail("The file importer did not appear")
+            return XCTFail("The exported file did not appear in Files")
         }
         capture("import")
-        cancel.tap()
-        XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
-        _ = reach("incident.view-video")
+        original.tap()
+        let open = browser.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
+        if open.waitForExistence(timeout: 4), open.isEnabled { open.tap() }
+        guard browser.waitForNonExistence(timeout: 20),
+              app.staticTexts["已跳过 1 份重复文件。"].waitForExistence(timeout: 15) else {
+            capture("after-import")
+            print(app.debugDescription)
+            return XCTFail("Re-importing the exported original must match its existing content hash")
+        }
+        XCTAssertFalse(app.buttons["incident.discard"].firstMatch.exists)
+        capture("duplicate")
         print("PASS native incident photo and video round trip")
         #else
         throw XCTSkip("Simulator-only test.")

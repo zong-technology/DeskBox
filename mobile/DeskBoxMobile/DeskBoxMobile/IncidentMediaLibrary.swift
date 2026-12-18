@@ -10,6 +10,7 @@ struct IncidentMediaLibrary: Sendable {
     static let maximumBytes: Int64 = 512 * 1024 * 1024
     private static let videos: Set<String> = ["mov", "mp4", "m4v"]
     private static let photos: Set<String> = ["jpg", "jpeg", "png", "heic", "heif"]
+    static func isVideo(_ url: URL) -> Bool { videos.contains(url.pathExtension.lowercased()) }
     private let root: URL
     private let projectID: String
     private let incidentID: String
@@ -48,7 +49,7 @@ struct IncidentMediaLibrary: Sendable {
         var id: String { entry.digest }
         var name: String { entry.name }
         var bytes: Int64 { entry.size }
-        var video: Bool { videos.contains(url.pathExtension.lowercased()) }
+        var video: Bool { IncidentMediaLibrary.isVideo(url) }
         var pending: Bool { scratch != nil }
 
         func checkedURL() async throws -> URL {
@@ -103,6 +104,15 @@ struct IncidentMediaLibrary: Sendable {
         hash.map { String(format: "%02x", $0) }.joined()
     }
 
+    private static func write(_ data: Data, to url: URL, options: Data.WritingOptions) throws {
+        var flags = options
+        #if os(iOS)
+        // Apply protection to the files themselves, including the atomically replaced index.
+        flags.insert(.completeFileProtection)
+        #endif
+        try data.write(to: url, options: flags)
+    }
+
     private static func fileSize(_ source: URL) throws -> Int64 {
         let info = try source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
         guard source.isFileURL, info.isRegularFile == true, info.isSymbolicLink != true,
@@ -119,7 +129,7 @@ struct IncidentMediaLibrary: Sendable {
         defer { try? input.close() }
         var output: FileHandle?
         if let copy {
-            try Data().write(to: copy, options: .withoutOverwriting)
+            try write(Data(), to: copy, options: .withoutOverwriting)
             output = try FileHandle(forWritingTo: copy)
         }
         defer { try? output?.close() }
@@ -226,7 +236,7 @@ struct IncidentMediaLibrary: Sendable {
             entries.append(copy)
         }
         guard !entries.isEmpty else { throw Failure("所选文件已归档。") }
-        try JSONEncoder().encode(entries).write(to: scratch.directory.appendingPathComponent("index.json"), options: .atomic)
+        try Self.write(JSONEncoder().encode(entries), to: scratch.directory.appendingPathComponent("index.json"), options: .atomic)
         try Task.checkCancellation()
         return Batch(directory: scratch, destination: root, previous: previous)
     }
