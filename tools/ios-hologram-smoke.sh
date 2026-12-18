@@ -30,7 +30,9 @@ PY
 DEVICES=()
 cleanup() { for device in "${DEVICES[@]}"; do xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device" >/dev/null 2>&1 || true; done; }
 trap cleanup EXIT
+incident_status=0
 for label in main small; do
+  echo "Simulator $label: $(cat "$WORK/$label-type") $(cat "$WORK/runtime")"
   device="$(xcrun simctl create "DeskBox-QA-$label" "$(cat "$WORK/$label-type")" "$(cat "$WORK/runtime")")"
   DEVICES+=("$device")
   xcrun simctl boot "$device"
@@ -48,7 +50,12 @@ for label in main small; do
       -resultBundlePath "$OUT/$label-flows.xcresult" CODE_SIGNING_ALLOWED=NO test-without-building > "$OUT/$label-flows.log" 2>&1 || status=$?
     xcrun xcresulttool export attachments --path "$OUT/$label-flows.xcresult" --output-path "$OUT/$label-screens" || true
     tail -90 "$OUT/$label-flows.log"
-    if [ "$status" -ne 0 ]; then exit "$status"; fi
+    if [ "$status" -ne 0 ]; then
+      # Preserve the failure and still collect diagnostics for the other screen size.
+      incident_status=$status
+      xcrun simctl shutdown "$device"
+      continue
+    fi
     grep -q 'PASS native incident photo and video round trip' "$OUT/$label-flows.log"
     # Inspect only the just-created simulator's synthetic project. The test report
     # contains hashes and sizes, never the contents of a device's photo library.
@@ -115,3 +122,4 @@ PY
   done
   xcrun simctl shutdown "$device"
 done
+exit "$incident_status"

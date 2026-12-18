@@ -137,7 +137,7 @@ final class MobileFlowTests: XCTestCase {
                 if play.label.contains("暂停") { play.tap() }
                 let position = app.sliders["incident.video-position"]
                 XCTAssertTrue(position.waitForExistence(timeout: 10))
-                position.adjust(toNormalizedSliderPosition: 0.55)
+                position.adjust(toNormalizedSliderPosition: 0.50)
                 let middle = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label MATCHES %@",
                                       "incident.video-clock", "00:0[23] / 00:06")).firstMatch
                 XCTAssertTrue(middle.waitForExistence(timeout: 10))
@@ -186,7 +186,7 @@ final class MobileFlowTests: XCTestCase {
                 format: "label IN %@", ["On My iPhone", "我的 iPhone"])).firstMatch
             if onDevice.waitForExistence(timeout: 12), onDevice.isHittable { onDevice.tap() }
         }
-        let candidates = local.descendants(matching: .any).matching(NSPredicate(
+        let candidates = local.cells.matching(NSPredicate(
             format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "engineering-factory", "incident-test"))
         guard local.waitForExistence(timeout: 15), candidates.firstMatch.waitForExistence(timeout: 15),
               let original = candidates.allElementsBoundByIndex.first(where: {
@@ -198,12 +198,28 @@ final class MobileFlowTests: XCTestCase {
         }
         capture("import")
         original.tap()
-        let open = app.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
-        if open.waitForExistence(timeout: 4), open.isEnabled { open.tap() }
+        // The Files sheet runs in another process. Its new navigation button can
+        // appear before the local selection has settled. Check the selected cell
+        // and the actual provider both before opening and before any retry.
+        let selected = candidates.matching(NSPredicate(format: "selected == true")).firstMatch
+        let open = local.navigationBars.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
+        if selected.waitForExistence(timeout: 10), open.waitForExistence(timeout: 10) {
+            capture("selected")
+            for attempt in 1...2 {
+                guard local.exists, selected.exists, open.isEnabled, open.isHittable else { break }
+                print("Opening the selected local QA file, attempt \(attempt)")
+                open.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                if local.waitForNonExistence(timeout: 10) { break }
+            }
+        }
         let duplicate = app.staticTexts["已跳过 1 份重复文件。"]
-        let closed = local.waitForNonExistence(timeout: 20)
-        if closed, !duplicate.waitForExistence(timeout: 5) || !duplicate.isHittable { app.swipeUp() }
-        guard closed, duplicate.waitForExistence(timeout: 15) else {
+        guard local.waitForNonExistence(timeout: 15) else {
+            capture("open-picker")
+            print(app.debugDescription)
+            return XCTFail("The local Files picker did not finish opening the selected copy")
+        }
+        if !duplicate.waitForExistence(timeout: 5) || !duplicate.isHittable { app.swipeUp() }
+        guard duplicate.waitForExistence(timeout: 15) else {
             capture("after-import")
             print(app.debugDescription)
             return XCTFail("Re-importing the exported original must match its existing content hash")
