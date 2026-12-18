@@ -21,10 +21,21 @@ final class MobileFlowTests: XCTestCase {
         func reach(_ key: String, scroll: Bool = true) -> XCUIElement {
             let control = app.buttons[key].firstMatch
             if scroll {
-                for _ in 0..<5 {
-                    if control.exists && control.isHittable { break }
-                    if control.exists && control.frame.minY < app.frame.minY + 100 { app.swipeDown() }
-                    else { app.swipeUp() }
+                let top = app.buttons["incident.save"].frame.maxY + 10
+                let bottom = app.frame.maxY - 15
+                for _ in 0..<7 {
+                    let exists = control.exists
+                    let frame = exists ? control.frame : .zero
+                    if exists && frame.minY >= top && frame.maxY <= bottom && control.isHittable { break }
+                    // A full flick on the SE jumps from above the picker row to
+                    // below it. Drag less than one third of a screen, stopping
+                    // before releasing the finger so scrolling has no momentum.
+                    let export = app.buttons["incident.export"].firstMatch
+                    let above = !frame.isEmpty ? frame.minY < top :
+                        (key == "incident.files" && export.exists && export.isHittable)
+                    let origin = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.56))
+                    let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: above ? 0.83 : 0.29))
+                    origin.press(forDuration: 0.08, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.25)
                 }
             }
             if !control.waitForExistence(timeout: 5) || !control.isHittable {
@@ -105,7 +116,17 @@ final class MobileFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(archivedRow.waitForExistence(timeout: 12))
         archivedRow.tap()
+        let locked = app.descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@",
+            "incident.project", "已锁定", "验证项目")).firstMatch
+        guard locked.waitForExistence(timeout: 12) else {
+            capture("missing-project")
+            print(app.debugDescription)
+            return XCTFail("A saved attachment must retain a readable locked project name")
+        }
+        capture("reopened")
         _ = reach("incident.export")
+        _ = reach("incident.view-video")
         XCTAssertFalse(app.buttons["incident.discard"].firstMatch.exists)
         capture("archived")
         for kind in ["video", "photo"] {

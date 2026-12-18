@@ -107,25 +107,32 @@ private struct IncidentRowLabel: View {
     private var projectSelector: some View {
         let id = session.draft.projectId
         let project = store.projects.first { $0.id == id }
-        return Menu {
-            Picker("关联项目", selection: $session.draft.projectId) {
-                Text("未关联项目").tag("")
-                if !id.isEmpty && project == nil { Text("原项目（待同步）").tag(id) }
-                ForEach(store.projects) { Text($0.name).tag($0.id) }
-            }.pickerStyle(.inline)
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("关联项目").font(.caption).foregroundStyle(MobileStyle.fieldInk)
-                    Text(project?.name ?? (id.isEmpty ? "未关联项目" : "原项目（待同步）"))
-                        .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 6)
-                Image(systemName: session.locksProject ? "lock" : "chevron.up.chevron.down")
+        let label = HStack {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(session.locksProject ? "关联项目 · 已锁定" : "关联项目")
+                    .font(.caption).foregroundStyle(MobileStyle.fieldInk)
+                Text(project?.name ?? (id.isEmpty ? "未关联项目" : "原项目（待同步）"))
+                    .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
             }
-            .multilineTextAlignment(.leading).frame(minHeight: 44)
+            Spacer(minLength: 6)
+            Image(systemName: session.locksProject ? "lock" : "chevron.up.chevron.down")
+                .accessibilityHidden(true)
         }
-        .disabled(session.locksProject)
+        .multilineTextAlignment(.leading).frame(minHeight: 44)
+        return Group {
+            if session.locksProject {
+                // Keep the project readable while attachments freeze the association.
+                label.foregroundStyle(.primary).accessibilityElement(children: .combine)
+            } else {
+                Menu {
+                    Picker("关联项目", selection: $session.draft.projectId) {
+                        Text("未关联项目").tag("")
+                        if !id.isEmpty && project == nil { Text("原项目（待同步）").tag(id) }
+                        ForEach(store.projects) { Text($0.name).tag($0.id) }
+                    }.pickerStyle(.inline)
+                } label: { label }
+            }
+        }
         .accessibilityIdentifier("incident.project")
         .listRowBackground(FieldMountain())
     }
