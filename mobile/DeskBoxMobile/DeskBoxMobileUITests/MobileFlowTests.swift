@@ -110,17 +110,21 @@ final class MobileFlowTests: XCTestCase {
         capture("archived")
         for kind in ["video", "photo"] {
             reach("incident.view-" + kind).tap()
-            let done = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "完成", "Close", "关闭"])).firstMatch
+            let done = app.buttons["incident.preview-back"]
             if !done.waitForExistence(timeout: 25) {
                 capture(kind + "-viewer")
                 print(app.debugDescription)
             }
-            XCTAssertTrue(done.exists)
+            XCTAssertTrue(done.isHittable)
+            XCTAssertFalse(app.staticTexts["本机无法预览此格式"].exists)
             capture(kind)
             done.tap()
+            XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
+            _ = reach("incident.export")
         }
         reach("incident.export").tap()
-        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN %@ AND identifier != %@",
+                                                     ["Cancel", "取消", "Close", "关闭"], "incident.cancel")).firstMatch
         guard cancel.waitForExistence(timeout: 20) else {
             capture("export-picker")
             print(app.debugDescription)
@@ -128,7 +132,17 @@ final class MobileFlowTests: XCTestCase {
         }
         capture("export")
         cancel.tap()
-        XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
+        reach("incident.files").tap()
+        guard cancel.waitForExistence(timeout: 20) else {
+            capture("file-picker")
+            print(app.debugDescription)
+            return XCTFail("The file importer did not appear")
+        }
+        capture("import")
+        cancel.tap()
+        XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
+        _ = reach("incident.view-video")
         print("PASS native incident photo and video round trip")
         #else
         throw XCTSkip("Simulator-only test.")

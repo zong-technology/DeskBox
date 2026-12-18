@@ -18,7 +18,57 @@ private struct FieldImport: Transferable {
     }
 }
 
-private struct OriginalExport: UIViewControllerRepresentable, Identifiable {
+// Keep Quick Look inside the editor's navigation stack. Presenting it from a
+// recycled Form section can dismiss the enclosing editor sheet on iOS.
+struct IncidentOriginalView: View {
+    @Environment(\.dismiss) private var back
+    let url: URL
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { back() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.backward")
+                        Text("返回事件")
+                    }.frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("incident.preview-back")
+                Spacer()
+                Text("现场影像").font(.headline)
+            }
+            .padding(.horizontal)
+            .background(MobileStyle.fieldSurface)
+            if QLPreviewController.canPreview(url as NSURL) {
+                OriginalPreview(url: url).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ContentUnavailableView("本机无法预览此格式", systemImage: "photo.badge.exclamationmark",
+                                       description: Text("返回事件。已归档的文件可导出原件查看。"))
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .background(MobileStyle.background).tint(MobileStyle.fieldAccent)
+    }
+
+    private struct OriginalPreview: UIViewControllerRepresentable {
+        let url: URL
+        final class Source: NSObject, QLPreviewControllerDataSource {
+            let item: NSURL
+            init(_ url: URL) { item = url as NSURL }
+            func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+            func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { item }
+        }
+        func makeCoordinator() -> Source { Source(url) }
+        func makeUIViewController(context: Context) -> QLPreviewController {
+            let controller = QLPreviewController()
+            controller.dataSource = context.coordinator
+            return controller
+        }
+        func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
+    }
+}
+
+struct IncidentOriginalExport: UIViewControllerRepresentable, Identifiable {
     let id = UUID()
     let url: URL
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
@@ -43,10 +93,10 @@ struct FieldMountain: View {
     @ObservedObject var session: IncidentEditingSession
     @Binding var work: Task<Void, Never>?
     @Binding var error: String
+    @Binding var preview: URL?
+    @Binding var export: IncidentOriginalExport?
     @State private var picks = [PhotosPickerItem]()
     @State private var chooseFiles = false
-    @State private var preview: URL?
-    @State private var export: OriginalExport?
 
     var body: some View {
         Section {
@@ -97,8 +147,6 @@ struct FieldMountain: View {
                 }
             }
         }
-        .quickLookPreview($preview)
-        .sheet(item: $export) { picker in picker }
     }
 
     @ViewBuilder private var importButtons: some View {
@@ -148,7 +196,7 @@ struct FieldMountain: View {
                 .accessibilityIdentifier("incident.discard")
         } else {
             Button {
-                perform { export = OriginalExport(url: try await session.preview(asset, in: store)) }
+                perform { export = IncidentOriginalExport(url: try await session.preview(asset, in: store)) }
             } label: {
                 mediaAction("导出原件")
             }

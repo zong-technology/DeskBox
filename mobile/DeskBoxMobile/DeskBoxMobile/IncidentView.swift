@@ -97,6 +97,8 @@ private struct IncidentRowLabel: View {
     @State private var error = ""
     @State private var confirmDiscard = false
     @State private var work: Task<Void, Never>?
+    @State private var preview: URL?
+    @State private var export: IncidentOriginalExport?
 
     init(incident: Incident, isNew: Bool = false) {
         _session = StateObject(wrappedValue: IncidentEditingSession(incident, isNew: isNew))
@@ -149,7 +151,7 @@ private struct IncidentRowLabel: View {
                     }
                 }
                 if session.current(in: store) {
-                    IncidentMediaPanel(session: session, work: $work, error: $error)
+                    IncidentMediaPanel(session: session, work: $work, error: $error, preview: $preview, export: $export)
                 } else {
                     Text("这条记录已更新或无法读取。请保留所需文字后重新打开。").foregroundStyle(.orange)
                 }
@@ -165,6 +167,9 @@ private struct IncidentRowLabel: View {
             .disabled(work != nil)
             .workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively)
             .navigationTitle("事件详情")
+            .navigationDestination(item: $preview) { url in
+                IncidentOriginalView(url: url)
+            }
             .safeAreaInset(edge: .bottom) {
                 if !session.progress.isEmpty {
                     HStack { ProgressView(); Text(session.progress).fixedSize(horizontal: false, vertical: true) }
@@ -195,6 +200,10 @@ private struct IncidentRowLabel: View {
             .alert("现场事件", isPresented: Binding(get: { !error.isEmpty }, set: { if !$0 { error = "" } })) {
                 Button("知道了") { error = "" }
             } message: { Text(error) }
+        }
+        .sheet(item: $export) { picker in picker }
+        .onChange(of: session.current(in: store) && store.projects.contains { $0.id == session.draft.projectId }) { _, available in
+            if !available { preview = nil; export = nil }
         }
     }
 
