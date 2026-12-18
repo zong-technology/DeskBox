@@ -116,7 +116,6 @@ final class MobileFlowTests: XCTestCase {
                 print(app.debugDescription)
             }
             XCTAssertTrue(done.isHittable)
-            XCTAssertFalse(app.staticTexts["本机无法预览此格式"].exists)
             if kind == "video" {
                 let play = app.buttons["incident.video-toggle"]
                 guard play.waitForExistence(timeout: 25) else {
@@ -133,8 +132,30 @@ final class MobileFlowTests: XCTestCase {
                     return XCTFail("The player did not advance on the six-second fixture")
                 }
                 print("PASS native movie playback " + elapsed.label)
+                capture("video")
+                // Pause and seek. Read the visible clock after the slider releases.
+                if play.label.contains("暂停") { play.tap() }
+                let position = app.sliders["incident.video-position"]
+                XCTAssertTrue(position.waitForExistence(timeout: 10))
+                position.adjust(toNormalizedSliderPosition: 0.55)
+                let middle = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label MATCHES %@",
+                                      "incident.video-clock", "00:0[23] / 00:06")).firstMatch
+                XCTAssertTrue(middle.waitForExistence(timeout: 10))
+                capture("video-position")
+            } else {
+                // The header appears before an asynchronous image decoder has finished.
+                let picture = app.images["incident.photo-content"]
+                guard picture.waitForExistence(timeout: 25), picture.frame.height > 0 else {
+                    capture("photo-load")
+                    print(app.debugDescription)
+                    return XCTFail("Expected the decoded local photo")
+                }
+                capture("photo")
+                let height = picture.frame.height
+                picture.doubleTap()
+                XCTAssertGreaterThan(picture.frame.height, height)
+                capture("photo-zoom")
             }
-            capture(kind)
             done.tap()
             XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
             _ = reach("incident.export")
@@ -156,20 +177,33 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(local.waitForNonExistence(timeout: 25))
         XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 10))
         reach("incident.files").tap()
-        let browser = app.otherElements["Browse View (Picker)"]
-        let original = browser.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "engineering-factory", "incident-test")).firstMatch
-        guard browser.waitForExistence(timeout: 20), original.waitForExistence(timeout: 15) else {
+        // A new picker opens Recents on iOS 26. A just-written file need not
+        // appear there. Browse explicitly to the same device-local provider.
+        let browse = app.tabBars.buttons.matching(NSPredicate(format: "label IN %@", ["Browse", "浏览"])).firstMatch
+        if browse.waitForExistence(timeout: 20), !local.exists { browse.tap() }
+        if !local.waitForExistence(timeout: 4) {
+            let onDevice = app.descendants(matching: .any).matching(NSPredicate(
+                format: "label IN %@", ["On My iPhone", "我的 iPhone"])).firstMatch
+            if onDevice.waitForExistence(timeout: 12), onDevice.isHittable { onDevice.tap() }
+        }
+        let candidates = local.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "engineering-factory", "incident-test"))
+        guard local.waitForExistence(timeout: 15), candidates.firstMatch.waitForExistence(timeout: 15),
+              let original = candidates.allElementsBoundByIndex.first(where: {
+                  $0.isHittable && $0.frame.height < app.frame.height / 2
+              }) else {
             capture("file-picker")
             print(app.debugDescription)
             return XCTFail("The exported file did not appear in Files")
         }
         capture("import")
         original.tap()
-        let open = browser.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
+        let open = app.buttons.matching(NSPredicate(format: "label IN %@", ["Open", "打开"])).firstMatch
         if open.waitForExistence(timeout: 4), open.isEnabled { open.tap() }
-        guard browser.waitForNonExistence(timeout: 20),
-              app.staticTexts["已跳过 1 份重复文件。"].waitForExistence(timeout: 15) else {
+        let duplicate = app.staticTexts["已跳过 1 份重复文件。"]
+        let closed = local.waitForNonExistence(timeout: 20)
+        if closed, !duplicate.waitForExistence(timeout: 5) || !duplicate.isHittable { app.swipeUp() }
+        guard closed, duplicate.waitForExistence(timeout: 15) else {
             capture("after-import")
             print(app.debugDescription)
             return XCTFail("Re-importing the exported original must match its existing content hash")

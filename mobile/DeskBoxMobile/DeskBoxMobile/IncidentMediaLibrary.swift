@@ -11,6 +11,27 @@ struct IncidentMediaLibrary: Sendable {
     private static let videos: Set<String> = ["mov", "mp4", "m4v"]
     private static let photos: Set<String> = ["jpg", "jpeg", "png", "heic", "heif"]
     static func isVideo(_ url: URL) -> Bool { videos.contains(url.pathExtension.lowercased()) }
+
+    /// Decode only a viewing copy, after the editing session has checked the original.
+    /// Keep camera rotation and cap the longest side even for large panoramas.
+    static func photoPreview(_ url: URL) async throws -> CGImage {
+        try Task.checkCancellation()
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: 4096
+        ]
+        guard url.isFileURL, photos.contains(url.pathExtension.lowercased()),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let picture = CGImageSourceCreateThumbnailAtIndex(source, CGImageSourceGetPrimaryImageIndex(source),
+                                                                options as CFDictionary) else {
+            throw Failure("无法读取照片画面。请核对格式或检查原件是否完整。")
+        }
+        try Task.checkCancellation()
+        return picture
+    }
+
     private let root: URL
     private let projectID: String
     private let incidentID: String

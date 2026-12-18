@@ -60,6 +60,14 @@ import Foundation
         try fm.removeItem(at: photo)
         let original = try await session.preview(pending, in: store)
         check(try Data(contentsOf: original) == Data(contentsOf: png), "staged bytes survive source removal")
+        let panorama = try await Library.photoPreview(original)
+        check(panorama.width == 2172 && panorama.height == 724, "decoded PNG preview preserves the fixture aspect ratio")
+        let cameraView = try await Library.photoPreview(camera)
+        check(cameraView.width == 64 && cameraView.height == 64, "native HEIC photo preview")
+        let unreadable = test.appendingPathComponent("unreadable.png")
+        try Data("not a photo".utf8).write(to: unreadable)
+        await rejected("unreadable photo reports a failure") { _ = try await Library.photoPreview(unreadable) }
+        await rejected("movie excluded from photo viewer") { _ = try await Library.photoPreview(clip) }
         await rejected("selection containing bad file is atomic") {
             try await session.select(count: 2, store: store) { try await Library.select($0 == 0 ? camera : bad) }
         }

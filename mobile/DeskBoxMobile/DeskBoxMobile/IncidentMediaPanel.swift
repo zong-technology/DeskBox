@@ -2,7 +2,6 @@ import SwiftUI
 import PhotosUI
 import CoreTransferable
 import UniformTypeIdentifiers
-import QuickLook
 
 private struct FieldImport: Transferable {
     let asset: IncidentMediaLibrary.Asset
@@ -18,8 +17,7 @@ private struct FieldImport: Transferable {
     }
 }
 
-// Keep Quick Look inside the editor's navigation stack. Presenting it from a
-// recycled Form section can dismiss the enclosing editor sheet on iOS.
+// Keep both viewers inside the editor's navigation stack so returning preserves the draft.
 struct IncidentOriginalView: View {
     @Environment(\.dismiss) private var back
     let url: URL
@@ -41,32 +39,12 @@ struct IncidentOriginalView: View {
             .background(MobileStyle.fieldSurface)
             if IncidentMediaLibrary.isVideo(url) {
                 IncidentVideoView(url: url)
-            } else if QLPreviewController.canPreview(url as NSURL) {
-                OriginalPreview(url: url).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ContentUnavailableView("本机无法预览此格式", systemImage: "photo.badge.exclamationmark",
-                                       description: Text("返回事件。已归档的文件可导出原件查看。"))
+                IncidentPhotoView(url: url)
             }
         }
         .toolbar(.hidden, for: .navigationBar)
         .background(MobileStyle.background).tint(MobileStyle.fieldAccent)
-    }
-
-    private struct OriginalPreview: UIViewControllerRepresentable {
-        let url: URL
-        final class Source: NSObject, QLPreviewControllerDataSource {
-            let item: NSURL
-            init(_ url: URL) { item = url as NSURL }
-            func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
-            func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { item }
-        }
-        func makeCoordinator() -> Source { Source(url) }
-        func makeUIViewController(context: Context) -> QLPreviewController {
-            let controller = QLPreviewController()
-            controller.dataSource = context.coordinator
-            return controller
-        }
-        func updateUIViewController(_ controller: QLPreviewController, context: Context) {}
     }
 }
 
