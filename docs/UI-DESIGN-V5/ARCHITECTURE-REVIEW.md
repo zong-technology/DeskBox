@@ -42,3 +42,11 @@ DBX-A02 的后续工作将[运行阶段判定](../../src/Application/AgentRunSta
 [DBX-D04 桌面恢复](../RECOVERY-ACCEPTANCE.md#alpha-dbx-d04-桌面恢复)将替换视图的等待条件拆入独立、可测试的 `ExplorerViewReadiness`。图标窗口身份、进程生命周期和归还仍依赖 Windows 原生服务。后续重构应分别读取用户选择与实际持有状态，保留异常退出后的恢复能力。
 
 [证据列表](../RECOVERY-ACCEPTANCE.md#alpha-现场证据核对)的字体测量与断行留在 WinForms 表现层。`Evidence.FileName` 和 `Evidence.Sha256` 保留归档原值。新表现层必须在选中对象切换完成后读取对应 ID，重新测量列宽时保留选择。业务校验仍交给证据服务执行，显示归档值不能代表文件当前校验通过。
+
+## 现场事件影像的边界
+
+归档规则、原件复核和事件版本检查在 [ValidationService](../../src/Application/IncidentMedia.cs)。WinForms 负责选择文件、切换页签、显示状态和释放预览。照片使用 System.Drawing，视频依赖 [Windows Media Foundation](../../src/Native/LocalVideoPlayer.cs) 与窗口句柄。更换表现层时可替换查看器，保留项目访问与原件校验。
+
+目前文字提交后再归档附件的流程由 [IncidentEditorForm](../../src/UI/IncidentEditorForm.cs) 协调。两次提交跨越同步存储和验证证据库。Beta.1 冻结接口时需保留实际事件版本与附件结果，明确部分成功、取消和重试。不得把本机原件隐式加入移动同步。 [数据模型](../UI-HANDOFF/DATA-MODELS.md#现场事件照片与视频)
+
+iPhone 将系统选择器、查看器和文件导出放在 [IncidentMediaPanel](../../mobile/DeskBoxMobile/DeskBoxMobile/IncidentMediaPanel.swift)。[IncidentEditingSession](../../mobile/DeskBoxMobile/DeskBoxMobile/IncidentEditingSession.swift) 核对离线事件版本和编辑状态，[IncidentMediaLibrary](../../mobile/DeskBoxMobile/DeskBoxMobile/IncidentMediaLibrary.swift) 负责文件和批次。相册 URL 由系统临时授权，导入时必须在有效期内完成暂存。锁屏、磁盘空间不足和撤销系统授权需要真机复测。跨端若增加文件传输，须单独处理用户授权、限额、内容校验、断点续传和两个项目的同名记录。

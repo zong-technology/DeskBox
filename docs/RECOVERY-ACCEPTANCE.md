@@ -465,3 +465,37 @@ Windows Server 2025 单屏，1920×1080。2560×1440、3840×2160 的显示请�
 - 证据服务相关业务沿用原数据格式。Windows 验证模块 71 项通过，使用合成工程资料和原生文件读写。此结果只表示软件测试通过。工程图、测试记录和证据均来自隔离夹具，不能用于真实项目验收或合规声明。
 - 工程上下文归档包含 465 张原生截图，逐张通过空白检查。单独复看上表六张证据窗口图，另核对 Ctrl+K、跨系统 Tag、Agent 回执和桌面恢复记录。对新包中的桌面就绪判定重复[同一组序列复核](#独立复核和范围)，结果一致。
 - 请求 2560×1440 和 3840×2160 时系统返回 -2。175% 未执行，200% 在该显示器上不受支持。Windows 10/11、物理多屏、混合 DPI、长时运行、工业实机与 iPhone 真机仍待各自环境验收。未发布正式版本。
+
+## Alpha 现场事件照片与视频
+
+2026-12-15，受测源码 `4024159a5b045a0543e45bcf48eae6e0b5237271`，Windows 运行 [49256208134](https://github.com/zong-technology/DeskBox/actions/runs/49256208134) 第 2 次构建。[操作说明](V5-INCIDENT-MEDIA.md) · [现场事件原图及操作日志](https://github.com/zong-technology/DeskBox/actions/runs/49256208134/artifacts/16830787380) · [工程 UI 归档](https://github.com/zong-technology/DeskBox/actions/runs/49256208134/artifacts/16831896866) · [下载与 SHA-256](V5-BUILD-PROVENANCE.md#alpha-现场事件照片与视频验收构建)
+
+[宽窗待保存](recovery-evidence/alpha-media-edit-wide-dpi96.png) · [窄窗多行文件名](recovery-evidence/alpha-media-files-compact-dpi144.png) · [1366×768 列表](recovery-evidence/alpha-media-list-compact-dpi144.png) · [恢复大窗口](recovery-evidence/alpha-media-list-dpi144.png) · [视频定位](recovery-evidence/alpha-media-video-paused-dpi96.png) · [关联证据](recovery-evidence/alpha-media-evidence-dpi96.png)
+
+### 已操作的现场流程
+
+1. 在隔离工程内新建现场事件，同时加入一张长文件名照片和一个视频。来回切换编辑与附件页签、调整大小，拒绝丢弃文字草稿。原件在选中后发生改变时，窗口明确显示文字已存，附件未归档。修复原件再保存，只有一个事件和一个文字版本。
+2. 移走项目内的源文件后重开记录，核对关联数量、缩略图和正文。换选其他事件清空旧图，返回时恢复原图。缩至 1366×768 后仍有附件入口、可读描述和不相交的操作按钮。放大时恢复照片，选中项和文字保持不变。
+3. 从附件和关联证据两处打开归档照片，按原名筛选证据。用 Windows Media Foundation 播放 320×180、6 秒、72 帧的合成 H.264 MP4。暂停后发出四次 Page Down，核对播放器返回的定位时间，继续播放确认时钟推进，重播确认回到开头。另将截图中的彩条区域与 FFmpeg 解码的 72 帧比较，按 RGB 平均绝对差独立寻找最接近的源帧。三档缩放的暂停截图均匹配 2.5 秒处的第 30 帧（从零计）。该结果不覆盖所有 HEVC、MOV 编码及精确逐帧定位。
+4. 截图及证据服务共 63 项通过。包括 JPG / JPEG、PNG、HEIC / HEIF、MP4 / M4V、MOV 的相关检查，拒绝超过 512 MiB 的单文件、错误格式及越界来源。核对重复导入、事件版本变化、取消回滚、原件导出和备份恢复。附件不改变文字同步负载。HEIC / HEIF 保留原件，在兼容程序中查看。
+
+### 原生窗口与缩放
+
+| Windows 缩放 | 工程上下文通过项 | 专项路由通过项（深 / 浅） | 大窗缩略图 / 正文 / 行高（px） | 暂停定位 / 片长 |
+| --- | --- | --- | --- | --- |
+| 100% | 593 | 104 / 104 | 189 / 446 / 17 | 00:02 / 00:06 |
+| 125% | 595 | 105 / 105 | 190 / 336 / 22 | 00:02 / 00:06 |
+| 150% | 594 | 106 / 106 | 149 / 246 / 26 | 00:02 / 00:06 |
+
+- 专项路由在 1366×768、1600×900、1920×1080 三种窗口尺寸中检查。统计值对应各自日志，包含已有页面回归。已选项目时独立显示设备位号，项目名称仍见顶栏与详情。事件描述按行高换行，超过两行的全文可在详情中滚动查看。现场归档中 66 张 PNG 均核对归档字节、有效图像和明暗范围。本节链接的九张图直接取自该 Windows 运行，已经逐字节复核。
+- [浅色事件页](recovery-evidence/alpha-media-light-dpi144.png) · [深色驾驶舱](recovery-evidence/alpha-media-dashboard-populated-dpi96.png)。山景是依据预览配色制作的独立应用素材。正文、表格和证据保留实色背景。按 sRGB 相对亮度计算，cyber 与 daylight 的正文相对阅读面分别为 13.07∶1、13.78∶1，辅助文字分别为 8.11∶1、6.75∶1。仅核对内置配色的指定色对。两张设计原件尚待提供，[完整双模式](UI-DESIGN-V5/VISUAL-BASELINE.md)留待 Beta 验收。
+- [Windows 验收包](https://github.com/zong-technology/DeskBox/actions/runs/49256208134/artifacts/16832355412) · [桌面恢复记录](https://github.com/zong-technology/DeskBox/actions/runs/49256208134/artifacts/16830633074)。Windows Server 2025，单屏 1920×1080，隔离的合成资料。原生 138 项、安装升级与回退 85 项通过。便携包两次在应用目录外启动、正常退出，测试配置与探针保留。没有验证用户现场设备、受监管项目或 iPhone 真机，也没有发布正式版本。
+- 云桌面请求 2560×1440 和 3840×2160 返回 -2。175% 未执行，200% 在该显示器上不可用。待测 Windows 10/11、物理多屏、混合 DPI 和长时运行。
+
+### 排障与复测
+
+- [49125990728](https://github.com/zong-technology/DeskBox/actions/runs/49125990728)、[49126132345](https://github.com/zong-technology/DeskBox/actions/runs/49126132345)、[49126777815](https://github.com/zong-technology/DeskBox/actions/runs/49126777815) 分别暴露编译重载、模态框返回时序和异步预览等待问题。已修正并保留重试与等待检查。
+- [49127275062](https://github.com/zong-technology/DeskBox/actions/runs/49127275062) 记录旧播放器不可解码时的明确提示和导出入口。[49128622802](https://github.com/zong-technology/DeskBox/actions/runs/49128622802) 发现 150% 下缩略图隐藏。[49185158959](https://github.com/zong-technology/DeskBox/actions/runs/49185158959) 改用 MFPlay 并确认三档均能显示缩略图与本机播放画面。
+- [49186475985](https://github.com/zong-technology/DeskBox/actions/runs/49186475985) 有画面但取不到总时长。依据 MFPlay 合约分别处理无符号时长和有符号播放位置。[49187369623](https://github.com/zong-technology/DeskBox/actions/runs/49187369623) 三档均确认暂停定位、继续和重播。
+- [49187763640](https://github.com/zong-technology/DeskBox/actions/runs/49187763640) 和 [49189367351](https://github.com/zong-technology/DeskBox/actions/runs/49189367351) 的两个独立窗口流程均在打开事件编辑器时超时。已移除调尺寸时反复切换滚动样式的处理。改为原生文本控件管理滚动后，再次验证了[缩窄后的长错误提示](recovery-evidence/alpha-media-error-compact-dpi144.png)可滚动、先前选择保留和 HEIF 待存提示。
+- [49253939388](https://github.com/zong-technology/DeskBox/actions/runs/49253939388) 操作通过，复看发现缩放后长错误通知的末行只露出一部分。现将失败原因排在文件名前，按实际编辑字体为提示预留三行。实测三档行高依次为 19、21、25 px，可读区域高 57、63、75 px，均能完整显示三行并滚动到文件名最后一字。

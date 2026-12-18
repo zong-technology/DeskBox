@@ -1,5 +1,7 @@
 # DeskBox Mobile 0.7.0 (8)
 
+The V5 Alpha incident editor accepts multiple photos and videos selected in Photos or Files. Verified originals stay on the device, grouped by project and incident. Export required files before removing the app. The existing text sync protocol is unchanged. See [incident media and handover](../../docs/V5-INCIDENT-MEDIA.md#在-iphone-添加和导出).
+
 Native SwiftUI iOS 17 client. The unsigned iPhoneOS arm64 IPA has passed a real GitHub macOS/Xcode build. Keep the original signing team and Bundle ID for an in-place update.
 
 Cloud account sync works across networks while DeskBox is running on Windows. Local TLS pairing remains available.

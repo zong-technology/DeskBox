@@ -85,6 +85,14 @@
 - `KnowledgeSearchIssue` 独立记录单个文件读取错误，避免把解析失败伪装成无匹配。
 - 返回 UI 前按当前项目重新校验来源。SHA-256 用于文件身份核对，不代表不可篡改存储。
 
+## 现场事件照片与视频
+
+- `IncidentMediaFile` 仅在待存期间持有项目上下文、相对路径、类型、大小和 SHA-256。选择文件时不写台账。
+- `Evidence.Source.Type` 为 `incident-photo` 或 `incident-video`。原件通过 `TraceLink.Kind = incident` 关联到项目、事件 ID 和归档时的事件版本。同一事件对相同内容去重。保留既有截图证据类型。
+- 不将本机路径、二进制或验证证据 ID 写入同步 DTO。既有 `IncidentDto.AttachmentIds` 原值保留。文字版本与附件事务独立，后者失败时可用已保存的版本重试。[工作流程](USER-FLOWS.md#现场事件照片与视频)
+- iPhone 在 Application Support 的 `IncidentMedia-v1` 下，以项目 ID 与事件 ID 的独立 SHA-256 作为两级目录名。批次由 UUID 定位，`index.json` 保留名称、字节数与内容摘要。批内以摘要分目录存放原件，允许不同内容使用同名文件。文件写入受保护目录并排除自动备份。仅将完整批次移入事件目录。
+
+
 ## alpha.5.8 故障案例库
 
 `FaultCase` 由稳定事件 ID、项目 ID、事件版本、内容指纹、字段值和复核元数据构成。记录跨项目拒绝。仪表与证据使用 `FaultCaseReference`，包含稳定 ID、版本、来源，证据另含原图 ID 和归档摘要。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)

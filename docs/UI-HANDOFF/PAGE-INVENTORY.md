@@ -54,6 +54,12 @@
 
 截图助手 `screen-evidence` 包含项目、截图模式和尺寸、可拖选预览、键盘坐标、标注工具、关联项、复制和归档。验证工作台的测试执行与证据库保留文件归档入口，并提供截图及导出证据。现场事件可预填关联取证，或打开该事件的归档证据列表 `incident-evidence`。 [入口与交互](../V5-ALPHA5-SCREEN-EVIDENCE.md)
 
+## 现场事件照片与视频
+
+当前事件列表 `project-incident-list` 与详情 `incident-detail` 共享选中 ID。影像数量和预览在 `incident-selected-media`、`incident-selected-photo`。事件编辑器 `incident-editor` 宽窗并排、紧凑时保留两个页签。文件表格 `incident-media-list` 区分待存和已归档。查看器 `incident-media-viewer` 可从事件或关联证据打开。[入口](NAVIGATION-MAP.md#现场事件影像) · [错误处理](ERROR-STATES.md#现场事件影像)
+
+iPhone 的 `IncidentEditor` 在现场调查和处理措施之间显示 `IncidentMediaPanel`。入口包括 `incident.photo-library`、`incident.files`、`incident.view-photo` 和 `incident.view-video`。待存行显示 `incident.discard`，已归档行显示 `incident.export`。按钮按宽度重排，保留系统相册、Quick Look 和「文件」的原生操作。
+
 ## alpha.5.8 故障案例库
 
 现场工程增加 `incident-case-library`，含关键词与状态筛选、分页、详情、仪表／证据反查和恢复。`incident-case-review-confirm` 显示事件 ID 与版本，由操作者确认。 [操作、数据和验收](../V5-ALPHA5-FAULT-CASES.md)

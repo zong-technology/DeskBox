@@ -8,6 +8,8 @@
 
 ## Windows 下载与开发状态
 
+V5 Alpha 已在「现场工程 → 现场事件」增加照片和视频入口。可从当前项目多选或拖入原件，核对后随事件保存。手机与电脑各自保留本机影像，文字按原设置同步。[影像操作和移交](docs/V5-INCIDENT-MEDIA.md) · [当前受测版本](docs/PROJECT_STATE.md) · [双模式设计与分阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+
 | 版本或分支 | 用途 |
 | --- | --- |
 | [Recovery R3.1 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/48684228003/artifacts/16474566014) | 当前 Windows 候选。十二页共用自适应导航，驾驶舱、项目目录、AI、搜索与验证台账按当前任务分配空间。归档保留到 2026-12-18 00:59 UTC。 [改版对照](docs/recovery-evidence/r31-layout-comparison.jpg) · [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r31) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r31-候选-sha-256) |

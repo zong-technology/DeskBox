@@ -67,6 +67,9 @@
 | `ValidationService.ArchiveEvidence / VerifyEvidence / EvidencePath / ExportEvidence / RestoreEvidence` | 归档原件或衍生件，通过 SHA-256 与大小复核证据，定位或导出当前项目归档；只允许用大小和哈希一致的项目文件恢复异常证据。 |
 | `ScreenEvidenceService.Capture / Crop / Preview / Render` | 接收项目、Windows 窗口或坐标、模式、区域或标注及取消令牌。返回需要释放的帧或位图。编辑副本使用原始像素坐标。 |
 | `ScreenEvidenceService.Targets / Archive / ReadIncidentEvidence` | 读取当前项目的关联候选，接受可选测试执行、现场事件和说明。归档输出原图及可选衍生证据，反查核对事件当前项目归属。备份只读或关联失效时拒绝写入。 [截图契约](../V5-ALPHA5-SCREEN-EVIDENCE.md#数据与接口) |
+| `LocalSyncCoordinator.SaveIncidentRevision` | 内部调用。以预期版本保存文字，返回实际写入的 SyncRecord。既有 SaveIncident 签名和同步协议保持不变。 |
+| `ValidationService.PrepareIncidentMedia / AttachIncidentMedia` | 项目文件预检返回 IncidentMediaFile。提交传入 ProjectContext、事件 ID、预期版本、待存选择、取消令牌和可选进度。复核原件、版本与项目后在同一证据事务内归档并建立关联，返回新增 Evidence 列表。重复项不计入新增。 |
+| iPhone `IncidentEditingSession` 与 `IncidentMediaLibrary` | 从系统选择器接收已授权文件。流式暂存、检查照片类型或视频轨、按内容去重。保存前后核对事件和项目。文字变更复用 OfflineStore，影像批次独立提交。预览或导出前校验大小和 SHA-256。[原生检查](../../tools/mobile-incident-media-check.swift) |
 | `ValidationService.Review / CloseDeviation / AssessImpact` | 根据验证计划中的审核人执行验证工作流，处理偏差、依据明确的审核版本关闭，以及授权人员评估变更重测决定。 |
 | `ValidationService.Restore` | 从可验证的上一版台账执行明确恢复。 |
 | `ValidationTrace.Related(project, snapshot, id, token, service)` | 按记录 ID 或 TagId 读取同项目有效入边和出边。 |
