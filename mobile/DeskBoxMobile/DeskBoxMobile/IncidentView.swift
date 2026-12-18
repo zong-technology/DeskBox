@@ -39,7 +39,7 @@ struct IncidentView: View {
                     }
                 }
             }.workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively).navigationTitle("现场事件")
-            .searchable(text: $query, prompt: "搜索项目、设备、现象或负责人")
+            .workspaceSearch($query, title: "搜索事件", prompt: "搜索项目、设备、现象或负责人")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { editing = Incident() } label: { Label("新建事件", systemImage: "plus") } } }
             // A media-only save leaves the synchronized event revision untouched.
             .sheet(item: $editing, onDismiss: { mediaRevision += 1 }) { item in

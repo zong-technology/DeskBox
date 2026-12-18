@@ -19,4 +19,55 @@ struct MobilePrimaryButtonStyle: ButtonStyle {
 extension View {
     func workspacePage() -> some View { self.scrollContentBackground(.hidden).background(MobileStyle.background).tint(MobileStyle.accent).navigationBarTitleDisplayMode(.inline) }
     func workspaceCard() -> some View { self.padding(16).background(MobileStyle.panel, in: RoundedRectangle(cornerRadius: 17)).overlay(RoundedRectangle(cornerRadius: 17).stroke(MobileStyle.line, lineWidth: 1)) }
+    func workspaceSearch(_ query: Binding<String>, title: String, prompt: String) -> some View {
+        modifier(WorkspaceSearch(query: query, title: title, prompt: prompt))
+    }
+}
+
+/// Keep search and the scrollable content in separate rows. On a compact
+/// iPhone the system floating search bar can cover two lines at larger sizes.
+private struct WorkspaceSearch: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @FocusState private var focused: Bool
+    @Binding var query: String
+    let title: String
+    let prompt: String
+
+    func body(content: Content) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Button { focused = true } label: {
+                    Image(systemName: "magnifyingglass").font(.callout)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .accessibilityLabel(title)
+                TextField(title, text: $query, prompt: Text(typeSize > .large || focused ? title : prompt))
+                    .textFieldStyle(.plain)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .focused($focused).submitLabel(.search).onSubmit { focused = false }
+                    .frame(minHeight: 44).padding(.trailing, 8)
+                    .accessibilityLabel(title).accessibilityHint(prompt)
+                    .accessibilityIdentifier("workspace.search")
+                if focused || !query.isEmpty {
+                    Button {
+                        query = ""
+                        focused = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.callout)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(query.isEmpty ? "结束搜索" : "清空搜索")
+                    .accessibilityIdentifier("workspace.search.clear")
+                }
+            }
+            .buttonStyle(.plain).foregroundStyle(MobileStyle.fieldInk).tint(MobileStyle.accent)
+            .background(MobileStyle.panel, in: RoundedRectangle(cornerRadius: 14))
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            content.contentMargins(.top, 8, for: .scrollContent).clipped()
+        }
+        .background(MobileStyle.background)
+        .toolbarBackground(MobileStyle.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+    }
 }

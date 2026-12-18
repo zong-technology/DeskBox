@@ -262,7 +262,7 @@ struct TasksView: View {
                                 VStack(alignment: .leading, spacing: 7) {
                                     Text(task.title).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                                     Text((task.priority == "high" ? "高优先级 · " : "") + (task.due.isEmpty ? "无截止日期" : task.due)).font(.caption).foregroundStyle(task.priority == "high" ? Color.orange : Color.secondary)
-                                    if !task.notes.isEmpty { Text(task.notes).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                                    if !task.notes.isEmpty { Text(task.notes).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8).contentShape(Rectangle())
                             }.buttonStyle(.plain)
                         }.listRowBackground(MobileStyle.panel)
@@ -273,7 +273,7 @@ struct TasksView: View {
                     }
                 }
             }.workspacePage().scrollDismissesKeyboard(.interactively)
-            .searchable(text: $query, prompt: "搜索任务标题、备注或负责人").navigationTitle("工程任务")
+            .workspaceSearch($query, title: "搜索任务", prompt: "搜索任务标题、备注或负责人").navigationTitle("工程任务")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { editing = MobileTask() } label: { Image(systemName: "plus").frame(width: 44, height: 44) }.accessibilityLabel("新建任务") } }
             .sheet(item: $editing) { task in TaskEditor(task: task, isNew: !store.tasks.contains(where: { $0.id == task.id })) }
             .confirmationDialog("删除后将在下次同步时提交删除标记，是否继续？", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -333,14 +333,24 @@ struct ProjectsView: View {
                 NavigationLink { ProjectDetailView(project: project) } label: {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(project.name).font(.headline).fixedSize(horizontal: false, vertical: true)
-                        HStack { Label(project.number.isEmpty ? "工程项目" : project.number, systemImage: "folder").font(.caption).foregroundStyle(.secondary); Spacer(minLength: 8); Text(project.progressApplicable == false ? "N/A" : "\(Int(min(100, max(0, project.progress))))%").font(.subheadline.monospacedDigit().bold()).foregroundStyle(MobileStyle.accent) }
+                        let number = Label(project.number.isEmpty ? "工程项目" : project.number, systemImage: "folder")
+                            .font(.caption).foregroundStyle(.secondary)
+                        let progress = Text(project.progressApplicable == false ? "N/A" : "\(Int(min(100, max(0, project.progress))))%")
+                            .font(.subheadline.monospacedDigit().bold()).foregroundStyle(MobileStyle.accent)
+                        ViewThatFits(in: .horizontal) {
+                            HStack { number.fixedSize(); Spacer(minLength: 8); progress.fixedSize() }
+                            VStack(alignment: .leading, spacing: 6) {
+                                number.fixedSize(horizontal: false, vertical: true)
+                                progress
+                            }
+                        }
                         if project.progressApplicable != false { ProgressView(value: min(100, max(0, project.progress)), total: 100).tint(MobileStyle.accent) }
                         Text([project.customer, project.equipment].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }.padding(.vertical, 8)
                 }.listRowBackground(MobileStyle.panel)
             }.workspacePage().scrollDismissesKeyboard(.interactively)
             .overlay { if visible.isEmpty { ContentUnavailableView("暂无匹配项目", systemImage: "folder", description: Text("按编号、客户或设备搜索，或连接电脑同步项目。")) } }
-            .searchable(text: $query, prompt: "搜索项目、编号、客户或设备").navigationTitle("工程项目")
+            .workspaceSearch($query, title: "搜索项目", prompt: "搜索项目、编号、客户或设备").navigationTitle("工程项目")
         }
     }
 }

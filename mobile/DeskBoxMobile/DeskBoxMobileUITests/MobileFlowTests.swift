@@ -252,6 +252,37 @@ final class MobileFlowTests: XCTestCase {
         }
         XCTAssertFalse(app.buttons["incident.discard"].firstMatch.exists)
         capture("duplicate")
+        // With the accessibility font, search must have its own space. Scroll
+        // to the end of the actual saved record and check its last line.
+        app.terminate()
+        app.launchArguments = ["--hologram-preview", "incidents-large", "-AppleLanguages", "(en)"]
+        app.launch()
+        let search = app.textFields["workspace.search"]
+        let clear = app.buttons["workspace.search.clear"]
+        guard archivedRow.waitForExistence(timeout: 15), search.waitForExistence(timeout: 10) else {
+            capture("no-search")
+            print(app.debugDescription)
+            return XCTFail("The large-text event list must expose search and the saved record")
+        }
+        XCTAssertLessThanOrEqual(search.frame.maxY, archivedRow.frame.minY)
+        capture("search-large")
+        search.tap()
+        search.typeText("no-match-890")
+        XCTAssertTrue(archivedRow.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.tap()
+        XCTAssertTrue(archivedRow.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("pt-101\n")
+        XCTAssertTrue(archivedRow.waitForExistence(timeout: 10))
+        if archivedRow.frame.maxY > app.frame.maxY - 20 { app.swipeUp() }
+        capture("search-match")
+        XCTAssertTrue(archivedRow.isHittable)
+        XCTAssertLessThanOrEqual(archivedRow.frame.maxY, app.frame.maxY)
+        XCTAssertEqual(search.value as? String, "pt-101")
+        clear.tap()
+        XCTAssertTrue(archivedRow.waitForExistence(timeout: 10))
+        print("PASS large-text lookup, clearing and archived event visibility")
         print("PASS native incident photo and video round trip")
         #else
         throw XCTSkip("Simulator-only test.")
