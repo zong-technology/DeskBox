@@ -104,10 +104,12 @@ struct FieldMountain: View {
     @ViewBuilder private var importButtons: some View {
         PhotosPicker(selection: $picks, selectionBehavior: .ordered, matching: .any(of: [.images, .videos]),
                      preferredItemEncoding: .current) {
-            Label("从相册选择", systemImage: "photo.on.rectangle.angled").fixedSize().frame(minHeight: 44)
+            Label("从相册选择", systemImage: "photo.on.rectangle.angled")
+                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
         }.accessibilityIdentifier("incident.photo-library")
         Button { chooseFiles = true } label: {
-            Label("从文件添加", systemImage: "folder.badge.plus").fixedSize().frame(minHeight: 44)
+            Label("从文件添加", systemImage: "folder.badge.plus")
+                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
         }.accessibilityIdentifier("incident.files")
     }
 
@@ -128,20 +130,28 @@ struct FieldMountain: View {
     }
 
     @ViewBuilder private func rowActions(_ asset: IncidentMediaLibrary.Asset) -> some View {
-        Button(asset.video ? "查看视频" : "查看照片") {
+        Button {
             perform { preview = try await session.preview(asset, in: store) }
+        } label: {
+            mediaAction(asset.video ? "查看视频" : "查看照片")
         }
         .accessibilityIdentifier(asset.video ? "incident.view-video" : "incident.view-photo")
-        .fixedSize().frame(minHeight: 44)
         if asset.pending {
-            Button("移除待存") { session.discard(asset) }
-                .accessibilityIdentifier("incident.discard").fixedSize().frame(minHeight: 44)
+            Button { session.discard(asset) } label: { mediaAction("移除待存") }
+                .accessibilityIdentifier("incident.discard")
         } else {
-            Button("导出原件") {
+            Button {
                 perform { export = OriginalExport(url: try await session.preview(asset, in: store)) }
+            } label: {
+                mediaAction("导出原件")
             }
-            .accessibilityIdentifier("incident.export").fixedSize().frame(minHeight: 44)
+            .accessibilityIdentifier("incident.export")
         }
+    }
+
+    private func mediaAction(_ title: String) -> some View {
+        Text(title).fixedSize(horizontal: false, vertical: true)
+            .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
     }
 
     private func perform(_ operation: @escaping () async throws -> Void) {

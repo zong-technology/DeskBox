@@ -37,6 +37,9 @@ final class MobileFlowTests: XCTestCase {
             print(app.debugDescription)
             return XCTFail("Missing isolated incident")
         }
+        let archivedRow = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                           "incident.record.qa-incident", "本机照片 1 · 视频 1")).firstMatch
+        XCTAssertFalse(archivedRow.exists)
         capture("list")
         app.buttons["incident.record.qa-incident"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["incident.project"].firstMatch.waitForExistence(timeout: 12))
@@ -75,11 +78,16 @@ final class MobileFlowTests: XCTestCase {
         _ = reach("incident.view-video")
         capture("pending")
         reach("incident.save", scroll: false).tap()
-        XCTAssertTrue(app.buttons["incident.record.qa-incident"].waitForExistence(timeout: 8))
+        guard archivedRow.waitForExistence(timeout: 12) else {
+            capture("missing-counts")
+            print(app.debugDescription)
+            return XCTFail("The event list must show the archived photo and video after a media-only save")
+        }
+        capture("saved-list")
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["incident.record.qa-incident"].waitForExistence(timeout: 10))
-        app.buttons["incident.record.qa-incident"].tap()
+        XCTAssertTrue(archivedRow.waitForExistence(timeout: 12))
+        archivedRow.tap()
         _ = reach("incident.export")
         XCTAssertFalse(app.buttons["incident.discard"].firstMatch.exists)
         capture("archived")

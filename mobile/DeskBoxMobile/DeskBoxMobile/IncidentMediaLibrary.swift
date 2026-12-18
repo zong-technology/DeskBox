@@ -66,6 +66,11 @@ struct IncidentMediaLibrary: Sendable {
         fileprivate let previous: Set<String>
     }
 
+    struct Inventory: Equatable, Sendable {
+        let photos: Int
+        let videos: Int
+    }
+
     init(projectID: String, incidentID: String, storage: URL? = nil) throws {
         guard !projectID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !incidentID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -98,13 +103,18 @@ struct IncidentMediaLibrary: Sendable {
         hash.map { String(format: "%02x", $0) }.joined()
     }
 
-    // Capped, cancellable reads keep video bytes out of the in-memory sync snapshot.
-    private static func digest(_ source: URL, copyingTo copy: URL? = nil) throws -> Entry {
+    private static func fileSize(_ source: URL) throws -> Int64 {
         let info = try source.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
         guard source.isFileURL, info.isRegularFile == true, info.isSymbolicLink != true,
               let size = info.fileSize, size > 0, Int64(size) <= maximumBytes else {
             throw Failure("请选择有效的本机文件，每份原件最多 512 MiB。")
         }
+        return Int64(size)
+    }
+
+    // Capped, cancellable reads keep video bytes out of the in-memory sync snapshot.
+    private static func digest(_ source: URL, copyingTo copy: URL? = nil) throws -> Entry {
+        let size = try fileSize(source)
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
         var output: FileHandle?
@@ -181,6 +191,22 @@ struct IncidentMediaLibrary: Sendable {
             }
         }
         return result
+    }
+
+    // Scrolling the event list must not read and hash every video. Check the local
+    // inventory and sizes here; preview and export still verify the complete bytes.
+    func inventory() async throws -> Inventory {
+        try Task.checkCancellation()
+        let assets = try list()
+        var videos = 0
+        for asset in assets {
+            try Task.checkCancellation()
+            guard try Self.fileSize(asset.url) == asset.bytes else {
+                throw Failure("本机原件大小已变化。")
+            }
+            if asset.video { videos += 1 }
+        }
+        return Inventory(photos: assets.count - videos, videos: videos)
     }
 
     func prepare(_ selected: [Asset], existing: [Asset]) async throws -> Batch {

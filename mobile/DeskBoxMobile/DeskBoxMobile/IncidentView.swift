@@ -5,6 +5,7 @@ struct IncidentView: View {
     @State private var query = ""
     @State private var state = "all"
     @State private var editing: Incident?
+    @State private var mediaRevision = 0
     private var visible: [Incident] {
         store.incidents.filter { item in
             (state == "all" || item.status == state) && (query.isEmpty || [item.description, item.equipment, item.owner, item.cause, item.solution, projectName(item.projectId)].joined(separator: " ").localizedCaseInsensitiveContains(query))
@@ -29,17 +30,10 @@ struct IncidentView: View {
                 Section("调查与处理记录") {
                     if visible.isEmpty { ContentUnavailableView("暂无匹配事件", systemImage: "checkmark.shield", description: Text("记录现场现象、设备位号、根因和措施，并与电脑同步。")) }
                     ForEach(visible) { item in
+                        let project = store.loadFailed || item.projectId.isEmpty ? nil : store.projects.first { $0.id == item.projectId }
                         Button { editing = item } label: {
-                            VStack(alignment: .leading, spacing: 8) {
-                                HStack { Label(item.severity, systemImage: "exclamationmark.triangle.fill").foregroundStyle(item.severity == "S1" ? .red : .orange); Spacer(); Text(item.stateLabel).foregroundStyle(.cyan) }.font(.caption.bold())
-                                Text(item.description).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                                Text(projectName(item.projectId) + (item.equipment.isEmpty ? "" : " · " + item.equipment))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Text((item.owner.isEmpty ? "未指定负责人" : item.owner) + "  ·  " +
-                                    Date(timeIntervalSince1970: Double(item.updatedAt) / 1000).formatted(date: .numeric, time: .omitted))
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }.padding(.vertical, 6)
-                                .font(.subheadline).foregroundStyle(MobileStyle.fieldInk)
+                            IncidentRowLabel(item: item, project: project, mediaRevision: mediaRevision)
+                                .id(project?.id)
                         }.buttonStyle(.plain).listRowBackground(MobileStyle.fieldSurface)
                             .accessibilityIdentifier("incident.record." + item.id)
                     }
@@ -47,7 +41,51 @@ struct IncidentView: View {
             }.workspacePage().tint(MobileStyle.fieldAccent).scrollDismissesKeyboard(.interactively).navigationTitle("现场事件")
             .searchable(text: $query, prompt: "搜索项目、设备、现象或负责人")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button { editing = Incident() } label: { Label("新建事件", systemImage: "plus") } } }
-            .sheet(item: $editing) { item in IncidentEditor(incident: item, isNew: !store.incidents.contains(where: { $0.id == item.id })) }
+            // A media-only save leaves the synchronized event revision untouched.
+            .sheet(item: $editing, onDismiss: { mediaRevision += 1 }) { item in
+                IncidentEditor(incident: item, isNew: !store.incidents.contains(where: { $0.id == item.id }))
+            }
+        }
+    }
+}
+
+private struct IncidentRowLabel: View {
+    let item: Incident
+    let project: MobileProject?
+    let mediaRevision: Int
+    @State private var mediaNote: String?
+
+    var body: some View {
+        let name = project?.name ?? (item.projectId.isEmpty ? "未关联项目" : item.projectId)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(item.severity, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(item.severity == "S1" ? .red : .orange)
+                Spacer()
+                Text(item.stateLabel).foregroundStyle(.cyan)
+            }.font(.caption.bold())
+            Text(item.description).foregroundStyle(.primary)
+            Text(name + (item.equipment.isEmpty ? "" : " · " + item.equipment))
+            Text((item.owner.isEmpty ? "未指定负责人" : item.owner) + "  ·  " +
+                 Date(timeIntervalSince1970: Double(item.updatedAt) / 1000).formatted(date: .numeric, time: .omitted))
+            if let mediaNote {
+                Label(mediaNote, systemImage: "photo.stack").font(.subheadline.weight(.medium))
+                    .foregroundStyle(MobileStyle.fieldAccent)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 6)
+        .font(.subheadline).foregroundStyle(MobileStyle.fieldInk)
+        .task(id: mediaRevision) {
+            guard let project else { return }
+            do {
+                let library = try IncidentMediaLibrary(projectID: project.id, incidentID: item.id)
+                let counts = try await library.inventory()
+                try Task.checkCancellation()
+                mediaNote = counts.photos + counts.videos > 0 ? "本机照片 \(counts.photos) · 视频 \(counts.videos)" : nil
+            } catch {
+                if !Task.isCancelled { mediaNote = "本机影像待核对" }
+            }
         }
     }
 }
