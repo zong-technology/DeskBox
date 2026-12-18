@@ -265,7 +265,7 @@ jobs:
               $scale = $null
               try { $scale = [DeskBoxCIDisplay]::ReadScale() } catch { Write-Output ("BLOCKED DPI matrix: " + $_.Exception.Message) }
               if ($scale) {
-                foreach ($dpi in 120,144,192) {
+                foreach ($dpi in [DeskBoxCIDisplay]::ScaledDpis) {
                   $relative = $scale.Minimum + ($dpi - 96) / 24
                   if ($relative -gt $scale.Maximum) { Write-Output "BLOCKED DPI ${dpi}: display does not support this scale"; continue }
                   $result = [DeskBoxCIDisplay]::SetScale($scale, [int]$relative)

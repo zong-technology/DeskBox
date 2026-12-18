@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory=$true)][string]$SetupPath,
     [string]$SourceExe = 'dist\DeskBox.exe',
     [string]$OutputDir = 'dist\installer-qa',
-    [ValidateSet(96,120,144)][int]$ExpectedDpi = 96,
+    [ValidateSet(96,120,144,168,192)][int]$ExpectedDpi = 96,
     [string]$TiaFixtureDir = '',
     [string]$BuiltNativeLog = ''
 )
@@ -128,7 +128,7 @@ try {
         $probeFailure = ''
         try { $displayScale = [DeskBoxCIDisplay]::ReadScale() }
         catch { $probeFailure = $_.Exception.GetBaseException().Message }
-        foreach ($level in 120,144) {
+        foreach ($level in [DeskBoxCIDisplay]::ScaledDpis) {
             $scaledApp = $null
             $scaleApplied = $false
             $result = @{Dpi=$level; Status='BLOCKED'; Evidence=$probeFailure}
@@ -171,7 +171,7 @@ try {
         }
     }
     if ($dpiMatrix.Count -eq 1) {
-        foreach ($level in 120,144) { if ($level -ne $ExpectedDpi) { $dpiMatrix.Add(@{Dpi=$level; Status='BLOCKED'; Evidence='No hosted scale probe in this session'}) } }
+        foreach ($level in 96,120,144,168,192) { if ($level -ne $ExpectedDpi) { $dpiMatrix.Add(@{Dpi=$level; Status='BLOCKED'; Evidence='No hosted scale probe in this session'}) } }
     }
     @{ Windows=$windows.Caption; Build=$windows.BuildNumber; DeviceDpi=$dpi; InputMethodTips=$inputProfiles; MicrosoftPinyinTested=$false; DpiMatrix=$dpiMatrix.ToArray() } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $output 'installed-tia-environment.json') -Encoding UTF8

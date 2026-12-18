@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet(96,120,144)]
+    [ValidateSet(96,120,144,168,192)]
     [int]$ExpectedDpi,
     [string]$SourceExe = ''
 )

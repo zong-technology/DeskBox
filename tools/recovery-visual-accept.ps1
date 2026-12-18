@@ -28,7 +28,7 @@ try {
     try { $scale = [DeskBoxCIDisplay]::ReadScale() }
     catch { Write-Output ('BLOCKED optional DPI capture: ' + $_.Exception.Message) }
     if ($scale) {
-        foreach ($dpi in 120,144,192) {
+        foreach ($dpi in [DeskBoxCIDisplay]::ScaledDpis) {
             $relative = $scale.Minimum + ($dpi - 96) / 24
             if ($relative -gt $scale.Maximum) { Write-Output "BLOCKED visual capture at $dpi DPI: unsupported scale"; continue }
             $result = [DeskBoxCIDisplay]::SetScale($scale, [int]$relative)

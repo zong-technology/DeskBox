@@ -5,6 +5,9 @@ Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 public static class DeskBoxCIDisplay {
+    // The initial 96 DPI pass runs before changing the hosted display.
+    // Share the remaining 125%, 150%, 175% and 200% trials across all probes.
+    public static readonly int[] ScaledDpis = { 120, 144, 168, 192 };
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern bool EnumDisplaySettings(string device,int mode,IntPtr settings);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int ChangeDisplaySettings(IntPtr settings,int flags);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
