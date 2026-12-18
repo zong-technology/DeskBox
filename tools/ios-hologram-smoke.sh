@@ -50,6 +50,35 @@ for label in main small; do
     tail -90 "$OUT/$label-flows.log"
     if [ "$status" -ne 0 ]; then exit "$status"; fi
     grep -q 'PASS native incident photo and video round trip' "$OUT/$label-flows.log"
+    # Inspect only the just-created simulator's synthetic project. The test report
+    # contains hashes and sizes, never the contents of a device's photo library.
+    data="$(xcrun simctl get_app_container "$device" com.deskbox.mobile data)"
+    python3 - "$data" "$ROOT" "$OUT/$label-inventory.json" <<'PY'
+import hashlib, json, pathlib, sys
+data, repo, receipt = map(pathlib.Path, sys.argv[1:])
+def digest(value): return hashlib.sha256(value).hexdigest()
+base = data / 'Library' / 'Application Support' / 'IncidentMedia-v1'
+expected = base / digest(b'qa-project') / digest(b'qa-incident')
+indexes = list(base.rglob('index.json'))
+assert len(indexes) == 1 and indexes[0].parent.parent == expected, 'wrong project or event'
+index = indexes[0]
+sources = {'photo': repo / 'assets/engineering-factory.png', 'video': repo / 'tools/fixtures/incident-test.mp4'}
+report = {}
+for entry in json.loads(index.read_text()):
+    name = entry['name']
+    assert pathlib.Path(name).name == name and name not in ('.', '..')
+    key = entry['digest']
+    assert len(key) == 64 and all(c in '0123456789abcdef' for c in key)
+    file = index.parent / key / name
+    assert file.resolve().is_relative_to(expected.resolve())
+    assert file.stat().st_size == entry['size'] > 0 and digest(file.read_bytes()) == key
+    kind = 'video' if file.suffix.lower() in ('.mov', '.mp4', '.m4v') else 'photo'
+    assert kind not in report, 'duplicate asset kind'
+    report[kind] = dict(size=entry['size'], sha256=key, matchesFixture=digest(sources[kind].read_bytes()) == key)
+assert report.keys() == sources.keys()
+receipt.write_text(json.dumps(report, indent=2))
+print('PASS verified incident archive in simulator', json.dumps(report))
+PY
     xcrun simctl shutdown "$device"
     continue
   fi

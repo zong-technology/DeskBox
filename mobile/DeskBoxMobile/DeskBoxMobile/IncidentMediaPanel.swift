@@ -52,7 +52,7 @@ struct FieldMountain: View {
         Section {
             if session.ready && session.current(in: store) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 24) { importButtons }
+                    HStack(spacing: 20) { importButtons }.fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: 6) { importButtons }
                 }
                 .buttonStyle(.borderless)
@@ -104,13 +104,20 @@ struct FieldMountain: View {
     @ViewBuilder private var importButtons: some View {
         PhotosPicker(selection: $picks, selectionBehavior: .ordered, matching: .any(of: [.images, .videos]),
                      preferredItemEncoding: .current) {
-            Label("从相册选择", systemImage: "photo.on.rectangle.angled")
-                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            importLabel("从相册选择", icon: "photo.on.rectangle.angled")
         }.accessibilityIdentifier("incident.photo-library")
         Button { chooseFiles = true } label: {
-            Label("从文件添加", systemImage: "folder.badge.plus")
-                .fixedSize(horizontal: false, vertical: true).frame(minHeight: 44)
+            importLabel("从文件添加", icon: "folder.badge.plus")
         }.accessibilityIdentifier("incident.files")
+    }
+
+    // A Form can collapse a system Label to its icon. Keep the visible title in
+    // the button layout, including the vertical fallback for larger text.
+    private func importLabel(_ title: String, icon: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(title).fixedSize(horizontal: false, vertical: true)
+        }.frame(minHeight: 44).contentShape(Rectangle())
     }
 
     private func mediaRow(_ asset: IncidentMediaLibrary.Asset) -> some View {
@@ -123,7 +130,7 @@ struct FieldMountain: View {
             Text("\(asset.pending ? "待保存" : "本机已归档") · \(asset.video ? "视频" : "照片") · \(ByteCountFormatter.string(fromByteCount: asset.bytes, countStyle: .file))")
                 .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 26) { rowActions(asset) }
+                HStack(spacing: 26) { rowActions(asset) }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading) { rowActions(asset) }
             }.buttonStyle(.borderless)
         }.listRowBackground(MobileStyle.fieldSurface)

@@ -19,7 +19,7 @@ permissions:
 jobs:
   simulator:
     runs-on: ${{ inputs.runner == 'github-hosted' && 'macos-latest' || fromJSON('["self-hosted","macOS","deskbox-qa"]') }}
-    timeout-minutes: 25
+    timeout-minutes: ${{ inputs.verify_incidents && 40 || 25 }}
     steps:
       - uses: actions/checkout@v4
       - name: Verify local incident photos and videos
@@ -53,6 +53,8 @@ jobs:
           name: DeskBoxMobile-Incident-Media
           path: |
             ${{ runner.temp }}/incident-qa/*-flows.log
-            ${{ runner.temp }}/incident-qa/*-screens/
+            ${{ runner.temp }}/incident-qa/*-screens/manifest.json
+            ${{ runner.temp }}/incident-qa/*-screens/*.png
+            ${{ runner.temp }}/incident-qa/*-inventory.json
           if-no-files-found: warn
           retention-days: 7

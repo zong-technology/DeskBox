@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 
 final class MobileFlowTests: XCTestCase {
@@ -45,7 +46,13 @@ final class MobileFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["incident.project"].firstMatch.waitForExistence(timeout: 12))
         XCTAssertTrue(app.buttons["incident.save"].isHittable)
         capture("editing")
-        reach("incident.photo-library").tap()
+        let photos = reach("incident.photo-library")
+        let files = reach("incident.files")
+        XCTAssertGreaterThanOrEqual(photos.frame.width, 100, "The photo picker title must fit alongside its icon")
+        XCTAssertGreaterThanOrEqual(files.frame.width, 100, "The file picker title must fit alongside its icon")
+        XCTAssertFalse(photos.frame.intersects(files.frame))
+        capture("actions")
+        photos.tap()
         // A newly booted simulator can take longer than the app to load Photos.
         let loading = app.navigationBars["PUPickerUnavailableView"]
         if loading.waitForExistence(timeout: 4) {
@@ -53,20 +60,30 @@ final class MobileFlowTests: XCTestCase {
         }
         capture("library")
         func pick(_ pattern: String, _ name: String) {
-            let cell = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES[c] %@", pattern)).firstMatch
-            if !cell.waitForExistence(timeout: 35) {
+            // Photos also labels the entire grid with the concatenated asset names.
+            // Select only a single visible thumbnail from this disposable library.
+            let items = app.images.matching(NSPredicate(format: "label MATCHES[c] %@", pattern))
+            let bounds = app.frame
+            guard items.firstMatch.waitForExistence(timeout: 35),
+                  let thumbnail = items.allElementsBoundByIndex.first(where: {
+                      let rect = $0.frame
+                      return rect.width > 0 && rect.width < bounds.width / 2 && bounds.contains(rect)
+                  }) else {
                 capture("picker")
                 print("Picker tree\n" + app.debugDescription)
                 XCTFail("Missing synthetic " + name)
                 return
             }
-            cell.tap()
+            thumbnail.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         pick("(Photo|照片|图片|Screenshot|屏幕快照)([,， ].*)?", "photo")
         pick("(Video|视频)([,， ].*)?", "video")
-        let addButton = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(Add|添加|完成|Done)(.*)")).firstMatch
-        if !addButton.waitForExistence(timeout: 4) { print(app.debugDescription) }
-        XCTAssertTrue(addButton.exists)
+        let addButton = app.buttons.matching(NSPredicate(format: "label MATCHES[c] %@", "(Add|添加|完成|Done|Confirm|确认)(.*)")).firstMatch
+        guard addButton.waitForExistence(timeout: 10), addButton.isEnabled else {
+            capture("selection")
+            print(app.debugDescription)
+            return XCTFail("Photos did not enable the confirmation for the selected assets")
+        }
         addButton.tap()
         let pending = app.buttons["incident.discard"].firstMatch
         if !pending.waitForExistence(timeout: 35) {
@@ -104,7 +121,11 @@ final class MobileFlowTests: XCTestCase {
         }
         reach("incident.export").tap()
         let cancel = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "取消"])).firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 8))
+        guard cancel.waitForExistence(timeout: 20) else {
+            capture("export-picker")
+            print(app.debugDescription)
+            return XCTFail("The export picker did not appear")
+        }
         capture("export")
         cancel.tap()
         XCTAssertTrue(app.buttons["incident.save"].waitForExistence(timeout: 5))
