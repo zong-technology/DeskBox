@@ -1,0 +1,27 @@
+name: Windows acceptance (candidate B)
+on:
+  workflow_dispatch:
+  push:
+    branches: [agent/codex/p0-d2-candidate-b]
+    paths:
+      - '.github/workflows/windows-acceptance.yml'
+      - 'windows-acceptance/**'
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run Windows acceptance script
+        shell: powershell
+        run: .\windows-acceptance\build-and-test.ps1 -Python python.exe
+      - name: Upload acceptance logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-acceptance-logs
+          path: dist/ui-qa-candidate-b/**
+          if-no-files-found: ignore
