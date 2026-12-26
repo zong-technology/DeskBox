@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Text;
 using System.Web.Script.Serialization;
+using DeskBox.Core;
 
 namespace DeskBox
 {
@@ -109,7 +110,7 @@ namespace DeskBox
         private static string Get(string url, int timeoutMs)
         {
             // 现代 Open-Meteo 只接受 TLS1.2+；.NET 4.8 默认可能仍是 SSL3/TLS1.0
-            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception ex) { AppLog.Write("warn", "silent", "Weather.cs:113 " + ex.Message); }
             ServicePointManager.DefaultConnectionLimit = 8;
             var req = (HttpWebRequest)WebRequest.Create(url);
             req.Timeout = timeoutMs;
@@ -300,9 +301,9 @@ namespace DeskBox
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(CacheFile));
-                File.WriteAllText(CacheFile, Json.Serialize(s), new UTF8Encoding(false));
+                global::DeskBox.Core.Json.SaveTextAtomic(CacheFile, Json.Serialize(s));
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "weather", "天气缓存保存失败：" + ex.Message); }
         }
 
         private static WeatherSnapshot LoadDiskCache(int maxAgeMinutes)

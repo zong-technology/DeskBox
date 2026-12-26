@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -159,7 +159,7 @@ namespace DeskBox.AppServices
                 var state = CommunicationStore.Load(path, id);
                 if (!state.Recovered) throw new InvalidOperationException("当前通信台账可读，无需恢复。");
                 token.ThrowIfCancellationRequested();
-                if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12));
+                try { if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12)); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
                 state.Recovered = false;
                 CommunicationStore.Save(path, state, token, false);
                 return true;

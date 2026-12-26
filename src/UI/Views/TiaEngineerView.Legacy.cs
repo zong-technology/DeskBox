@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -115,7 +115,7 @@ namespace DeskBox.UI.Views
                             detail.Focus();
                         }
                     }
-                    catch (OperationCanceledException) { }
+                    catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "TiaEngineerView.Legacy.cs " + ex.Message); }
                     catch (Exception error)
                     {
                         if (!token.IsCancellationRequested)

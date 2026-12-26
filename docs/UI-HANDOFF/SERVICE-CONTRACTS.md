@@ -4,8 +4,12 @@
 
 | 服务入口 | 输入 | 输出与错误 |
 | --- | --- | --- |
+| `AgentRuntime.IsExplicitLocalCommand`、`ModelRestriction` | 去掉首尾空白的输入，或当前会话服务商、有效模型、项目、受限资料标记和 AI 环境 | NOVA 草稿、发送与运行时共用本机命令判断。驾驶舱按会话模型和权限显示配置状态，未发起连通性探测。`ChatService.RefreshPermissions` 在授权变化后发布 Changed |
+| `WorkspaceStore` 写操作 | 项目 ID 或新建目录 | 同一锁内重读列表和选择，按 ID 修改原行。保留扩展字段、旧键和未显示行。已有 ID 重复时拒绝加载及写入。新增已落盘但选择失败时明确报告部分成功。 |
+| `WorkspaceStore.TogglePin / SetArchived` | 项目 ID，归档操作另传目标布尔值 | 本机项目列表新增 `Archived`，旧数据默认 false。归档与恢复均清除置顶。拒绝置顶已归档项目。保存失败回滚标记并抛错。保留工程权限、目录和移动端协议。 |
 | `DesktopIconTakeover.IsTakenOver`、`ExplorerViewReadiness` | 实际窗口、所属进程、可见性、系统偏好和单调时钟 | 接管状态独立于设置开关。仅对已接管后出现的新 Explorer 进程允许等待，先确认同一视图连续可见，最多观察 5 秒。初始隐藏、人工显示和未知偏好均须保留。[操作](USER-FLOWS.md#桌面图标接管与恢复) |
-| `ChatService.SetProjectContext(ProjectContext)` | 已选中的工程快照 | 选中该工程最近会话。权限或范围变化时取消旧运行，清除会话临时文件和目录授权。 |
+| `ChatService.AttachPath / Send` | 文件、目录或带附件的输入 | 未绑定时拒绝附件并提示先绑定项目，不创建任务。普通文字会话仍可用。 |
+| `ChatService.SetProjectContext(ProjectContext)` | 工程快照或 null | 启动和切换均选取范围内最近会话，未绑定仅使用全局会话。权限或范围变化时取消旧运行，清除会话临时文件和目录授权。 |
 | `ChatService.Send(string)`、`Regenerate()`、`Cancel()` | 当前会话消息或活动操作 | 会话通过 Changed、MessageDelta、StatusChanged 反馈。忙时拒绝第二个文本请求。 |
 | `ChatService.LatestProjectTask`、`ActiveTask`、`ReadAgentTask`、`ListAgentTasks` | 运行快照、指定回执或当前项目历史 | LatestProjectTask 受当前工程和环境限制。ActiveTask 再限定到选中会话。单条读取校验会话，跨项目或环境查询返回空值或空列表。 |
 | `ChatService.CanCancelAgentTask`、`TryCancelAgentTask` | 选中的 AgentTask | 服务再次核对工程、AI 环境、会话、活动任务 ID 和状态。仅向对应操作发取消请求。返回 true 表示请求已发出，最终结果仍以任务回执为准。 |

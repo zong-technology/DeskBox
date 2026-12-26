@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -77,9 +77,14 @@ namespace DeskBox.Ai
                 profile.Persona = value.Persona ?? profile.Persona;
                 if (!string.IsNullOrEmpty(value.Secret)) {
                     try { profile.ApiKey = Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(value.Secret), Entropy, DataProtectionScope.CurrentUser)); }
-                    catch (CryptographicException) { } // Another Windows user cannot decrypt this profile.
+                    catch (CryptographicException ex) { AppLog.Write("warn", "ai", "实时语音密钥解密失败（可能为其他 Windows 用户）：" + ex.Message); }
                 }
-            } catch (IOException) { } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (FormatException) { }
+            }
+            catch (Exception ex)
+            {
+                if (!(ex is IOException || ex is ArgumentException || ex is InvalidOperationException || ex is FormatException)) throw;
+                AppLog.Write("warn", "ai", "实时语音设置加载失败，使用默认：" + ex.Message);
+            }
             return profile;
         }
 

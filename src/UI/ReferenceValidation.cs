@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -173,7 +173,7 @@ namespace DeskBox.UI
                     ledger.SelectIndex(Math.Max(0, Array.IndexOf(types, selected)));
                     ledgerHint.Text = snapshot.Recovered ? "正显示上一份可读取备份，可到验证工作台检查。" : scope.Name + " · 双击或按回车打开台账";
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "ReferenceValidation.cs " + ex.Message); }
                 catch (Exception error) { if (!request.IsCancellationRequested && !page.IsDisposed) ledgerHint.Text = "台账读取失败 · " + error.Message; }
                 finally
                 {

@@ -119,7 +119,7 @@ R3.1 后续 Alpha 记录当前工程增量。此前基线与 alpha.1 至 alpha.6
 | 智能桌面 | IMPLEMENTED | `MainForm`、`IconBoard`、`FolderSession`、`DesktopWatcher`。已有真实路径、返回/前进/上级、分类、排序、显示隐藏项、预览与操作菜单。 |
 | 桌面文件操作 | IMPLEMENTED | `ShellFileOperationService`、`ShellThumbnailService`、`FileOps`。双击、拖拽、剪切/复制/粘贴、重命名、回收站、部分撤销、Shell 缩略图。多屏、文件属性与异常退出恢复待专项验收。 |
 | 多屏项目桌面恢复 | MISSING | 既有布局开关和文件夹历史，缺按项目的启动应用、文档、停靠布局和多屏恢复。 |
-| 项目中心 | IMPLEMENTED | `WorkspaceStore`、`ReferencePortfolio`、`ReferenceProjectStudio`、`WorkspaceView`。CRUD、固定、选中、进度、项目目录、备注与日期。 |
+| 项目中心 | IMPLEMENTED | `WorkspaceStore`、`ReferencePortfolio`、`ReferenceProjectStudio`。经典入口共用项目中心。新建、筛选、置顶、归档与恢复、选中、进度、项目目录、备注与日期。 |
 | 跨模块项目隔离 | BROKEN | 全局选中项目已落盘。任务历史名称、搜索路径、AI 会话、TIA 状态和事件过滤各自维护。 |
 | 任务、详情、月历、截止提醒 | IMPLEMENTED | `TasksView`、`TaskMonthCalendar`、`NotificationStore`。详情、提醒、列表与月历有后端，项目一致性待整改。 |
 | 里程碑、风险、交付清单、日报周报 | PARTIAL | 项目状态、风险等级、备注、任务与工作记录可读取。缺完整甘特、里程碑和交付结构，以及可追溯工作报告草稿。 |

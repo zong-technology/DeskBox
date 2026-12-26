@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -895,7 +895,7 @@ namespace DeskBox.Fs
             }
             catch
             {
-                try { DeletePath(to); } catch { }
+                try { DeletePath(to); } catch (Exception ex) { AppLog.Write("warn", "silent", "FileOps.cs:898 " + ex.Message); }
                 throw;
             }
         }
@@ -1155,7 +1155,7 @@ namespace DeskBox.Fs
                     for (int i = 0; i < list.Count && i < MaxBatches; i++) _batches.Add(list[i]);
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileOps.cs:1158 " + ex.Message); }
         }
 
         private void AddBatch(UndoBatch batch)
@@ -1176,7 +1176,7 @@ namespace DeskBox.Fs
                 lock (_gate) { copy = new List<UndoBatch>(_batches); }
                 Json.Save(UndoPath, copy);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileOps.cs:1179 " + ex.Message); }
         }
 
         private void RecordHistory(string op, string source, string target, bool ok, string detail, string undoId)
@@ -1193,7 +1193,7 @@ namespace DeskBox.Fs
                     UndoId = undoId == null ? "" : undoId
                 });
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileOps.cs:1196 " + ex.Message); }
         }
 
         private void Log(string level, string action, string message)
@@ -1203,7 +1203,7 @@ namespace DeskBox.Fs
                 if (_store != null) _store.Log(level, action, message);
                 else DeskBox.Core.AppLog.Write(level, action, message);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileOps.cs:1206 " + ex.Message); }
         }
 
         private static string NewBatchId()

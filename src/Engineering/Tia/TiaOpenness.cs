@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -353,8 +353,8 @@ namespace DeskBox.Engineering.Tia
             }
             catch
             {
-                try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch (IOException) { }
-                try { if (File.Exists(receipt)) File.Delete(receipt); } catch (IOException) { }
+                try { if (Directory.Exists(staging)) Directory.Delete(staging, true); } catch (IOException ex) { AppLog.Write("warn", "silent", "TiaOpenness.cs " + ex.Message); }
+                try { if (File.Exists(receipt)) File.Delete(receipt); } catch (IOException ex) { AppLog.Write("warn", "silent", "TiaOpenness.cs " + ex.Message); }
                 throw;
             }
         }

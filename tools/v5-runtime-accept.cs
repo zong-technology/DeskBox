@@ -696,8 +696,8 @@ internal static class V5RuntimeAccept
                     if (first.Contains(" /mcp ") || first.Contains(" /mcp-agent ")) Mcp(stream, first, headers, text);
                     else Model(stream, first, text);
                 }
-                catch (IOException) { } // Expected when the client aborts big or stalled responses.
-                catch (SocketException) { }
+                catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } // Expected when the client aborts big or stalled responses.
+                catch (SocketException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
                 catch (Exception failure) { error = failure; }
             }
         }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -14,6 +14,7 @@ namespace DeskBox.UI
         public bool Primary;
         public bool Navigation;
         internal bool CompactNavigation;
+        internal string WorkspaceIconId;
         internal string ShortNavigationText;
         internal bool SectionTab;
         public string Symbol="";
@@ -37,6 +38,7 @@ namespace DeskBox.UI
         protected override void OnMouseLeave(EventArgs e) { _hover = false; _down = false; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseDown(MouseEventArgs e) { _down = true; Invalidate(); base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { _down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (Enabled && (e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space)) { OnClick(EventArgs.Empty); e.Handled = true; e.SuppressKeyPress = true; }
@@ -66,24 +68,35 @@ namespace DeskBox.UI
                 var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
                 if (Primary && Width > 2 && Height > 2)
                 {
-                    using (var path = Palette.RoundedRect(bounds, 8))
+                    var end = p.IsCyber ? UiKit.Mix(surface, p.GradientEnd, .36) : UiKit.Mix(background, surface, .20);
+                    using (var path = Palette.RoundedRect(bounds, p.ControlRadius))
                     using (var wash = new LinearGradientBrush(bounds, UiKit.Mix(background, p.CommandFill, .13),
-                        UiKit.Mix(background, surface, .20), 20f)) g.FillPath(wash, path);
-                    Palette.DrawRounded(g, UiKit.Mix(surface, p.CommandFill, .8), bounds, 8, 1);
+                        end, 20f)) g.FillPath(wash, path);
+                    Palette.DrawRounded(g, UiKit.Mix(surface, p.CommandFill, .8), bounds, p.ControlRadius, 1);
                 }
-                else if (_hover || _down) Palette.FillRounded(g, background, bounds, 8);
+                else if (_hover || _down) Palette.FillRounded(g, background, bounds, p.ControlRadius);
                 var ink = Navigation ? p.RailText : Primary || _hover ? p.Text : p.TextDim;
                 var accent = SectionTab && p.IsLight ? UiKit.Mix(p.Accent, p.Text, 0.62) : p.Accent;
                 var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
                 var caption = ClientRectangle;
                 if (Navigation)
                 {
-                    int inset = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 5 : 12);
-                    int iconWidth = Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 19 : 22);
-                    TextRenderer.DrawText(g, Symbol, UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular),
-                        new Rectangle(inset, 0, iconWidth, Height), Primary ? accent : ink, flags | TextFormatFlags.HorizontalCenter);
-                    caption.X = inset + iconWidth + Views.TiaWorkbenchStyle.Pixels(this, CompactNavigation ? 4 : 7);
-                    caption.Width = Math.Max(1, Width - caption.X - inset);
+                    int gap = Dpi.D(this, DesignTokens.Space4);
+                    int icon = Dpi.D(this, 20);
+                    bool stack = CompactNavigation && Height >= icon + Font.Height + 2 * gap;
+                    int x = stack ? (Width - icon) / 2 : Dpi.D(this, CompactNavigation ? 6 : 14);
+                    int y = stack ? (Height - icon - Font.Height - gap) / 2 : (Height - icon) / 2;
+                    WorkspaceIcon.Draw(g, WorkspaceIconId, Primary ? accent : p.RailHint, x, y, icon);
+                    if (stack)
+                    {
+                        flags |= TextFormatFlags.HorizontalCenter;
+                        caption = new Rectangle(0, y + icon + gap, Width, Font.Height);
+                    }
+                    else
+                    {
+                        caption.X = x + icon + (CompactNavigation ? gap : gap * 3);
+                        caption.Width = Math.Max(1, Width - caption.X - gap);
+                    }
                 }
                 else flags |= TextFormatFlags.HorizontalCenter;
                 TextRenderer.DrawText(g, CompactNavigation ? ShortNavigationText : Text, Font, caption, ink, flags | TextFormatFlags.EndEllipsis);
@@ -94,7 +107,9 @@ namespace DeskBox.UI
                         g.FillRectangle(brush, SectionTab ? new Rectangle(4, Height - edge, Math.Max(1, Width - 8), edge)
                             : new Rectangle(0, Height / 4, edge, Height / 2));
                 }
-                if (Focused) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Math.Max(1, Width - 7), Math.Max(1, Height - 7)), ink, background);
+                if (Focused && Navigation)
+                    Palette.DrawRounded(g, ink, Rectangle.Inflate(bounds, -3, -3), DesignTokens.RadiusSmall, 1.5f);
+                else if (Focused) ControlPaint.DrawFocusRectangle(g, new Rectangle(3, 3, Math.Max(1, Width - 7), Math.Max(1, Height - 7)), ink, background);
                 return;
             }
             Color bg = Primary ? p.CommandFill : p.PanelAlt;
@@ -104,6 +119,12 @@ namespace DeskBox.UI
             Palette.FillRounded(g, bg, r, Radius);
             if (!Primary) Palette.DrawRounded(g, p.Line, r, Radius, 1f);
             var fg = Primary ? Color.FromArgb(12, 18, 28) : p.Text;
+            if (WorkspaceIconId != null)
+            {
+                int icon = Dpi.D(this, 20);
+                WorkspaceIcon.Draw(g, WorkspaceIconId, _hover ? fg : p.IsLight ? p.TextDim : p.Accent,
+                    (Width - icon) / 2, (Height - icon) / 2, icon);
+            }
             if(Symbol.Length>0)TextRenderer.DrawText(g,Symbol,UiKit.CachedFont("Segoe MDL2 Assets",DesignTokens.BodySm,FontStyle.Regular),new Rectangle(Dpi.D(this,8),0,Dpi.D(this,24),Height),fg,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
             TextRenderer.DrawText(g,Text,Font,ClientRectangle,Enabled?fg:p.TextFaint,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix);
             if (Focused) ControlPaint.DrawFocusRectangle(g, new Rectangle(4, 4, Math.Max(1, Width - 9), Math.Max(1, Height - 9)), fg, bg);
@@ -229,7 +250,7 @@ namespace DeskBox.UI
             if (_useDrawnPlaceholder && e.Button == MouseButtons.Left) _tb.Focus();
         }
 
-        private void UpdateCue() { try { if (_tb != null && _tb.IsHandleCreated) SendMessage(_tb.Handle, EM_SETCUEBANNER, new IntPtr(1), _useDrawnPlaceholder ? "" : _placeholder); } catch { } }
+        private void UpdateCue() { try { if (_tb != null && _tb.IsHandleCreated) SendMessage(_tb.Handle, EM_SETCUEBANNER, new IntPtr(1), _useDrawnPlaceholder ? "" : _placeholder); } catch (Exception ex) { AppLog.Write("warn", "silent", "UiKit.cs:232 " + ex.Message); } }
     }
 
     /// <summary>暗色下拉：自绘外观 + 原生 ComboBox 仅作数据容器（不显示），点击弹出菜单。</summary>
@@ -311,7 +332,20 @@ namespace DeskBox.UI
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
 
+        protected bool MenuOpen { get { return _open; } }
+        protected bool Hovered { get { return _hover; } }
+
         private void ShowMenu()
+        {
+            if (_open) return;
+            var menu = CreateMenu();
+            menu.Closed += delegate { _open = false; Invalidate(); if (IsHandleCreated) BeginInvoke(new Action(menu.Dispose)); };
+            _open = true;
+            Invalidate();
+            menu.Show(this, new Point(0, Height));
+        }
+
+        protected virtual ContextMenuStrip CreateMenu()
         {
             var menu = new ContextMenuStrip
             {
@@ -329,9 +363,7 @@ namespace DeskBox.UI
                 item.Click += delegate { SelectedIndex = idx; };
                 menu.Items.Add(item);
             }
-            menu.Closed += delegate { _open = false; Invalidate(); if (IsHandleCreated) BeginInvoke(new Action(menu.Dispose)); };
-            _open = true;
-            menu.Show(this, new Point(0, Height));
+            return menu;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -340,8 +372,10 @@ namespace DeskBox.UI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var r = new Rectangle(0, 0, Width - 1, Height - 1);
-            Palette.FillRounded(g, _hover || _open ? Palette.Hover : Palette.PanelAlt, r, 8);
-            Palette.DrawRounded(g, _open || Focused ? Palette.Accent : Palette.Line, r, 8, 1f);
+            int radius = Palette.ControlRadius;
+            Palette.FillRounded(g, _hover || _open ? Palette.Hover : Palette.PanelAlt, r, radius);
+            Palette.DrawRounded(g, _open || Focused ? Palette.Accent :
+                (Palette.IsCyber ? Palette.GlassEdge : Palette.Line), r, radius, 1f);
             var caption = new Rectangle(Dpi.D(this, 8), 0, Math.Max(1, Width - CaptionInsets), Height);
             TextRenderer.DrawText(g, SelectedText, CaptionFont, caption, Palette.Text, TextFormatFlags.VerticalCenter |
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);

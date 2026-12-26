@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -112,12 +112,12 @@ namespace DeskBox.AppServices
                 if (row != null) rows.Add(row);
             }
             // An unreadable or foreign record must not reveal its contents or prevent review of the others.
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-            catch (InvalidDataException) { }
-            catch (InvalidOperationException) { }
-            catch (ArgumentException) { }
-            catch (NotSupportedException) { }
+            catch (IOException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
+            catch (UnauthorizedAccessException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
+            catch (InvalidDataException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
+            catch (ArgumentException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
+            catch (NotSupportedException ex) { AppLog.Write("warn", "silent", "TiaLegacyRecords.cs " + ex.Message); }
         }
 
         public string Read(TiaLegacyRecord selection, bool confirmProject, CancellationToken token)

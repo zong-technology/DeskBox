@@ -98,7 +98,7 @@ public static class V5ScreenshotAcceptance
             Console.WriteLine("V5 screenshot evidence: PASS " + passed + " / FAIL 1");
             return 1;
         }
-        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 
     private static void CheckArchive(string root, ScreenEvidenceService service, ProjectContext a, ProjectContext b, ScreenEvidenceFrame region)

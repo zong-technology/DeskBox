@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -388,7 +388,11 @@ namespace DeskBox.Ai
         private void MigrateLegacyLocked()
         {
             var legacy = Path.Combine(AppPaths.DataDir, "ai.json");
+            // 存量清理：旧版迁移留下的明文 .migrated 残留直接删除。
+            try { if (File.Exists(legacy + ".migrated")) File.Delete(legacy + ".migrated"); }
+            catch (Exception ex) { AiLog.Write("warn", "ai.json.migrated 残留清理失败：" + ex.Message); }
             if (!File.Exists(legacy)) return;
+            bool migratedOk = true;
             try
             {
                 var cfg = Ser.Deserialize<Dictionary<string, string>>(File.ReadAllText(legacy, Encoding.UTF8));
@@ -421,19 +425,20 @@ namespace DeskBox.Ai
             }
             catch (Exception ex)
             {
-                AiLog.Write("warn", "旧版 ai.json 迁移失败：" + ex.Message);
+                migratedOk = false;
+                AiLog.Write("warn", "旧版 ai.json 迁移失败（保留源文件待重试）：" + ex.Message);
             }
             finally
             {
                 try
                 {
-                    var moved = legacy + ".migrated";
-                    if (File.Exists(moved)) File.Delete(moved);
-                    File.Move(legacy, moved);
+                    // 迁移成功后删除明文源文件，不再重命名保留 .migrated 残留；
+                    // 迁移失败时保留源文件，下次启动重试，避免配置丢失。
+                    if (migratedOk && File.Exists(legacy)) File.Delete(legacy);
                 }
                 catch (Exception ex)
                 {
-                    AiLog.Write("warn", "旧版 ai.json 重命名失败：" + ex.Message);
+                    AiLog.Write("warn", "旧版 ai.json 删除失败：" + ex.Message);
                 }
             }
         }
@@ -573,7 +578,7 @@ namespace DeskBox.Ai
                 e.Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
                 e.Level = string.IsNullOrEmpty(level) ? "info" : level;
                 e.Action = "ai";
-                e.Message = message ?? "";
+                e.Message = global::DeskBox.AppLog.Redact(message ?? "");
                 lock (_lock)
                 {
                     File.AppendAllText(Path.Combine(AppPaths.DataDir, "logs.jsonl"), Ser.Serialize(e) + "\n", new UTF8Encoding(false));

@@ -155,7 +155,7 @@ namespace DeskBox.UI.Views
                 }
                 _status.Text = "请求中：" + (city != null ? city.Display : "自动定位") + " …";
                 // 城市坐标变更必须落盘，否则重启后又回到旧城市（规格 12.1）
-                try { _store.SaveSettingsOnly(); } catch { }
+                try { _store.SaveSettingsOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WeatherView.cs:158 " + ex.Message); }
                 _now = WeatherService.Get(settings, force);
                 if (_now != null && (_now.Hours == null || _now.Hours.Count == 0))
                     _now = WeatherService.Get(settings, true);   // 旧缓存缺逐小时数据，强制刷新

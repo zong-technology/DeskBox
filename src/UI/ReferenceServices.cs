@@ -24,7 +24,7 @@ namespace DeskBox.UI
         private Control BuildServicePage(string id)
         {
             if(id=="automation")return BuildWorkflowStudio();
-            var names=new Dictionary<string,string>{{"ai","AI 工程中心"},{"automation","自动化工作流"},{"search","工程知识库"}};
+            var names=new Dictionary<string,string>{{"ai","NOVA AI 工程中心"},{"automation","自动化工作流"},{"search","工程知识库"}};
             var page=Page(names[id],id=="ai"?"结合工程文件和当前项目上下文分析问题":id=="automation"?"预演、执行与工作流状态":"文件名、格式、时间、大小与项目范围检索");
             var view=_legacyFactory(id) as Views.ViewBase;
             if(view==null)return page;view.ApplyPalette(_p);view.UseReferenceLayout();

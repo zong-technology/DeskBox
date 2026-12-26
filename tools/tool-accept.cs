@@ -126,7 +126,7 @@ public class ToolAccept
         Console.WriteLine();
         Console.WriteLine("==== 汇总: PASS " + pass + " / FAIL " + fail + " ====");
         foreach (var f in fails) Console.WriteLine("  ✗ " + f);
-        try { Directory.Delete(dataDir, true); Directory.Delete(outsideDir, true); } catch { }
+        try { Directory.Delete(dataDir, true); Directory.Delete(outsideDir, true); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
         return fail == 0 ? 0 : 1;
     }
 }

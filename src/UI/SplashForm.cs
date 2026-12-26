@@ -50,7 +50,7 @@ namespace DeskBox.UI
                 _done = Math.Min(_steps.Length, _done + 1);
                 Invalidate();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "SplashForm.cs:53 " + ex.Message); }
         }
 
         public void Fail(string message)
@@ -62,7 +62,7 @@ namespace DeskBox.UI
                 _error = message ?? "未知错误";
                 Invalidate();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "SplashForm.cs:65 " + ex.Message); }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -144,7 +144,7 @@ namespace DeskBox.UI
 
         protected override void Dispose(bool disposing)
         {
-            try { if (_anim != null) { _anim.Stop(); _anim.Dispose(); } } catch { }
+            try { if (_anim != null) { _anim.Stop(); _anim.Dispose(); } } catch (Exception ex) { AppLog.Write("warn", "silent", "SplashForm.cs:147 " + ex.Message); }
             base.Dispose(disposing);
         }
     }

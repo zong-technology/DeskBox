@@ -249,7 +249,7 @@ namespace DeskBox.UI.Views
 
         private void SafeUi(Action a)
         {
-            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch { }
+            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch (Exception ex) { AppLog.Write("warn", "silent", "AiViews.cs:252 " + ex.Message); }
         }
 
         public void Reload()

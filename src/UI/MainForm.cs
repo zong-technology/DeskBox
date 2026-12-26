@@ -255,8 +255,8 @@ namespace DeskBox.UI
 
             _preview = new PreviewPanel(_store) { Dock = DockStyle.Right, Width = 0 };
             _preview.OpenRequested += delegate(string p) { OpenPathExternal(p); };
-            _preview.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch { } };
-            _preview.FavoriteRequested += delegate(string p) { try { _library.AddFavorite(p, "默认"); } catch { } };
+            _preview.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:258 " + ex.Message); } };
+            _preview.FavoriteRequested += delegate(string p) { try { _library.AddFavorite(p, "默认"); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:259 " + ex.Message); } };
             _preview.AiRequested += delegate(string p) { AskAiForPaths(new[] { p }); };
 
             Controls.Add(_contentHost);
@@ -448,13 +448,13 @@ namespace DeskBox.UI
         private void OnFolderLocationChanged()
         {
             if (_closing) return;
-            try { if (InvokeRequired) BeginInvoke(new Action(delegate { LoadItems(false); })); else LoadItems(false); } catch { }
+            try { if (InvokeRequired) BeginInvoke(new Action(delegate { LoadItems(false); })); else LoadItems(false); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:451 " + ex.Message); }
         }
 
         private void SafeUiRefreshDesktop()
         {
             if (_closing || IsDisposed) return;
-            try { BeginInvoke(new Action(delegate { if (_currentView == "desktop") LoadItems(false); })); } catch { }
+            try { BeginInvoke(new Action(delegate { if (_currentView == "desktop") LoadItems(false); })); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:457 " + ex.Message); }
         }
 
         private void UpdateFolderNavigation()
@@ -544,7 +544,7 @@ namespace DeskBox.UI
                 _shellFiles = new ShellFileOperationService();
                 _shellFiles.Progress += delegate(int done, int total, string item)
                 {
-                    try { BeginInvoke(new Action(delegate { _lblConn.Text = "FILE " + done + "/" + total + " · " + item; })); } catch { }
+                    try { BeginInvoke(new Action(delegate { _lblConn.Text = "FILE " + done + "/" + total + " · " + item; })); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:547 " + ex.Message); }
                 };
             }
             catch (Exception ex) { AppLog.Write("error", "system", "智能桌面服务初始化失败: " + ex.Message); }
@@ -667,7 +667,7 @@ namespace DeskBox.UI
             }
             bool signal = id == "calculator", plc = id == "tool-workspace";
             if (signal || plc) _currentView = id = "engineering";
-            if (new[] { "dcs", "validation", "project-context" }.Contains(id))
+            if (new[] { "dcs", "validation", "project-context", "projects" }.Contains(id))
             {
                 SetReferenceWorkspace(true);
                 _reference.Navigate(id);
@@ -719,7 +719,7 @@ namespace DeskBox.UI
             else
             {
                 _preview.Width = 0;
-                bool contextual = viewId == "home" || viewId == "projects" || viewId == "ai" || viewId == "engineering" || viewId == "automation" || viewId == "tasks" || viewId == "mobile";
+                bool contextual = viewId == "home" || viewId == "ai" || viewId == "engineering" || viewId == "automation" || viewId == "tasks" || viewId == "mobile";
                 bool show = contextual && _store.Settings.ShowWidgets;
                 _widgets.Visible = show;
                 if (show) UpdateContextPanel(viewId);
@@ -1051,14 +1051,14 @@ namespace DeskBox.UI
             if (_widgets == null) return;
             var lines = new List<string>(); var project = _workspaces == null ? null : _workspaces.Current;
             string title, subtitle; bool tasks = false, logs = false;
-            if (viewId == "home" || viewId == "projects")
+            if (viewId == "home")
             {
-                title = viewId == "home" ? "MISSION CONTEXT" : "PROJECT CONTEXT"; subtitle = project == null ? "尚未选择工程项目" : project.Name + (string.IsNullOrEmpty(project.Number) ? "" : " · " + project.Number);
+                title = "MISSION CONTEXT"; subtitle = project == null ? "尚未选择工程项目" : project.Name + (string.IsNullOrEmpty(project.Number) ? "" : " · " + project.Number);
                 lines.Add("PROGRESS  " + ValidationProgress.Display(project));
                 lines.Add("RISK      " + (project == null ? "—" : (project.Risk ?? "medium").ToUpperInvariant()));
                 lines.Add("OPEN      " + ProjectTaskCount(project, false));
                 lines.Add("OVERDUE   " + ProjectTaskCount(project, true));
-                tasks = true; logs = viewId == "home";
+                tasks = true; logs = true;
             }
             else if (viewId == "ai")
             {
@@ -1138,10 +1138,6 @@ namespace DeskBox.UI
                 {
                     case "desktop": return BuildReferenceDesktop();
                     case "home": return BuildEngineerHomeView();
-                    case "projects":
-                        var workspaceView = new DeskBox.UI.Views.WorkspaceView(_store, _workspaces);
-                        workspaceView.SearchRequested += SearchProject;
-                        return workspaceView;
                     case "engineering": return new DeskBox.UI.Views.EngineeringToolkitView(_store) { CurrentProject = () => _projectScope };
                     case "tia": return _tiaView = new DeskBox.UI.Views.TiaEngineerView(_store, _providers, _workspaces, delegate
                     {
@@ -1228,7 +1224,7 @@ namespace DeskBox.UI
         {
             var v = new DeskBox.UI.Views.FavoritesView(_store, _library);
             v.OpenRequested += delegate(string p) { OpenPathExternal(p); };
-            v.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch { } };
+            v.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1231 " + ex.Message); } };
             return v;
         }
 
@@ -1236,7 +1232,7 @@ namespace DeskBox.UI
         {
             var v = new DeskBox.UI.Views.DiskView(_store);
             v.OpenRequested += delegate(string p) { OpenPathExternal(p); };
-            v.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch { } };
+            v.RevealRequested += delegate(string p) { try { Win32.RevealPath(p); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1239 " + ex.Message); } };
             return v;
         }
 
@@ -1285,7 +1281,7 @@ namespace DeskBox.UI
                 _settingsCenter.TemporaryAccessRevoked += delegate { if (_chat != null) { if (_chat.Busy) _chat.Cancel(); _chat.AllowedFiles.Clear(); _chat.AllowedRoots.Clear(); } };
                 _settingsCenter.ProvidersChanged += delegate
                 {
-                    try { if (_chat != null && _providers != null) _chat.SetProviders(_providers); } catch { }
+                    try { if (_chat != null && _providers != null) _chat.SetProviders(_providers); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1288 " + ex.Message); }
                     UpdateGlobalControls();
                 };
                 _settingsCenter.AppearanceChanged += delegate
@@ -1317,7 +1313,7 @@ namespace DeskBox.UI
                 foreach (Control c in Controls) ApplyPaletteRecursive(c, p2);
                 Invalidate(true);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1320 " + ex.Message); }
         }
 
         private void ApplyPaletteRecursive(Control c, Palette p2)
@@ -1331,7 +1327,7 @@ namespace DeskBox.UI
                 if (c.BackColor != p2.Bg && c.BackColor != p2.Panel && c.BackColor != p2.PanelAlt) c.BackColor = p2.Bg;
                 foreach (Control cc in c.Controls) ApplyPaletteRecursive(cc, p2);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1334 " + ex.Message); }
         }
 
         private UserControl BuildWeatherView()
@@ -1560,7 +1556,7 @@ namespace DeskBox.UI
                     _store.Settings.NotifyInApp && _store.Settings.NotifyCalibration)
                     _notifications.UpdateCalibration(result);
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "MainForm.cs " + ex.Message); }
             catch (Exception ex) { DeskBox.Core.AppLog.Write("warn", "instrument", "校准提醒检查失败：" + ex.Message); }
             finally
             {
@@ -1591,7 +1587,7 @@ namespace DeskBox.UI
                 _noticeStatusTimer.Start();
                 if (_store.Settings.NotifyTray) Program.ShowTrayNotification(item.Title, item.Message);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1594 " + ex.Message); }
         }
 
         private void UpdateRailActive()
@@ -1643,7 +1639,7 @@ namespace DeskBox.UI
         private void OnGlobalContextChanged()
         {
             if (_closing || IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action(OnGlobalContextChanged)); } catch { } return; }
+            if (InvokeRequired) { try { BeginInvoke(new Action(OnGlobalContextChanged)); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1646 " + ex.Message); } return; }
             ApplyProjectContext();
             UpdateGlobalControls();
             if (_widgets != null && _widgets.Visible) UpdateContextPanel(_currentView);
@@ -1715,7 +1711,7 @@ namespace DeskBox.UI
         private void OnIndexUpdated()
         {
             if (_closing || IsDisposed || !IsHandleCreated) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action(OnIndexUpdated)); } catch (InvalidOperationException) { } return; }
+            if (InvokeRequired) { try { BeginInvoke(new Action(OnIndexUpdated)); } catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "MainForm.cs " + ex.Message); } return; }
             if (_referenceActive && _reference != null &&
                 (_reference.CurrentPage == "home" || _reference.CurrentPage == "dcs")) _reference.RefreshCurrentPage();
         }
@@ -1919,7 +1915,14 @@ namespace DeskBox.UI
         private void AskAiForPaths(IEnumerable<string> paths)
         {
             var selectedPaths = (paths ?? Enumerable.Empty<string>()).Where(path => File.Exists(path) || Directory.Exists(path)).ToArray();
-            if (_projectScope != null && selectedPaths.Any(path => !_projectScope.CanAccessPath(path)))
+            if (selectedPaths.Length == 0) return;
+            if (_chat == null) { MessageBox.Show(this, "AI 服务未初始化。", "DeskBox"); return; }
+            if (_projectScope == null || !_projectScope.SameScope(_chat.Project))
+            {
+                MessageBox.Show(this, ChatService.AttachmentProjectRequired, "DeskBox");
+                return;
+            }
+            if (selectedPaths.Any(path => !_projectScope.CanAccessPath(path)))
             {
                 MessageBox.Show(this, "所选资料位于当前工程目录之外。请切换项目后再选择附件。", "DeskBox");
                 return;
@@ -1958,7 +1961,7 @@ namespace DeskBox.UI
                         LoadItems(false);
                     }));
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:1961 " + ex.Message); }
             });
         }
 
@@ -2266,8 +2269,8 @@ namespace DeskBox.UI
 
         protected override void OnHandleDestroyed(EventArgs e)
         {
-            try { Win32.UnregisterHotKey(Handle, GlobalCommandHotkeyId); } catch { }
-            try { Win32.UnregisterHotKey(Handle, GlobalWinFHotkeyId);if(_winFShortcut!=null){_winFShortcut.Dispose();_winFShortcut=null;} } catch { }
+            try { Win32.UnregisterHotKey(Handle, GlobalCommandHotkeyId); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2269 " + ex.Message); }
+            try { Win32.UnregisterHotKey(Handle, GlobalWinFHotkeyId);if(_winFShortcut!=null){_winFShortcut.Dispose();_winFShortcut=null;} } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2270 " + ex.Message); }
             Win32.UnregisterHotKey(Handle, GlobalWindowScreenshotId);
             Win32.UnregisterHotKey(Handle, GlobalDesktopScreenshotId);
             base.OnHandleDestroyed(e);
@@ -2286,7 +2289,7 @@ namespace DeskBox.UI
                 {
                     if(m.WParam.ToInt32()==GlobalWinFHotkeyId)ShowWorkspace();else ShowAndOpenCommandPalette();
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2289 " + ex.Message); }
                 return;
             }
             base.WndProc(ref m);
@@ -2301,8 +2304,8 @@ namespace DeskBox.UI
             var path = Win32.GetWallpaperPath();
             if (path == _wallpaperPath && _wallpaper != null) return;
             _wallpaperPath = path;
-            try { if (_wallpaper != null) { _wallpaper.Dispose(); _wallpaper = null; } } catch { }
-            try { if (_wallpaperStream != null) { _wallpaperStream.Dispose(); _wallpaperStream = null; } } catch { }
+            try { if (_wallpaper != null) { _wallpaper.Dispose(); _wallpaper = null; } } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2304 " + ex.Message); }
+            try { if (_wallpaperStream != null) { _wallpaperStream.Dispose(); _wallpaperStream = null; } } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2305 " + ex.Message); }
             try
             {
                 if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
@@ -2378,15 +2381,15 @@ namespace DeskBox.UI
             if (_calibrationCheck != null) _calibrationCheck.Cancel();
             if (_desktopMenu != null) { _desktopMenu.Dispose(); _desktopMenu = null; }
             if (_liveVoice != null) _liveVoice.CancelForShutdown();
-            try { if (_chat != null) _chat.Cancel(); } catch { }
-            try { if (_workflows != null) { _workflows.CancelAll(); _workflows.StopScheduler(); } } catch { }
-            try { if (_clipboard != null) _clipboard.Stop(); } catch { }
-            try { if (_monitor != null) _monitor.Stop(); } catch { }
-            try { if (_desktopWatcher != null) _desktopWatcher.Dispose(); } catch { }
-            try { if (_cloudSync != null) {_cloudSync.Changed-=OnGlobalContextChanged;_cloudSync.Dispose();} } catch { }
-            try { if (_localSync != null) { _localSync.Changed -= OnGlobalContextChanged; _localSync.Dispose(); } } catch { }
-            try { if (_board != null) _board.Thumbnails = null; } catch { }
-            try { if (_thumbnails != null) { _thumbnails.Dispose(); _thumbnails = null; } } catch { }
+            try { if (_chat != null) _chat.Cancel(); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2381 " + ex.Message); }
+            try { if (_workflows != null) { _workflows.CancelAll(); _workflows.StopScheduler(); } } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2382 " + ex.Message); }
+            try { if (_clipboard != null) _clipboard.Stop(); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2383 " + ex.Message); }
+            try { if (_monitor != null) _monitor.Stop(); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2384 " + ex.Message); }
+            try { if (_desktopWatcher != null) _desktopWatcher.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2385 " + ex.Message); }
+            try { if (_cloudSync != null) {_cloudSync.Changed-=OnGlobalContextChanged;_cloudSync.Dispose();} } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2386 " + ex.Message); }
+            try { if (_localSync != null) { _localSync.Changed -= OnGlobalContextChanged; _localSync.Dispose(); } } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2387 " + ex.Message); }
+            try { if (_board != null) _board.Thumbnails = null; } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2388 " + ex.Message); }
+            try { if (_thumbnails != null) { _thumbnails.Dispose(); _thumbnails = null; } } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2389 " + ex.Message); }
             if (_folderSession != null) _folderSession.Changed -= OnFolderLocationChanged;
             if (_index != null) _index.Changed -= OnIndexUpdated;
             if (_notifications != null) { _notifications.Published -= OnNotificationPublished; _notifications.Changed -= OnGlobalContextChanged; }
@@ -2404,7 +2407,7 @@ namespace DeskBox.UI
         private static void StopAndDisposeTimer(ref Timer timer)
         {
             if (timer == null) return;
-            try { timer.Stop(); timer.Dispose(); } catch { }
+            try { timer.Stop(); timer.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "MainForm.cs:2407 " + ex.Message); }
             timer = null;
         }
 

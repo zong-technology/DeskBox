@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -199,7 +199,7 @@ namespace DeskBox.Integration
             return false;
         }
 
-        private static void Abort(HttpWebRequest request) { try { request.Abort(); } catch (InvalidOperationException) { } }
+        private static void Abort(HttpWebRequest request) { try { request.Abort(); } catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "McpWire.cs " + ex.Message); } }
 
         public override void Dispose()
         {
@@ -207,7 +207,7 @@ namespace DeskBox.Integration
             // A server can decline DELETE. Close cleanup must never overwrite the operation receipt.
             try { using (CreateRequest("DELETE", 500).GetResponse()) { } }
             catch (WebException error) { if (error.Response != null) error.Response.Dispose(); }
-            catch (InvalidOperationException) { }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "McpWire.cs " + ex.Message); }
         }
     }
 
@@ -282,8 +282,8 @@ namespace DeskBox.Integration
         private void Kill()
         {
             try { if (!process.HasExited) process.Kill(); }
-            catch (InvalidOperationException) { }
-            catch (System.ComponentModel.Win32Exception) { }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "McpWire.cs " + ex.Message); }
+            catch (System.ComponentModel.Win32Exception ex) { AppLog.Write("warn", "silent", "McpWire.cs " + ex.Message); }
         }
 
         public override void Dispose()
@@ -291,7 +291,7 @@ namespace DeskBox.Integration
             abort.Dispose();
             Kill();
             try { if (writer != null) writer.Dispose(); }
-            catch (IOException) { }
+            catch (IOException ex) { AppLog.Write("warn", "silent", "McpWire.cs " + ex.Message); }
             process.Dispose();
         }
     }

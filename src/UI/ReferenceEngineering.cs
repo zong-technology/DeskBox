@@ -6,6 +6,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
+using DeskBox.Ai;
+using DeskBox.AppServices;
 using DeskBox.Core;
 using DeskBox.Engineering;
 using DeskBox.Fs;
@@ -15,6 +17,33 @@ namespace DeskBox.UI
 {
     public partial class ReferenceWorkspace
     {
+        private Label _dashboardServices;
+
+        private void RefreshDashboardServices(ProjectContext scope)
+        {
+            if (_dashboardServices == null) return;
+            var session = _chat == null ? null : _chat.Current;
+            string ai = "会话未就绪";
+            if (session != null && (session.ProjectId ?? "") == (scope == null ? "" : scope.Id))
+            {
+                var provider = _chat.ResolveProvider(session);
+                string model = ChatService.EffectiveModel(session, provider);
+                var restriction = AgentRuntime.ModelRestriction(provider, model, scope, session.ContainsValidationData, AiEnvironment.Mode);
+                ai = provider == null ? "未配置模型" : restriction.Length == 0 ? "模型已配置" : "模型不可用";
+            }
+            string index;
+            switch (FileIndex.Instance.State)
+            {
+                case "idle": index = "空闲"; break;
+                case "indexing": index = "更新中"; break;
+                case "ready": index = "就绪"; break;
+                default: index = "状态未知"; break;
+            }
+            _dashboardServices.Text = "AI " + ai + "   ·   文件索引" + index + "\r\n"
+                + (_sync.Running ? "局域网同步运行中" : "局域网同步未启动") + "   ·   " + CloudSyncLabel;
+            _dashboardServices.AccessibleDescription = _dashboardServices.Text;
+        }
+
         private Control BuildEngineeringDashboard()
         {
             var page = Page("工程驾驶舱", "当前项目的待办、现场问题与交付进度", true);
@@ -51,18 +80,24 @@ namespace DeskBox.UI
                     args.Graphics.DrawArc(arc, circle, -90, (float)(3.6 * Math.Max(0, Math.Min(100, progressValue.Value))));
             };
             var totals = new TableLayoutPanel { Name = "dashboard-totals", ColumnCount = 3, RowCount = 1,
-                BackColor = Color.FromArgb(211, _p.PanelAlt), Margin = Padding.Empty };
+                BackColor = Color.Transparent, Margin = Padding.Empty };
             totals.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             string[] totalNames = { "到期及近七日待办", "未关闭现场问题", "阶段加权进度" };
             for (int i = 0; i < totalNames.Length; i++)
             {
                 totals.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-                var cell = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Color.Transparent,
-                    Padding = new Padding(WorkbenchPixels(12), 0, 0, 0) };
+                int gap = WorkbenchPixels(DesignTokens.Space4);
+                var cell = new ReferenceCard(_p) { Dock = DockStyle.Fill,
+                    Margin = new Padding(i == 0 ? 0 : gap, 0, i == 2 ? 0 : gap, 0),
+                    Padding = new Padding(WorkbenchPixels(DesignTokens.Space12), 0, gap, 0) };
                 var value = TextLabel("—", 17, true);
                 value.Dock = DockStyle.Left;
                 value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4);
-                value.TextChanged += delegate { value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4); };
+                value.TextChanged += delegate
+                {
+                    value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + gap;
+                    value.AccessibleDescription = value.AccessibleName + " " + value.Text;
+                };
                 value.AccessibleName = totalNames[i];
                 value.TextAlign = ContentAlignment.MiddleLeft;
                 var caption = TextLabel(totalNames[i], 9.5f, false, _p.TextDim);
@@ -117,9 +152,11 @@ namespace DeskBox.UI
                 if (target != null) OpenDashboardRecord(displayedProject, target.Item1, target.Item2);
             };
 
-            var progress = BuildDashboardSummary("工程进度");
-            var environment = BuildDashboardSummary("工作建议与服务状态");
-            var cards = new[] { tasks.Panel, issues.Panel, files.Panel, progress.Item1, recent.Panel, environment.Item1 };
+            var progress = BuildDashboardSummary("工程进度", "dashboard-current-task", "当前任务");
+            var environment = BuildDashboardSummary("工作建议与服务状态", "dashboard-suggestion", "工作建议");
+            _dashboardServices = environment.Body;
+            _dashboardServices.Name = "dashboard-services";
+            var cards = new[] { tasks.Panel, issues.Panel, files.Panel, progress.Panel, recent.Panel, environment.Panel };
             grid.Controls.Add(totals);
             grid.Controls.AddRange(cards);
             bool layingOut = false;
@@ -136,11 +173,21 @@ namespace DeskBox.UI
                     bool twoColumns = lastWidth >= WorkbenchPixels(690);
                     int leftWidth = twoColumns ? (lastWidth - gap) * 58 / 100 : lastWidth;
                     int rightWidth = lastWidth - gap - leftWidth;
-                    totals.SetBounds(0, 0, lastWidth, Math.Max(WorkbenchPixels(46), totalValues[0].Font.Height + gap));
+                    bool stacked = lastWidth < WorkbenchPixels(570);
+                    foreach (var value in totalValues)
+                    {
+                        value.Dock = stacked ? DockStyle.Top : DockStyle.Left;
+                        if (stacked) value.Height = value.Font.Height + WorkbenchPixels(4);
+                        else value.Width = TextRenderer.MeasureText(value.Text, value.Font).Width + WorkbenchPixels(4);
+                    }
+                    int totalHeight = Math.Max(WorkbenchPixels(50), totalValues[0].Font.Height + gap);
+                    totals.SetBounds(0, 0, lastWidth, stacked ? totalHeight + WorkbenchPixels(30) : totalHeight);
                     int left = totals.Bottom + gap, right = left;
                     for (int i = 0; i < cards.Length; i++)
                     {
                         var card = cards[i];
+                        if (card == progress.Panel || card == environment.Panel)
+                            (card == progress.Panel ? progress : environment).Fit(twoColumns ? rightWidth : leftWidth);
                         if (twoColumns && i % 2 == 1)
                         {
                             card.SetBounds(leftWidth + gap, right, rightWidth, card.Height);
@@ -157,6 +204,7 @@ namespace DeskBox.UI
                 finally { grid.ResumeLayout(); layingOut = false; }
             };
             grid.SizeChanged += delegate { if (grid.ClientSize.Width != lastWidth) layoutCards(); };
+            _dashboardServices.TextChanged += delegate { layoutCards(); };
             foreach (var section in new[] { tasks, issues, files, recent })
                 section.DetailChanged += layoutCards;
 
@@ -172,29 +220,26 @@ namespace DeskBox.UI
                     .OrderBy(TaskDate).ThenByDescending(task => task.Priority == "high").ToArray();
                 var openIssues = events.Where(item => item.Status != "closed").OrderByDescending(item => item.UpdatedAt).ToArray();
                 var stepData = project == null ? null : project.ValidationSteps;
-                bool hasProgress = project != null && ((stepData != null && stepData.Count > 0)
-                    || (project.StageProgress != null && project.StageProgress.Any(stage => stage.Value > 0)));
+                bool hasProgress = ValidationProgress.HasRecordedProgress(project);
                 totalValues[0].Text = scope == null ? "—" : pending.Length.ToString();
                 totalValues[1].Text = scope == null ? "—" : openIssues.Length.ToString();
                 progressValue = hasProgress ? ValidationProgress.Overall(project) : null;
-                totalValues[2].Text = progressValue.HasValue ? ValidationProgress.Display(project) : "—";
+                totalValues[2].Text = ValidationProgress.RecordedDisplay(project);
                 ring.Invalidate();
-                progress.Item2.Text = scope == null ? "请在项目中心选择项目或绑定工程目录。"
+                progress.Body.Text = scope == null ? "请在项目中心选择项目或绑定工程目录。"
                     : "阶段 " + ValueOr(scope.Stage) + "   ·   版本 " + ValueOr(scope.Version)
-                       + "\r\n加权进度 " + (progressValue.HasValue ? ValidationProgress.Display(project) : "待录入")
-                       + "\r\n当前任务 " + ValueOr(DashboardSingleLine(scopedTasks.Where(task => task.Id == scope.CurrentTaskId)
-                           .Select(task => task.Title).FirstOrDefault()));
+                       + "\r\n加权进度 " + (hasProgress ? ValidationProgress.Display(project) : "待录入");
+                progress.Detail.Text = scope == null ? "" : "当前任务 " + ValueOr(DashboardSingleLine(scopedTasks
+                    .Where(task => !string.IsNullOrEmpty(scope.CurrentTaskId) && task.Id == scope.CurrentTaskId)
+                    .Select(task => task.Title).FirstOrDefault()));
 
                 var index = FileIndex.Instance;
                 var paths = ScopedFiles(scope, scope == null ? null : scope.Root, null, 8);
-                var local = _providers == null ? null : _providers.DefaultProvider;
-                var ai = local == null ? "本地检索" : scope != null && !scope.PermitsModel(local) ? "本地检索" : "模型已配置";
                 string next = scope == null ? "选择工程项目" : !Directory.Exists(scope.Root) ? "检查工程目录"
                     : pending.Length > 0 ? "优先处理 " + pending[0].Title
                     : openIssues.Length > 0 ? "复核未关闭现场事件" : !hasProgress ? "录入验证进度" : "检查项目资料与交付项";
-                environment.Item2.Text = DashboardSingleLine(next) + "\r\nAI " + ai + "   ·   文件索引 " + index.State + "\r\n"
-                    + (_sync.Running ? "局域网同步运行中" : "局域网同步未启动") + "   ·   "
-                    + (_cloud.Connected ? "云同步在线" : "云同步未连接");
+                environment.Detail.Text = DashboardSingleLine(next);
+                RefreshDashboardServices(scope);
                 var overdue = pending.Count(task => TaskDate(task) < DateTime.Today);
                 var today = pending.Count(task => TaskDate(task) == DateTime.Today);
                 string taskState = scope == null ? "选择项目后查看任务"
@@ -256,18 +301,36 @@ namespace DeskBox.UI
             if (incidents != null) incidents.RevealRecord(recordId);
         }
 
-        private Tuple<Panel, Label> BuildDashboardSummary(string title)
+        private sealed class DashboardSummary
         {
-            var body = TextLabel("", DesignTokens.Caption, false, _p.Text);
+            internal Panel Panel;
+            internal Label Body, Heading;
+            internal TextBox Detail;
+
+            internal void Fit(int width)
+            {
+                int available = Math.Max(1, width - Panel.Padding.Horizontal);
+                int height = TextRenderer.MeasureText(Body.Text, Body.Font, new Size(available, int.MaxValue),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                Panel.Height = Panel.Padding.Vertical + Heading.Height + Detail.Height +
+                    Math.Max(height, Body.Font.Height * 2) + Panel.Padding.Bottom;
+            }
+        }
+
+        private DashboardSummary BuildDashboardSummary(string title, string name, string caption)
+        {
+            var card = new ReferenceCard(_p) { Padding = new Padding(WorkbenchPixels(DesignTokens.Space12)) };
+            var heading = TextLabel(title, DesignTokens.BodySm, true);
+            heading.Dock = DockStyle.Top;
+            heading.Height = heading.Font.Height + WorkbenchPixels(DesignTokens.Space8);
+            var body = TextLabel("", DesignTokens.Caption, false, _p.TextDim);
             body.Dock = DockStyle.Fill;
-            Label unused;
-            var card = OperationsPanel(title, "", body, out unused);
-            unused.Visible = false;
-            card.Dock = DockStyle.None;
-            card.Padding = new Padding(WorkbenchPixels(DesignTokens.Space12));
-            var heading = card.Controls.OfType<Label>().Single(label => label != body && label != unused);
-            card.Height = heading.Height + body.Font.Height * 4 + card.Padding.Vertical;
-            return Tuple.Create(card, body);
+            body.AccessibleName = title;
+            // Keep the full task name selectable without pushing status rows off the card.
+            var detail = new TextBox { Name = name, AccessibleName = caption, ReadOnly = true, Dock = DockStyle.Bottom,
+                BorderStyle = BorderStyle.None, Font = body.Font, BackColor = _p.CardBg, ForeColor = _p.Text };
+            card.Controls.AddRange(new Control[] { body, heading, detail });
+            return new DashboardSummary { Panel = card, Body = body, Heading = heading, Detail = detail };
         }
 
         private DashboardSection BuildDashboardSection(string panelName, string listName, string title, string action,

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -52,7 +52,7 @@ namespace DeskBox.Shell
 
         private void DisposeWatchers()
         {
-            foreach (var w in _watchers) try { w.Dispose(); } catch { }
+            foreach (var w in _watchers) try { w.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "DesktopWatcher.cs:55 " + ex.Message); }
             _watchers.Clear();
         }
 

@@ -91,7 +91,7 @@ public static class KnowledgeSearchAccept
             Check("切换工程后可检索新工程资料", switched.Ok && switched.ProjectId != result.ProjectId && switched.Hits.Count == 1);
         }
         catch (Exception ex) { Check("验收未出现未处理异常", false, ex.ToString()); }
-        finally { try { Directory.Delete(sandbox, true); } catch { } }
+        finally { try { Directory.Delete(sandbox, true); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
         Console.WriteLine("Knowledge search acceptance: PASS " + pass + " / FAIL " + fail);
         return fail == 0 ? 0 : 1;
     }

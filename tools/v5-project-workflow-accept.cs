@@ -121,7 +121,7 @@ internal static class V5ProjectWorkflowAcceptance
             Console.WriteLine("V5 project workflows: PASS " + checks + " / FAIL 1");
             return 1;
         }
-        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 
     private static void Check(bool value, string message)

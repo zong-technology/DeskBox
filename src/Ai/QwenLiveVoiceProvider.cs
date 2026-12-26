@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
@@ -112,7 +112,7 @@ namespace DeskBox.Ai
             if(type=="response.function_call_arguments.done" && !_discardAudio){
                 IDictionary<string,object> arguments=null;
                 try {arguments=new JavaScriptSerializer().DeserializeObject(Convert.ToString(Read(evt,"arguments"))) as IDictionary<string,object>;}
-                catch(ArgumentException) { }
+                catch (ArgumentException ex) { AppLog.Write("warn", "silent", "QwenLiveVoiceProvider.cs " + ex.Message); }
                 if(_pendingTools.Count>=8)throw new InvalidDataException("一次回复的工具请求过多。");
                 _pendingTools.Add(new VoiceToolCall {Id=Read(evt,"call_id") as string,Name=Read(evt,"name") as string,Arguments=arguments});
             }

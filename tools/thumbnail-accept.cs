@@ -183,7 +183,7 @@ public class ThumbnailAccept
                 bool offlineCached = offlineReady.Wait(5000) && svc.TryPeek(offline, 64, out offlineInfo);
                 C("Offline 文件不触发 Shell 水合", qOffline && offlineCached && offlineInfo.Source == ThumbnailSource.Icon && svc.Stats.SkippedUnsafe > skippedBefore,
                     "source=" + (offlineCached ? offlineInfo.Source.ToString() : "none") + " skipped=" + svc.Stats.SkippedUnsafe);
-                try { File.SetAttributes(offline, FileAttributes.Normal); } catch { }
+                try { File.SetAttributes(offline, FileAttributes.Normal); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
             }
             else C("Offline 文件不触发 Shell 水合", true, "当前文件系统不支持设置 Offline 属性，跳过模拟");
 

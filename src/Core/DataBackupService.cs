@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -60,7 +60,7 @@ namespace DeskBox
             if (!File.Exists(marker)) return false;
             PendingRestore pending = null;
             try { pending = Json.Load<PendingRestore>(marker, null); }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "DataBackupService.cs:63 " + ex.Message); }
             if (pending == null || string.IsNullOrWhiteSpace(pending.BackupDirectory))
             {
                 TryDelete(marker);
@@ -159,8 +159,8 @@ namespace DeskBox
             finally
             {
                 try { if (Directory.Exists(staging)) Directory.Delete(staging, true); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                catch (IOException ex) { AppLog.Write("warn", "silent", "DataBackupService.cs " + ex.Message); }
+                catch (UnauthorizedAccessException ex) { AppLog.Write("warn", "silent", "DataBackupService.cs " + ex.Message); }
             }
         }
 
@@ -297,7 +297,8 @@ namespace DeskBox
             if (!restore)
                 foreach (var damaged in Directory.EnumerateFiles(source, "records.json.damaged-*"))
                 {
-                    File.Copy(damaged, Path.Combine(target, Path.GetFileName(damaged)), true);
+                    try { File.Copy(damaged, Path.Combine(target, Path.GetFileName(damaged)), true); }
+                    catch (Exception ex) { AppLog.Write("warn", "backup", "损坏文件备份失败: " + ex.Message); continue; }
                     count++;
                 }
             if (restore && !File.Exists(primary) && File.Exists(previous))
@@ -382,6 +383,6 @@ namespace DeskBox
             return value.Trim();
         }
 
-        private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch { } }
+        private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) { AppLog.Write("warn", "backup", "清理文件失败 " + path + ": " + ex.Message); } }
     }
 }

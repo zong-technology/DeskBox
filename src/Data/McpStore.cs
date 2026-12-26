@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -95,8 +95,8 @@ namespace DeskBox.Data
         {
             foreach (var path in Recent(ReceiptDirectory(serverId)).Skip(250))
             {
-                File.Delete(path);
-                File.Delete(path + ".bak");
+                try { File.Delete(path); File.Delete(path + ".bak"); }
+                catch (Exception ex) { AppLog.Write("warn", "data", "MCP回执清理失败: " + ex.Message); }
             }
         }
 

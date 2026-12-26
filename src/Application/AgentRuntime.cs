@@ -38,6 +38,11 @@ namespace DeskBox.AppServices
 
         public AgentRuntime(AgentTaskStore taskStore) { store = taskStore; }
 
+        internal static bool IsExplicitLocalCommand(string input)
+        {
+            return input.StartsWith("工具 ", StringComparison.Ordinal) || IsFileNameSearch(input);
+        }
+
         internal static bool IsFileNameSearch(string text)
         {
             return text.StartsWith("本地查找 ", StringComparison.Ordinal) || text.StartsWith("查找：", StringComparison.Ordinal) ||
@@ -54,7 +59,7 @@ namespace DeskBox.AppServices
             var environment = AiEnvironment.Capture(out mode);
             var provider = request.Provider == null ? null : request.Provider.Clone();
             string input = request.Text.Trim();
-            bool explicitlyLocal = input.StartsWith("工具 ", StringComparison.Ordinal) || IsFileNameSearch(input);
+            bool explicitlyLocal = IsExplicitLocalCommand(input);
             var attachments = request.Attachments ?? new string[0];
             if (attachments.Length > 8) throw new ArgumentException("每次最多读取 8 个附件。");
             string model = string.IsNullOrWhiteSpace(request.Model) ? (provider == null ? "" : provider.Model) : request.Model.Trim();

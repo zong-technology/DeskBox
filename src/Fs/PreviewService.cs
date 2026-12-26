@@ -97,14 +97,14 @@ namespace DeskBox.Fs
                 if (!Directory.Exists(dir)) return;
                 foreach (string f in Directory.GetFiles(dir))
                 {
-                    try { File.Delete(f); } catch { }
+                    try { File.Delete(f); } catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:100 " + ex.Message); }
                 }
                 foreach (string d in Directory.GetDirectories(dir))
                 {
-                    try { Directory.Delete(d, true); } catch { }
+                    try { Directory.Delete(d, true); } catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:104 " + ex.Message); }
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:107 " + ex.Message); }
         }
 
         // ------------------------------------------------------------------
@@ -149,7 +149,7 @@ namespace DeskBox.Fs
             {
                 if (tmp != null)
                 {
-                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:152 " + ex.Message); }
                 }
             }
         }
@@ -566,7 +566,7 @@ namespace DeskBox.Fs
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:569 " + ex.Message); }
             return "";
         }
 
@@ -799,8 +799,8 @@ namespace DeskBox.Fs
         private static PreviewResult ProduceFolder(string path)
         {
             var r = new PreviewResult { Kind = "meta", Title = Path.GetFileName(path), Subtitle = "文件夹" };
-            try { r.Meta.Add("文件数: " + Directory.GetFiles(path).Length); } catch { }
-            try { r.Meta.Add("子目录数: " + Directory.GetDirectories(path).Length); } catch { }
+            try { r.Meta.Add("文件数: " + Directory.GetFiles(path).Length); } catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:802 " + ex.Message); }
+            try { r.Meta.Add("子目录数: " + Directory.GetDirectories(path).Length); } catch (Exception ex) { AppLog.Write("warn", "silent", "PreviewService.cs:803 " + ex.Message); }
             r.Meta.Add("所在目录: " + Path.GetDirectoryName(path));
             r.Text = "文件夹不支持预览。";
             return r;

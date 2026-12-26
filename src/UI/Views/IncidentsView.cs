@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -252,7 +252,7 @@ namespace DeskBox.UI.Views
                 Store.Log("info", "incident", "保存现场事件：" + dialog.SavedId);
             }
         }
-        private void Changed(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(ReloadData));}catch{}}else ReloadData();}
+        private void Changed(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(ReloadData));}catch (Exception ex) { AppLog.Write("warn", "silent", "IncidentsView.cs " + ex.Message); }}else ReloadData();}
         protected override void OnActivated(){ReloadData();}
         protected override void Dispose(bool disposing)
         {

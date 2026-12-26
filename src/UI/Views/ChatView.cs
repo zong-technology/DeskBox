@@ -24,20 +24,21 @@ namespace DeskBox.UI.Views
         private MessageBoard _board;
         private DarkInput _input, _modelInput, _maxTokens;
         private DarkSelect _providerSel, _tempSel, _modeSel;
+        private bool _loadingProviders;
         private DarkButton _btnNew, _btnSend, _btnStop, _btnRegen, _btnCopy, _btnClear, _btnParams;
         private Panel _params;
         private Label _status, _ctxInfo;
         private bool _paramsOpen = true;
         private ChatMessage _pendingDelta;
         private System.Windows.Forms.Timer _streamUi;
-        private Label _execution, _referenceContextTitle;
+        private Label _execution, _referenceContextTitle, _receiptTitle;
         private Panel _referenceStatusBar, _referenceRight, _composer;
         private DarkList _referenceFiles;
         private string _displayedSessionId;
         private string _displayedProjectId;
         private readonly Dictionary<string, string> _sessionDrafts = new Dictionary<string, string>();
         private DarkButton _coreStop;
-        private Panel _referenceToolbar, _sessionHost, _composerFooter, _chatCenter;
+        private Panel _referenceToolbar, _sessionHost, _composerFooter, _actionGap, _chatCenter;
         private Label _sessionCaption, _conversationCaption, _composerTitle;
         private DarkButton _referenceAttach, _referenceModel;
         private DarkInput _sessionSearch;
@@ -48,7 +49,7 @@ namespace DeskBox.UI.Views
         private DarkButton _toolsAndPermissions;
         private CheckBox _analyzeAttachments;
         private DarkButton _clearFiles;
-        private AgentTask _archivedTask;
+        private AgentTask _archivedTask, _displayedTask;
         private string _receiptKey, _attachmentNotice;
         private bool _receiptUnavailable;
         private bool? _showHistory;
@@ -116,7 +117,7 @@ namespace DeskBox.UI.Views
 
             _providerSel = new DarkSelect(new string[0]) { Left = 526, Top = 2, Width = 180 };
             _providerSel.Palette = Palette;
-            _providerSel.SelectedIndexChanged += delegate { ApplyProviderSelection(); };
+            _providerSel.SelectedIndexChanged += delegate { if (!_loadingProviders) ApplyProviderSelection(); };
 
             _modelInput = new DarkInput { Left = 714, Top = 2, Width = 200, Placeholder = "模型名，如 deepseek-chat" };
             _modelInput.Palette = Palette;
@@ -302,6 +303,8 @@ namespace DeskBox.UI.Views
             _sessionSearch.Inner.AccessibleName = "搜索历史会话";
             _sessionSearch.UseDrawnPlaceholder = true;
             _sessionHost.BackColor = Palette.CardBg;
+            _sessionCaption.BackColor = Palette.CardBg;
+            _sessionCaption.ForeColor = Palette.Text;
             _sessions.InsetRows = true;
             _sessions.StackFirstTwoCells = true;
             _sessions.ShowHeader = false;
@@ -318,7 +321,7 @@ namespace DeskBox.UI.Views
                 Name = "ai-interaction-mode" };
             _intentSelect.Inner.AccessibleName = "交互模式，日常聊天、资料分析或任务执行";
             _intentSelect.SelectedIndex = 0;
-            _intentSelect.SelectedIndexChanged += delegate { RefreshEngineeringContext(); FocusInput(); };
+            _intentSelect.SelectedIndexChanged += delegate { _attachmentNotice = ""; RefreshEngineeringContext(); FocusInput(); };
             _composeHeader.Controls.Add(_composerTitle);
             _composeHeader.Controls.Add(_intentSelect);
             _composer.Controls.Add(_composeHeader);
@@ -365,20 +368,31 @@ namespace DeskBox.UI.Views
             _ctxInfo.TextAlign = ContentAlignment.MiddleLeft;
             _ctxInfo.Text = "Enter 发送 · Shift+Enter 换行";
             _composerFooter.Controls.Clear();
-            _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, attach });
+            _actionGap = new Panel { Dock = DockStyle.Left, Width = 0 };
+            _composerFooter.Controls.AddRange(new Control[] { _ctxInfo, _btnSend, model, _actionGap, attach });
             // A bottom-docked child cannot change its own height during its Resize
             // without leaving its bottom edge outside the parent's layout pass.
             _chatCenter.Resize += delegate { FitComposerHints(); };
             _input.TabIndex = 1;
             _composerFooter.TabIndex = 2;
 
-            _referenceRight = new ReferenceCard(Palette) { Dock = DockStyle.Right, Width = 265, Padding = new Padding(10) };
-            _referenceContextTitle = new Label { Dock = DockStyle.Top, Text = "工程上下文", TextAlign = ContentAlignment.MiddleLeft,
+            _referenceRight = new ReferenceCard(Palette) { Name = "ai-nova-panel", AccessibleName = "NOVA 工程上下文与执行回执",
+                Dock = DockStyle.Right, Width = 265, Padding = new Padding(10) };
+            _referenceContextTitle = new Label { Dock = DockStyle.Top, Text = "NOVA  ·  工程上下文", TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = Palette.Text, Font = _sessionCaption.Font };
             _referenceContext = Readout("ai-project-context", "当前工程、模型权限和附件", DockStyle.Top, Palette.CardBg);
-            _receipt = new TextBox { Name = "ai-current-receipt", AccessibleName = "当前任务 ID、模型和步骤回执", ReadOnly = true,
-                Multiline = true, Dock = DockStyle.Fill, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None,
+            _receiptTitle = new Label { Name = "ai-receipt-title", Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleLeft,
+                ForeColor = Palette.Text, Font = _sessionCaption.Font };
+            _receiptTitle.Paint += delegate(object sender, PaintEventArgs args)
+            {
+                using (var line = new Pen(Palette.Line))
+                    args.Graphics.DrawLine(line, 0, 0, _receiptTitle.Width, 0);
+            };
+            _receipt = new TextBox { Name = "ai-current-receipt", AccessibleName = "任务步骤与回执 ID", ReadOnly = true,
+                Multiline = true, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
                 Font = _ctxInfo.Font, BackColor = Palette.CardBg, ForeColor = Palette.Text };
+            _receipt.Resize += delegate { SizeReadouts(); };
+            _receipt.VisibleChanged += delegate { SizeReadouts(); };
             _toolsAndPermissions = new DarkButton("工具与授权") { Name = "ai-tool-permissions", Palette = Palette, Dock = DockStyle.Bottom };
             _toolsAndPermissions.Click += delegate { ShowToolPermissions(); };
             _analyzeAttachments = new CheckBox { Name = "ai-analyze-attachments", Dock = DockStyle.Top,
@@ -403,6 +417,7 @@ namespace DeskBox.UI.Views
             _referenceRight.Controls.Add(_params);
             _referenceRight.Controls.Add(_receipt);
             _referenceRight.Controls.Add(_toolsAndPermissions);
+            _referenceRight.Controls.Add(_receiptTitle);
             _referenceRight.Controls.Add(_analyzeAttachments);
             _referenceRight.Controls.Add(_clearFiles);
             _referenceRight.Controls.Add(_referenceFiles);
@@ -415,23 +430,35 @@ namespace DeskBox.UI.Views
             Body.Resize += delegate { SizeReferencePanels(); };
 
             _referenceStatusBar = new Panel { Dock = DockStyle.Top, BackColor = Palette.HeaderBg };
+            _referenceStatusBar.Paint += delegate(object sender, PaintEventArgs args)
+            {
+                using (var edge = new SolidBrush(Palette.IsLight ? Palette.GlassEdge : Palette.Accent))
+                    args.Graphics.FillRectangle(edge, 0, 0, TiaWorkbenchStyle.Pixels(this, 3), _referenceStatusBar.Height);
+            };
             _referenceStatus = Readout("ai-conversation-status", "当前任务状态", DockStyle.Fill, Palette.HeaderBg);
             _referenceStatus.AccessibleRole = AccessibleRole.StatusBar;
+            _referenceStatus.ForeColor = Palette.Text;
+            _referenceStatus.Font = UiKit.CachedFont("Microsoft YaHei UI", DesignTokens.Caption, FontStyle.Bold);
             _modelStatus = Readout("ai-current-model", "模型与可用性", DockStyle.Bottom, Palette.HeaderBg);
             _coreStop = new DarkButton("停止回复") { Name = "ai-reply-stop", Dock = DockStyle.Right, Palette = Palette };
-            _coreStop.Click += delegate { if (_chat != null && _chat.Busy) _chat.Cancel(); };
+            _coreStop.Click += delegate
+            {
+                if (_chat == null || _chat.Current == null || _chat.Current.Id != _chat.ActiveSessionId) return;
+                if (_displayedTask != null) _chat.TryCancelAgentTask(_displayedTask);
+                else if (_chat.ActiveTask == null) _chat.Cancel();
+            };
             _referenceStatusBar.Controls.Add(_referenceStatus);
             _referenceStatusBar.Controls.Add(_modelStatus);
             _referenceStatusBar.Controls.Add(_coreStop);
             _referenceStatusBar.Resize += delegate { SizeReadouts(); };
             _input.Inner.TextChanged += delegate
             {
-                bool command = _input.Text.TrimStart().StartsWith("工具 ", StringComparison.Ordinal);
-                bool hasInput = _input.Inner.TextLength != 0;
+                bool command = AgentRuntime.IsExplicitLocalCommand(_input.Text.Trim());
+                bool hasInput = !string.IsNullOrWhiteSpace(_input.Text);
                 if (_commandDraft == command && _hasInput == hasInput) return;
                 _commandDraft = command;
                 _hasInput = hasInput;
-                RefreshCore();
+                RefreshEngineeringContext();
             };
             _referenceRight.Resize += delegate { SizeReadouts(); };
             _chatCenter.Controls.Add(_referenceStatusBar);
@@ -463,7 +490,7 @@ namespace DeskBox.UI.Views
             if (box.Width > 0 && box.TextLength > 0 && box.IsHandleCreated)
             {
                 // Use the native edit control's actual wrapping, including unbroken identifiers.
-                lines = box.GetLineFromCharIndex(box.TextLength - 1) + 1;
+                lines = box.GetLineFromCharIndex(box.TextLength - 1) - box.GetLineFromCharIndex(0) + 1;
             }
             bool overflow = lines > maximumLines;
             box.ScrollBars = overflow ? ScrollBars.Vertical : ScrollBars.None;
@@ -479,10 +506,14 @@ namespace DeskBox.UI.Views
             try
             {
                 bool compact = Body.ClientSize.Height < TiaWorkbenchStyle.Pixels(this, 440);
-                _referenceContext.Height = ReadoutHeight(_referenceContext, 3, compact ? 3 : 5);
+                _referenceContext.Height = ReadoutHeight(_referenceContext, 3, compact ? 3 : 5) +
+                    TiaWorkbenchStyle.Pixels(this, compact ? 2 : DesignTokens.Space12);
+                if (_receipt.Visible && _receipt.Height > 0)
+                    ReadoutHeight(_receipt, 1, Math.Max(1, (_receipt.Height - 2) / _receipt.Font.Height));
                 _modelStatus.Height = ReadoutHeight(_modelStatus, 1, compact ? 1 : 2);
                 int statusLines = Body.ClientSize.Height < TiaWorkbenchStyle.Pixels(this, 280) ? 1 : 2;
-                _referenceStatusBar.Height = _modelStatus.Height + ReadoutHeight(_referenceStatus, 1, statusLines);
+                _referenceStatusBar.Height = _referenceStatusBar.Padding.Vertical + _modelStatus.Height +
+                    ReadoutHeight(_referenceStatus, 1, statusLines);
             }
             finally { _sizingReadouts = false; }
         }
@@ -502,14 +533,14 @@ namespace DeskBox.UI.Views
             int minEditor = Math.Max(minHeader, MinimumActionWidths().Sum()) + 2 * (centerInset + inputInset);
             int rightPadding = px(_paramsOpen ? (compactWidth ? 2 : 4) : 10);
             int minContext = _paramsOpen ? _modeSel.MeasureItemsWidth() + SystemInformation.VerticalScrollBarWidth +
-                2 * (rightPadding + px(4)) : px(145);
+                2 * (rightPadding + px(4)) : px(190);
             int maxHistoryWidth = Math.Max(px(110), Math.Min(width - (showContext ? px(535) : px(330)),
                 width - minEditor - px(3) - (showContext ? minContext + px(3) : 0)));
             _sessionHost.Width = Math.Min(maxHistoryWidth, _historyWidth > 0 ? _historyWidth : Math.Max(px(132), Math.Min(px(235), width * 17 / 100)));
             int remaining = width - (showHistory ? _sessionHost.Width + px(3) : 0) - px(3);
             int maxContextWidth = Math.Min(Math.Max(minContext, remaining - px(340)), Math.Max(1, remaining - minEditor));
             int preferredContext = _contextWidth > 0 ? _contextWidth :
-                Math.Max(px(_paramsOpen ? 234 : 164), Math.Min(px(265), width * (showHistory ? 19 : 26) / 100));
+                Math.Max(px(_paramsOpen ? 234 : 220), Math.Min(px(288), width * (showHistory ? 21 : 28) / 100));
             _referenceRight.Width = Math.Min(maxContextWidth, Math.Max(minContext, preferredContext));
             _historyDivider.Width = _contextDivider.Width = px(3);
             _sessionHost.Visible = _historyDivider.Visible = showHistory;
@@ -520,6 +551,8 @@ namespace DeskBox.UI.Views
             _referenceRight.Padding = new Padding(rightPadding);
             _chatCenter.Padding = new Padding(centerInset, 0, centerInset, 0);
             _sessionCaption.Height = _conversationCaption.Height = _referenceContextTitle.Height = px(32);
+            _receiptTitle.Height = px(40);
+            _receiptTitle.Visible = !_paramsOpen && !compactHeight;
             _conversationCaption.Visible = !compactHeight;
             _conversationCaption.Padding = new Padding(px(10), 0, 0, 0);
             _sessionSearch.Height = px(36);
@@ -527,9 +560,10 @@ namespace DeskBox.UI.Views
             _referenceFiles.RowHeight = px(40);
             _referenceFiles.Height = px(Body.ClientSize.Height < px(550) ? 38 : 64);
             _clearFiles.Height = _analyzeAttachments.Height = px(28);
-            _toolsAndPermissions.Height = px(29);
+            _toolsAndPermissions.Height = px(compactHeight ? 30 : 36);
 
-            _referenceStatusBar.Padding = new Padding(px(10), 0, px(8), 0);
+            int inset = compactHeight ? 0 : px(DesignTokens.Space4);
+            _referenceStatusBar.Padding = new Padding(px(10), inset, px(8), inset);
             SizeReadouts();
             _coreStop.Width = Math.Max(px(104), TextRenderer.MeasureText(_coreStop.Text, _coreStop.Font).Width + px(14));
 
@@ -563,19 +597,24 @@ namespace DeskBox.UI.Views
             }
             else if (_receiptUnavailable) status = "无法读取这条任务的执行回执";
             else if (turn != null && !string.IsNullOrEmpty(turn.AgentTaskId)) status = "正在读取执行回执";
-            else if (latest == null) status = "就绪";
+            else if (latest == null) status = "等待输入";
             else if (latest.ErrorKind == "cancelled") status = "回复已停止";
             else if (!string.IsNullOrEmpty(latest.Error)) status = "回复失败 · " + latest.Error;
             else status = string.IsNullOrEmpty(latest.Content) ? "就绪" : "历史回复";
-            if (!string.IsNullOrEmpty(_attachmentNotice)) status = _attachmentNotice;
-            if (_commandDraft && !active) status = "本机命令草稿 · 请检查参数后按 Enter 发送";
+            if (!active)
+            {
+                if (_chat != null && _chat.Busy) status = "其他会话正在运行 · 结束后可发送";
+                else if (!string.IsNullOrEmpty(_attachmentNotice)) status = _attachmentNotice;
+                else if (_commandDraft) status = "本机命令草稿 · 请检查参数后按 Enter 发送";
+            }
             _referenceStatus.Text = status;
             _referenceStatus.AccessibleDescription = status;
             _coreStop.Visible = active && (task == null || AgentRunStatus.IsActive(task.State));
+            _displayedTask = task;
             _coreStop.Enabled = active && !stopping;
             if (_conversationCaption != null)
                 _conversationCaption.Text = session == null ? "新对话" : session.Title;
-            ShowReceipt(task, stopping);
+            ShowReceipt(task, stopping, active, turn != null && !string.IsNullOrEmpty(turn.AgentTaskId));
             RefreshModelStatus();
         }
 
@@ -613,11 +652,29 @@ namespace DeskBox.UI.Views
             RefreshCore();
         }
 
-        private void ShowReceipt(AgentTask task, bool stopping)
+        private void ShowReceipt(AgentTask task, bool stopping, bool active, bool hasTaskId)
         {
-            var text = task == null ? "提交后在此查看任务 ID 与执行步骤。" : "任务 ID " + task.Id + "\r\n" + AgentTaskText.Summary(task, stopping) +
-                "\r\n" + (task.Mode == "model" ? "模型 · " + task.Model : task.RoutingReason) + "\r\n\r\n" +
-                string.Join("\r\n", task.Steps.Select(step => AgentTaskText.Step(step, false)));
+            string title = active ? "当前执行" : hasTaskId ? "历史回执" : "执行回执";
+            _receiptTitle.Text = task == null ? title : title + " · " + task.Steps.Count + " 步";
+            string empty = active ? "等待任务回执" : hasTaskId
+                ? (_receiptUnavailable ? "无法读取这条任务的执行回执" : "正在读取执行回执")
+                : "发送后可查看任务 ID 和执行步骤。";
+            string text = empty;
+            if (task != null)
+            {
+                var lines = new List<string> { AgentTaskText.Summary(task, stopping) };
+                if (task.Mode == "model") lines.Add("模型 · " + task.Model);
+                else if (!string.IsNullOrWhiteSpace(task.RoutingReason)) lines.Add(task.RoutingReason);
+                if (task.StartedAt > 0 && task.EndedAt >= task.StartedAt && !AgentRunStatus.IsActive(task.State))
+                    lines.Add("总耗时 " + (task.EndedAt - task.StartedAt) + " ms");
+                if (task.Steps.Count > 0) lines.Add("");
+                lines.AddRange(task.Steps.Select((step, index) => (index + 1) + ". " + AgentTaskText.Step(step, false)));
+                lines.Add("\r\n任务 ID");
+                lines.Add(task.Id);
+                text = string.Join("\r\n", lines);
+            }
+            _receipt.ForeColor = task == null ? Palette.TextDim : Palette.Text;
+            _receipt.AccessibleDescription = _receiptTitle.Text + "，" + (task == null ? empty : AgentTaskText.Summary(task, stopping));
             if (_receipt.Text != text) _receipt.Text = text;
         }
 
@@ -649,6 +706,8 @@ namespace DeskBox.UI.Views
                 bool empty = _chat == null || _chat.Current == null || _chat.Current.Messages.Count == 0;
                 string title = empty ? "输入工程问题" : "工程问题";
                 int left = _referenceAttach.Width + _referenceModel.Width;
+                _actionGap.Width = Math.Min(px(DesignTokens.Space8), Math.Max(0, width - left - _btnSend.Width));
+                left += _actionGap.Width;
                 int gap = Math.Max(0, width - left - _btnSend.Width);
                 int space = gap - _ctxInfo.Padding.Horizontal;
                 int titleWidth = Math.Max(1, width - _intentSelect.Width);
@@ -698,15 +757,20 @@ namespace DeskBox.UI.Views
             if (_referenceContext == null) return;
             var project = _chat == null ? null : _chat.Project;
             var files = _chat == null ? new string[0] : _chat.PendingFiles;
+            if (!Store.Settings.AiFileAccess && files.Length == 0) _attachmentNotice = "";
+            bool includeFiles = files.Length > 0 && Intent == AgentIntent.Analysis && !_commandDraft;
+            string fileStatus = project == null ? "使用附件前请先绑定项目" : !Store.Settings.AiFileAccess ? "AI 文件访问已关闭" : "待发附件 " + files.Length + " 个" +
+                (files.Length > 0 && !includeFiles ? " · 本次不发送" : "");
             _referenceContext.Text = (project == null ? "未选择工程项目" : project.Name) + "\r\n" +
                 (project == null ? "全局工作区" : project.AllowExternalAi ? "项目允许外部模型" : "项目限用本机模型") + "\r\n" +
-                (Store.Settings.AiFileAccess ? "待发附件 " + files.Length + " 个" : "AI 文件访问已关闭");
+                fileStatus;
+            _referenceContext.AccessibleDescription = _referenceContext.Text;
             _referenceFiles.SetRows(files.Select(path => new ListRow { Cells = new[] { System.IO.Path.GetFileName(path) }, Tag = path }).ToList());
             _referenceFiles.Visible = _clearFiles.Visible = files.Length != 0;
             _clearFiles.Enabled = _chat != null && !_chat.Busy;
-            _analyzeAttachments.Visible = files.Length != 0 && Intent == AgentIntent.Analysis && !_paramsOpen;
+            _analyzeAttachments.Visible = includeFiles && !_paramsOpen;
             var provider = _chat == null ? null : _chat.ResolveProvider(_chat.Current);
-            _analyzeAttachments.Enabled = _chat != null && !_chat.Busy && Store.Settings.AiFileAccess &&
+            _analyzeAttachments.Enabled = includeFiles && _chat != null && !_chat.Busy && Store.Settings.AiFileAccess &&
                 AgentEngineeringTools.PermitsValidation(provider) && ModelRestriction(provider, ChatService.EffectiveModel(_chat.Current, provider)).Length == 0;
             if (!_analyzeAttachments.Enabled && _analyzeAttachments.Checked) _analyzeAttachments.Checked = false;
             RefreshCore();
@@ -733,13 +797,13 @@ namespace DeskBox.UI.Views
         private void RefreshModelStatus()
         {
             if (_modelStatus == null || _chat == null) return;
-            var task = _chat.ActiveTask;
+            var task = _displayedTask;
             var last = _chat.Current == null ? null : _chat.Current.Messages.LastOrDefault();
             string text;
-            if (_chat.Busy && task != null && task.Mode == "model") text = "运行模型 · " + task.Model;
-            else if (_chat.Busy && task != null) text = "本地执行 · " + task.RoutingReason;
+            if (_chat.Busy && task != null && task.Id == _chat.ActiveTaskId)
+                text = task.Mode == "model" ? "运行模型 · " + task.Model : "本地执行 · " + task.RoutingReason;
             else if (_commandDraft) text = "显式本机命令 · 不调用模型";
-            else if (!_hasInput && last != null && last.Role == "assistant" &&
+            else if (!_hasInput && _chat.PendingFiles.Length == 0 && last != null && last.Role == "assistant" &&
                 last.ToolName == AgentEngineeringTools.CompareTagsTool)
                 text = "本次核对在本机执行 · 未调用模型";
             else if (_chat.PendingFiles.Length != 0 && Intent == AgentIntent.Analysis && !_analyzeAttachments.Checked)
@@ -749,7 +813,11 @@ namespace DeskBox.UI.Views
                 var provider = _chat.ResolveProvider(_chat.Current);
                 var model = ChatService.EffectiveModel(_chat.Current, provider);
                 var restriction = ModelRestriction(provider, model);
-                text = restriction.Length == 0 ? "会话模型 · " + provider.Name + " / " + model : "模型不可用 · " + restriction;
+                if (restriction.Length == 0) text = "会话模型 · " + provider.Name + " / " + model;
+                else if (provider != null) text = "模型不可用 · " + restriction;
+                else if (!_hasInput && task != null && task.Mode == "local" && task.State == "succeeded")
+                    text = "本次在本机执行 · 未调用模型";
+                else text = "尚未配置模型 · 在「选择模型」中添加服务商";
             }
             _modelStatus.Text = text;
             _modelStatus.AccessibleDescription = text;
@@ -765,7 +833,7 @@ namespace DeskBox.UI.Views
                 Store.Settings.AiFileAccess ? "文件工具仍须检查所选文件、授权目录和项目边界。" : "AI 文件访问当前关闭。",
                 "" };
             if (Intent == AgentIntent.Chat) lines.Add("日常聊天使用文字回复。仍可手动输入显式本地命令。");
-            else if (restriction.Length > 0 || (_chat.PendingFiles.Length != 0 && !_analyzeAttachments.Checked))
+            else if (restriction.Length > 0 || (Intent == AgentIntent.Analysis && _chat.PendingFiles.Length != 0 && !_analyzeAttachments.Checked))
                 lines.Add("本地工具\r\n文件名检索、选定附件正文读取、工程换算；项目资料查询依赖当前权限。");
             else
             {
@@ -837,11 +905,13 @@ namespace DeskBox.UI.Views
         private void AttachDocument()
         {
             if (_chat == null || _chat.Busy) return;
+            if (_chat.Project == null) { ShowAttachmentStatus(ChatService.AttachmentProjectRequired); return; }
             if (!Store.Settings.AiFileAccess) { ShowAttachmentStatus("请先在设置 → 文件与隐私启用 AI 文件访问。"); return; }
             using (var dialog = new OpenFileDialog { Title = "选择提供给 AI&SI 的文档（仅授权所选文件）", Multiselect = true, Filter = "支持文档|*.pdf;*.docx;*.xlsx;*.xlsm;*.vsdx;*.txt;*.md;*.markdown;*.csv;*.tsv|所有文件|*.*" })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
-                if (dialog.FileNames.Any(path => _chat.Project != null && !_chat.Project.CanAccessPath(path)))
+                if (_chat.Project == null) { ShowAttachmentStatus(ChatService.AttachmentProjectRequired); return; }
+                if (dialog.FileNames.Any(path => !_chat.Project.CanAccessPath(path)))
                 { ShowAttachmentStatus("请选择当前项目目录内的文件。"); return; }
                 if (_chat.PendingFiles.Concat(dialog.FileNames).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 8)
                 { ShowAttachmentStatus("每次最多选择 8 个附件。"); return; }
@@ -875,7 +945,8 @@ namespace DeskBox.UI.Views
         {
             if (!IsHandleCreated) return;
             ReloadSessionList();
-            ReloadProviders();
+            // NOVA resolves its model from the session. The hidden classic selector must not write it back.
+            if (_referenceContext == null) ReloadProviders();
             ReloadGenerationOptions();
             ReloadMessages();
             UpdateButtons();
@@ -900,6 +971,7 @@ namespace DeskBox.UI.Views
 
         private void ReloadProviders()
         {
+            _loadingProviders = true;
             try
             {
                 var list = _providers == null ? new List<AiProvider>() : _providers.Providers.Where(p => p.Enabled).ToList();
@@ -917,7 +989,8 @@ namespace DeskBox.UI.Views
                 if (cur != null && !string.IsNullOrEmpty(cur.Model)) _modelInput.Text = cur.Model;
                 else if (list.Count > 0 && string.IsNullOrEmpty(_modelInput.Text)) _modelInput.Text = list[0].Model;
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ChatView.cs " + ex.Message); }
+            finally { _loadingProviders = false; }
         }
 
         private void ReloadSessionList()
@@ -1031,7 +1104,7 @@ namespace DeskBox.UI.Views
                 if (IsDisposed) return;
                 if (InvokeRequired) BeginInvoke(a); else a();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ChatView.cs " + ex.Message); }
         }
 
         // ---------------- 操作 ----------------
@@ -1041,6 +1114,8 @@ namespace DeskBox.UI.Views
             if (_chat == null) { _status.Text = "AI 服务未初始化"; return; }
             if (_chat.Busy || _chat.Current == null) return;
             var text = _input.Text;
+            if (_chat.Project == null && _chat.PendingFiles.Length > 0)
+            { ShowAttachmentStatus(ChatService.AttachmentProjectRequired); return; }
             if (string.IsNullOrWhiteSpace(text) && _chat.PendingFiles.Length == 0) return;
             if (_referenceContext == null) ApplyProviderSelection();
             ApplyGenerationOptions();
@@ -1133,7 +1208,7 @@ namespace DeskBox.UI.Views
             catch (Exception ex) { _status.Text = "复制失败：" + ex.Message; }
         }
 
-        public void FocusInput() { try { _input.Inner.Focus(); } catch { } }
+        public void FocusInput() { try { _input.Inner.Focus(); } catch (Exception ex) { AppLog.Write("warn", "silent", "ChatView.cs " + ex.Message); } }
 
         public void SetPrompt(string text)
         {
@@ -1158,9 +1233,12 @@ namespace DeskBox.UI.Views
             _composer.BackColor = _composerFooter.BackColor = _sessionHost.BackColor = palette.CardBg;
             _referenceStatusBar.BackColor = _modelStatus.BackColor = _referenceStatus.BackColor = palette.HeaderBg;
             _referenceContext.BackColor = palette.CardBg;
-            _modelStatus.ForeColor = _referenceStatus.ForeColor = _referenceContext.ForeColor = palette.TextDim;
+            _modelStatus.ForeColor = _referenceContext.ForeColor = palette.TextDim;
+            _referenceStatus.ForeColor = _receiptTitle.ForeColor = palette.Text;
+            _sessionCaption.BackColor = palette.CardBg;
             _receipt.BackColor = palette.CardBg;
-            _receipt.ForeColor = _analyzeAttachments.ForeColor = palette.Text;
+            _receipt.ForeColor = _displayedTask == null ? palette.TextDim : palette.Text;
+            _analyzeAttachments.ForeColor = palette.Text;
             _historyDivider.BackColor = _contextDivider.BackColor = palette.Line;
             _composerTitle.ForeColor = _conversationCaption.ForeColor = _sessionCaption.ForeColor = _referenceContextTitle.ForeColor = palette.Text;
         }
@@ -1262,9 +1340,19 @@ namespace DeskBox.UI.Views
                 Invalidate();
             }
 
+            protected override void OnHandleCreated(EventArgs e)
+            {
+                base.OnHandleCreated(e);
+                _measurements.Clear();
+                Rebuild();
+                _scroll = MaxScroll;
+            }
+
             private void Rebuild()
             {
                 _bubbles.Clear();
+                // Measuring before the board is hosted creates a detached native window.
+                if (!IsHandleCreated || _messages.Count == 0) { _contentH = 0; return; }
                 _contentH = Pixels(12);
                 int gap = Pixels(10), lastHeight = 0;
                 using (var g = CreateGraphics())
@@ -1547,7 +1635,7 @@ namespace DeskBox.UI.Views
                 }
                 int footerY = rect.Bottom - lineHeight - Pixels(5);
                 var copyRect = new Rectangle(rect.Right - Pixels(52), footerY, Pixels(44), lineHeight);
-                var speaker = (isUser ? "你" : string.IsNullOrEmpty(m.SpeakerName) ? "AI&SI" : m.SpeakerName) +
+                var speaker = (isUser ? "你" : string.IsNullOrEmpty(m.SpeakerName) ? (UseCardSurface ? "NOVA" : "AI&SI") : m.SpeakerName) +
                     (m.Interrupted ? " · 已打断" : "");
                 int speakerX = x + bodyInset;
                 if (m.Streaming)
@@ -1602,7 +1690,7 @@ namespace DeskBox.UI.Views
 
             protected override void Dispose(bool disposing)
             {
-                try { if (_cursorTimer != null) { _cursorTimer.Stop(); _cursorTimer.Dispose(); } } catch { }
+                try { if (_cursorTimer != null) { _cursorTimer.Stop(); _cursorTimer.Dispose(); } } catch (Exception ex) { AppLog.Write("warn", "silent", "ChatView.cs " + ex.Message); }
                 base.Dispose(disposing);
             }
 

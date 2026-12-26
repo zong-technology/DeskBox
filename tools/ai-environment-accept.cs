@@ -72,6 +72,6 @@ internal static class AiEnvironmentAccept
             }
             Console.WriteLine("PASS "+checks+" AI environment checks; synthetic data and loopback HTTP only");return 0;
         }catch(Exception error){Console.Error.WriteLine(error);return 1;}
-        finally{try{AiEnvironment.Select("network");Directory.Delete(home,true);}catch{}}
+        finally{try{AiEnvironment.Select("network");Directory.Delete(home,true);}catch{ /* tools acceptance script: best-effort cleanup/probe, ignore */ }}
     }
 }

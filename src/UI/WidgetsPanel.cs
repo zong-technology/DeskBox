@@ -151,7 +151,7 @@ namespace DeskBox
                         Convert.ToInt32(s.Substring(2, 2), 16),
                         Convert.ToInt32(s.Substring(4, 2), 16));
             }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             return fallback;
         }
 
@@ -472,7 +472,7 @@ namespace DeskBox
                 if (next > max) next = max;
                 if (next != cur) _flow.AutoScrollPosition = new Point(0, next);
             }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
         }
 
         // ---------------- 任务操作 ----------------
@@ -491,7 +491,7 @@ namespace DeskBox
             if (scope != null) t.Project = scope.Id;
             if (_store.Tasks == null) _store.Tasks = new List<TaskItem>();
             _store.Tasks.Add(t);
-            try { _store.SaveTasksOnly(); } catch (Exception) { }
+            try { _store.SaveTasksOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             _store.Log("info", "task", "新增任务：" + title);
             RefreshTasks();
             RefreshLogs();
@@ -502,7 +502,7 @@ namespace DeskBox
             if (t == null) return;
             t.Done = !t.Done;
             t.DoneAt = t.Done ? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() : 0;
-            try { _store.SaveTasksOnly(); } catch (Exception) { }
+            try { _store.SaveTasksOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             _store.Log("info", "task", (t.Done ? "完成任务：" : "恢复任务：") + t.Title);
             RefreshTasks();
             RefreshLogs();
@@ -512,7 +512,7 @@ namespace DeskBox
         {
             if (t == null) return;
             t.Priority = NextPriority(t.Priority);
-            try { _store.SaveTasksOnly(); } catch (Exception) { }
+            try { _store.SaveTasksOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             _store.Log("info", "task", "优先级 → " + PriorityCn(t.Priority) + "：" + t.Title);
             RefreshTasks();
             RefreshLogs();
@@ -522,7 +522,7 @@ namespace DeskBox
         {
             if (t == null) return;
             if (_store.Tasks != null) _store.Tasks.RemoveAll(delegate(TaskItem x) { return x != null && x.Id == t.Id; });
-            try { _store.SaveTasksOnly(); } catch (Exception) { }
+            try { _store.SaveTasksOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             _store.Log("info", "task", "删除任务：" + t.Title);
             RefreshTasks();
             RefreshLogs();
@@ -537,7 +537,7 @@ namespace DeskBox
                 DialogResult dr = owner != null ? dlg.ShowDialog(owner) : dlg.ShowDialog();
                 if (dr != DialogResult.OK) return;
                 t.Due = dlg.Cleared ? "" : dlg.DueText;
-                try { _store.SaveTasksOnly(); } catch (Exception) { }
+                try { _store.SaveTasksOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
                 _store.Log("info", "task", (t.Due.Length == 0 ? "清除截止日期：" : "截止 " + t.Due + "：") + t.Title);
                 RefreshTasks();
                 RefreshLogs();
@@ -554,7 +554,7 @@ namespace DeskBox
                 Cfg.WeatherCity = dlg.CityName;
                 Cfg.WeatherLat = 0; Cfg.HasCoords = false;
                 Cfg.WeatherLon = 0;
-                try { _store.SaveSettingsOnly(); } catch (Exception) { }
+                try { _store.SaveSettingsOnly(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
                 _store.Log("info", "settings", "天气城市改为 " + (dlg.CityName.Length == 0 ? "（默认上海）" : dlg.CityName));
                 RefreshLogs();
                 RefreshWeather(true);
@@ -568,7 +568,7 @@ namespace DeskBox
                 ? MessageBox.Show(owner, "确定清空全部日志？", "DeskBox", MessageBoxButtons.OKCancel, MessageBoxIcon.Question)
                 : MessageBox.Show("确定清空全部日志？", "DeskBox", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
             if (dr != DialogResult.OK) return;
-            try { _store.ClearLogs(); } catch (Exception) { }
+            try { _store.ClearLogs(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             _store.Log("info", "system", "日志已清空");
             RefreshLogs();
         }
@@ -622,7 +622,7 @@ namespace DeskBox
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 if (pi != null) pi.SetValue(c, true, null);
             }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
         }
 
         private void ApplyTheme()
@@ -660,7 +660,7 @@ namespace DeskBox
                     _flow.Invalidate(true);
                 }
             }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
         }
 
         private const uint SWP_NOSIZE = 0x0001;
@@ -720,17 +720,17 @@ namespace DeskBox
             if (_disposed) return;
             _ticks++;
             try { if (_clock != null && _clock.Visible) _clock.UpdateTime(); }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             if (_ticks % 15 == 0)
             {
                 try { if (_tasks != null && _tasks.Visible) RefreshTasks(); if (_logs != null && _logs.Visible) RefreshLogs(); }
-                catch (Exception) { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             }
             int weatherTicks = Math.Max(60, Math.Max(1, Cfg.WeatherRefreshMinutes) * 60);
             if (_weather != null && _weather.Visible && _ticks % weatherTicks == 0)
             {
                 try { RefreshWeather(false); }
-                catch (Exception) { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             }
         }
 
@@ -747,7 +747,7 @@ namespace DeskBox
                 }
                 BeginInvoke(action);
             }
-            catch (Exception) { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
         }
 
         private void DrainPending()
@@ -757,7 +757,7 @@ namespace DeskBox
             for (int i = 0; i < list.Length; i++)
             {
                 try { BeginInvoke(list[i]); }
-                catch (Exception) { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             }
         }
 
@@ -789,13 +789,13 @@ namespace DeskBox
                 if (_timer != null)
                 {
                     try { _timer.Stop(); _timer.Tick -= OnTick; _timer.Dispose(); }
-                    catch (Exception) { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
                     _timer = null;
                 }
                 foreach (Font f in _fonts.Values)
                 {
                     try { f.Dispose(); }
-                    catch (Exception) { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
                 }
                 _fonts.Clear();
             }
@@ -1462,7 +1462,7 @@ namespace DeskBox
             public void FocusBox()
             {
                 try { _box.Focus(); }
-                catch (Exception) { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "WidgetsPanel.cs " + ex.Message); }
             }
 
             public void ApplySkin()

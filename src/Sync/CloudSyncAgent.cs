@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -35,6 +35,7 @@ namespace DeskBox.Sync
         private bool _busy, _disposed;
         private string CredentialPath { get { return Path.Combine(AppPaths.DataDir, "cloud-login.enc"); } }
         public bool LoggedIn { get { return _credential != null; } }
+        internal bool Syncing { get { return _busy; } }
         public bool Connected { get; private set; }
         public DateTime? LastSyncedAt { get; private set; }
         public int PendingUploads { get { return _local.Sync.Records.Count(record=>{long version;return !_uploadedVersions.TryGetValue(record.EntityType+":"+record.Id,out version)||version!=record.Version;}); } }
@@ -154,7 +155,7 @@ namespace DeskBox.Sync
                     var final=await work;if(!_disposed)await AiExchange(false,new List<MobileAiProgress>{final});
                 }
             }
-            catch{if(_aiCancellation!=null)try{_aiCancellation.Cancel();}catch{}}
+            catch{if(_aiCancellation!=null)try{_aiCancellation.Cancel();}catch (Exception ex) { AppLog.Write("warn", "silent", "CloudSyncAgent.cs " + ex.Message); }}
             finally{_aiCancellation=null;_aiBusy=false;}
         }
         private async Task<AiExchangeResponse> AiExchange(bool claim,List<MobileAiProgress> updates)

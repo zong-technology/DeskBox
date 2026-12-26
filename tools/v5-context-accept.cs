@@ -50,6 +50,8 @@ public static class V5ContextAcceptance
         Directory.CreateDirectory(root);
         try
         {
+            CheckLegacyProjectIds();
+            CheckProjectOrganization();
             SetUp();
             string mode = args.Length > 2 ? args[2] : "";
             if (mode != "--dark-routes" && mode != "--light-routes") CheckCore();
@@ -67,9 +69,101 @@ public static class V5ContextAcceptance
         finally
         {
             try { Directory.Delete(root, true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
+            catch (UnauthorizedAccessException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
         }
+    }
+
+    private static void CheckLegacyProjectIds()
+    {
+        AppPaths.DataDir = Directory.CreateDirectory(Path.Combine(root, "legacy projects")).FullName;
+        string path = AppPaths.File("engineering-workspaces.json");
+        string state = AppPaths.File("engineering-current.json");
+        File.WriteAllText(path, Json.ToJson(new object[] {
+            new { Name = "Same", Root = "first", Extension = new { Kept = true } },
+            new { Name = "Same", Root = "second", Id = " " },
+            new { Root = "third", Id = "existing" }, new { Root = "fourth", ProjectId = "historic" },
+            new { Root = "", Notes = "unlisted" }
+        }), Encoding.UTF8);
+        var original = File.ReadAllBytes(path);
+        File.WriteAllText(path + ".bak", "[]");
+        File.WriteAllText(state, Json.ToJson(new { Unbound = true }));
+        var migrated = new WorkspaceStore();
+        var ids = migrated.Items.ToDictionary(x => x.Root, x => x.Id);
+        Check(migrated.Current == null && ids.Count == 4 && ids.Values.Distinct().Count() == 4
+            && !ids.Values.Any(string.IsNullOrWhiteSpace) && ids["third"] == "existing" && ids["fourth"] == "historic",
+            "missing IDs are distinct and existing bindings and global mode survive");
+        var saved = File.ReadAllBytes(path);
+        migrated.SetCurrent(ids["second"]);
+        var reopened = new WorkspaceStore();
+        Check(reopened.Context.Id == ids["second"] && reopened.Items.All(x => ids[x.Root] == x.Id)
+            && saved.SequenceEqual(File.ReadAllBytes(path)), "legacy selection and IDs survive reload without rewriting");
+        string backup = Directory.GetFiles(AppPaths.DataDir, "engineering-workspaces.json.pre-id-*.bak").Single();
+        Check(File.ReadAllText(path).Contains("unlisted") && File.ReadAllText(path).Contains("Kept")
+            && File.ReadAllText(path + ".bak") == "[]" && original.SequenceEqual(File.ReadAllBytes(backup)),
+            "migration preserves unknown fields, hidden rows, rotating backup and original bytes");
+        reopened.Touch(ids["second"]);
+        File.Replace(backup, path, null);
+        Check(original.SequenceEqual(File.ReadAllBytes(path)), "rollback restores original bytes after another save");
+
+        File.Delete(path);
+        Directory.CreateDirectory(path);
+        File.WriteAllBytes(path + ".bak", original);
+        bool failed = false;
+        try { new WorkspaceStore(); }
+        catch (IOException) { failed = true; }
+        catch (UnauthorizedAccessException) { failed = true; }
+        Check(failed && original.SequenceEqual(File.ReadAllBytes(path + ".bak"))
+            && !Directory.GetFiles(AppPaths.DataDir, ".deskbox-*.tmp").Any(), "blocked publication leaves recovery data intact");
+        Directory.Delete(path);
+        Check(new WorkspaceStore().Items.Count == 4 && File.Exists(path), "retry publishes recovered legacy bindings");
+
+        string conflict = Json.ToJson(new object[] { new { Root = "one", Id = "taken" }, new { Root = "two", ProjectId = "taken" } });
+        File.WriteAllText(path, conflict);
+        failed = false;
+        try { new WorkspaceStore(); }
+        catch (InvalidDataException) { failed = true; }
+        Check(failed && File.ReadAllText(path) == conflict, "conflicting legacy binding cannot overwrite a project");
+    }
+
+    private static void CheckProjectOrganization()
+    {
+        AppPaths.DataDir = Directory.CreateDirectory(Path.Combine(root, "organization")).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(root, "portfolio")).FullName;
+        var child = Directory.CreateDirectory(Path.Combine(folder, "nested")).FullName;
+        string path = AppPaths.File("engineering-workspaces.json");
+        File.WriteAllText(path, Json.ToJson(new[] {
+            new { Id = "one", Name = "Same", Root = folder, Pinned = true },
+            new { Id = "two", Name = "Same", Root = child, Pinned = true }
+        }));
+        var catalog = new WorkspaceStore();
+        catalog.TogglePin("one");
+        Check(catalog.Items.First().Id == "two" && catalog.Current.Id == "one" && !catalog.Current.Archived,
+            "old profiles default to active and pin order does not switch the implicit current ID");
+        catalog.SetArchived("two", true);
+        catalog = new WorkspaceStore();
+        var archived = catalog.Items.Single(x => x.Id == "two");
+        Check(archived.Archived && !archived.Pinned && catalog.Current.Id == "one" && !catalog.Context.CanAccessPath(child),
+            "archive survives reload, clears pin and preserves nested project isolation");
+        ExpectFailure(() => catalog.TogglePin("two"), "archived project cannot be pinned");
+        catalog.SetCurrent("two");
+        catalog.SetArchived("two", false);
+        catalog.TogglePin("two");
+        catalog.SetArchived("two", true);
+        catalog = new WorkspaceStore();
+        Check(catalog.Current.Id == "two" && catalog.Current.Archived && catalog.Current.Root == child && Directory.Exists(child),
+            "archiving the current project preserves its ID, root and directory");
+        catalog.SetArchived("two", false);
+        catalog = new WorkspaceStore();
+        Check(!catalog.Current.Archived && !catalog.Current.Pinned, "restore keeps the project unpinned after restart");
+        int changes = 0;
+        catalog.Changed += () => changes++;
+        File.Move(path, path + ".saved");
+        Directory.CreateDirectory(path);
+        ExpectFailure(() => catalog.TogglePin("two"), "pin reports write failure");
+        ExpectFailure(() => catalog.SetArchived("two", true), "archive reports write failure");
+        Check(changes == 0 && !catalog.Current.Pinned && !catalog.Current.Archived,
+            "failed updates roll back both flags without a success event");
     }
 
     private static void SetUp()
@@ -96,8 +190,16 @@ public static class V5ContextAcceptance
         store.Settings.DesktopDir = first;
         store.Settings.LocalSyncEnabled = false;
         projects = new WorkspaceStore();
+        projects.SetCurrent("");
         a = projects.Add("Name collision", first, "PLC");
+        Check(new WorkspaceStore().Current.Id == a.Id, "first project replaces global mode after reload");
+        var changes = new List<string>();
+        Action observe = () => changes.Add(projects.Context.Id);
+        projects.Changed += observe;
         b = projects.Add("Name collision", second, "DCS");
+        projects.Changed -= observe;
+        Check(changes.SequenceEqual(new[] { b.Id }), "creation broadcasts only the new project");
+        Check(new WorkspaceStore().Current.Id == b.Id, "created project selection survives reload despite identical names");
         projects.SetCurrent(a.Id);
         string due = DateTime.Today.ToString("yyyy-MM-dd");
         store.Tasks.Add(new TaskItem { Id = "task-a", Project = a.Id, Title = "Review PLC A", Due = due, Priority = "high" });
@@ -268,6 +370,8 @@ public static class V5ContextAcceptance
         File.WriteAllText(extra, Json.ToJson(inconsistent));
         File.WriteAllText(WriteLegacyTask("损坏", aFile), "{not-json");
         var data = File.ReadAllBytes(aTask);
+        // Start with a timestamp that survives Mono's microsecond-precision restore.
+        File.SetLastWriteTimeUtc(aTask, DateTime.UtcNow.Date.AddDays(-1));
         var originalTime = File.GetLastWriteTimeUtc(aTask);
         var savedData = File.ReadAllBytes(saved);
 
@@ -387,6 +491,9 @@ public static class V5ContextAcceptance
         drafts.Save(first, true, "explicit update");
         Check(new TiaRequirementDrafts().Read(first, true) == "explicit update" && Json.Load(path, "") == "explicit update",
             "an explicit PLC save survives a new session in the original file");
+        File.WriteAllText(path, "\t\"  padded draft  \"\r\n");
+        Check(new TiaRequirementDrafts().Read(first, true) == "  padded draft  ",
+            "PLC draft loading preserves whitespace inside the JSON string");
         File.Delete(path);
     }
 
@@ -2070,6 +2177,45 @@ public static class V5ContextAcceptance
         }
     }
 
+    private static void CheckPortfolio(Control page, WorkspaceStore catalog)
+    {
+        var list = (DarkList)Find(page, "portfolio-list");
+        var query = (DarkInput)Find(page, "portfolio-search");
+        var kind = (DarkSelect)Find(page, "portfolio-kind");
+        var state = (DarkSelect)Find(page, "portfolio-state");
+        var pin = Find(page, "portfolio-pin");
+        var archive = Find(page, "portfolio-archive");
+        var view = Find(page, "portfolio-view");
+        string current = catalog.Current.Id;
+        var target = catalog.Items.First(x => x.Id != current && !x.Archived);
+        bool pinned = target.Pinned;
+        query.Text = "missing-" + Guid.NewGuid();
+        Check(list.RowCount == 0 && !pin.Enabled && !archive.Enabled && !Find(page, "portfolio-stages").Visible &&
+            list.AccessibleDescription.Contains("没有匹配"), "empty search clears selection, chart and project actions");
+        Press(Find(page, "portfolio-reset"), Keys.Enter);
+        kind.SelectedIndex = kind.Inner.Items.IndexOf(target.Kind);
+        query.Text = " " + target.Name.ToUpperInvariant() + " ";
+        Check(list.RowCount == 1 && list.SelectedRow.Tag == target && catalog.Current.Id == current,
+            "trimmed search and type select the matching ID without switching project");
+        Press(pin, Keys.Enter);
+        Check(list.SelectedRow.Tag == target && target.Pinned != pinned && pin.Text == (target.Pinned ? "取消置顶" : "置顶"),
+            "pin action keeps selection and reflects the new state");
+        Press(archive, Keys.Enter);
+        Check(list.RowCount == 0 && target.Archived && catalog.Current.Id == current, "archive removes only the matching active row");
+        state.SelectedIndex = 2;
+        Press(view, Keys.Enter);
+        Check(list.ShowHeader && list.SelectedRow.Tag == target && list.SelectedRow.Cells[1].Contains("已归档") &&
+            !pin.Enabled && archive.Text == "恢复", "archived table shows status and restore action");
+        Press(archive, Keys.Enter);
+        Press(view, Keys.Enter);
+        Press(Find(page, "portfolio-reset"), Keys.Enter);
+        list.SelectIndex(list.Rows.FindIndex(row => row.Tag == target));
+        if (pinned) Press(pin, Keys.Enter);
+        Check(!target.Archived && target.Pinned == pinned && list.SelectedRow.Tag == target && catalog.Current.Id == current,
+            "restored card is selectable and can be pinned again");
+        list.SelectIndex(list.Rows.FindIndex(row => ((EngineerWorkspace)row.Tag).Id == current));
+    }
+
     private static void VerifyPrimaryRoutes(MainForm form, ReferenceWorkspace workspace, string output, uint dpi)
     {
         foreach (var size in new[] { new Size(1366, 768), new Size(1600, 900), new Size(1920, 1080),
@@ -2176,6 +2322,7 @@ public static class V5ContextAcceptance
         }
         workspace.Navigate("projects");
         var portfolio = Find(workspace, "page-projects");
+        CheckPortfolio(portfolio, (WorkspaceStore)Field(form, "_workspaces"));
         var catalogPanel = Find(portfolio, "portfolio-stages").Parent;
         var detailPanel = Find(portfolio, "portfolio-details");
         bool initiallyOpen = detailPanel.Visible;
@@ -2506,7 +2653,7 @@ public static class V5ContextAcceptance
                 catch (Exception error)
                 {
                     failure = error;
-                    try { dialog.Close(); } catch { }
+                    try { dialog.Close(); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
                     timer.Stop();
                 }
             };
@@ -2517,7 +2664,7 @@ public static class V5ContextAcceptance
             {
                 timer.Stop();
                 foreach (var dialog in Application.OpenForms.Cast<Form>().Where(candidate => candidate != search.FindForm()).ToArray())
-                    try { dialog.Close(); } catch { }
+                    try { dialog.Close(); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
             }
         }
         if (failure != null) throw failure;

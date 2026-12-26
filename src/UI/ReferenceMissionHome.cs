@@ -17,8 +17,8 @@ namespace DeskBox.UI
             var scope = _projects.Context;
             _homeMetrics[0].Text=_store.Tasks.Count(t=>!t.Done&&(scope==null||scope.IncludesTask(t))).ToString();
             _homeMetrics[1].Text=_store.Tasks.Count(t=>!t.Done&&t.Priority=="high"&&(scope==null||scope.IncludesTask(t))).ToString();
-            _homeMetrics[2].Text=_sync.Incidents.Count.ToString();
-            _homeMetrics[3].Text=_cloud.Connected?"在线":_cloud.LoggedIn?"连接中":"未连接";
+            _homeMetrics[2].Text=_sync.Incidents.Count(item=>scope==null||item.ProjectId==scope.Id).ToString();
+            _homeMetrics[3].Text=CloudSyncSummary;
         }
         private Control BuildMissionHome()
         {
@@ -40,7 +40,9 @@ namespace DeskBox.UI
             for(int i=0;i<4;i++)
             {
                 metrics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));var card=Card();card.Dock=DockStyle.Fill;card.Padding=Padding.Empty;var symbol=new Label{Text=symbols[i],Font=new Font("Segoe MDL2 Assets",22),ForeColor=i==1?Color.FromArgb(251,113,133):_p.Accent,BackColor=Color.Transparent,Bounds=new Rectangle(18,24,42,36)};card.Controls.Add(symbol);
-                var value=TextLabel("—",23,true,i==1?(Color?)Color.FromArgb(251,113,133):null);value.SetBounds(76,10,180,40);card.Controls.Add(value);_homeMetrics[i]=value;var caption=TextLabel(captions[i],9,false,_p.TextDim);caption.SetBounds(78,53,180,24);card.Controls.Add(caption);string route=routes[i];card.Cursor=Cursors.Hand;card.Click+=delegate{Navigate(route);};foreach(Control child in card.Controls)child.Click+=delegate{Navigate(route);};metrics.Controls.Add(card,i,0);
+                var value=TextLabel("—",23,true,i==1?(Color?)Color.FromArgb(251,113,133):null);
+                value.AccessibleName = captions[i];
+                value.SetBounds(76,10,180,40);card.Controls.Add(value);_homeMetrics[i]=value;var caption=TextLabel(captions[i],9,false,_p.TextDim);caption.SetBounds(78,53,180,24);card.Controls.Add(caption);string route=routes[i];card.Cursor=Cursors.Hand;card.Click+=delegate{Navigate(route);};foreach(Control child in card.Controls)child.Click+=delegate{Navigate(route);};metrics.Controls.Add(card,i,0);
             }
             var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2,Padding=new Padding(0,14,0,0)};main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,66));main.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,34));main.RowStyles.Add(new RowStyle(SizeType.Percent,48));main.RowStyles.Add(new RowStyle(SizeType.Percent,52));
             var healthCard=Card("PROJECT HEALTH / 项目进度与交付阶段");healthCard.Dock=DockStyle.Fill;var health=new ReferenceProjectHealth(_p,CurrentProject){Dock=DockStyle.Fill};healthCard.Controls.Add(health);health.BringToFront();health.Cursor=Cursors.Hand;health.Click+=delegate{var p=CurrentProject();if(p!=null)ShowProject(p);};
@@ -53,7 +55,7 @@ namespace DeskBox.UI
             _reload["mission"]=delegate{
                 loading=true;var values=_projects.Items;project.Inner.Items.Clear();project.Inner.Items.AddRange(values.Select(p=>p.Name).ToArray());var current=CurrentProject();project.SelectedIndex=current==null?-1:values.FindIndex(p=>p.Id==current.Id);loading=false;
                 title.Text=current==null?"连接项目，开始今天的工程工作":current.Name;meta.Text=current==null?"Automation · DCS · Siemens PLC · 制药设备验证":string.Join("   ·   ",new[]{current.Number,current.Kind,current.Owner.Length==0?"负责人未设置":current.Owner,current.Deadline.Length==0?"交付日期未设置":"交付 "+current.Deadline}.Where(part=>!string.IsNullOrWhiteSpace(part)));
-                var step=current==null||current.ValidationSteps==null?null:current.ValidationSteps.FirstOrDefault(s=>s.Percent.HasValue&&s.Percent.Value<100);next.Text=step==null?"选择项目，查看节点与项目资料。":"待推进 · "+step.Name+"  "+step.Percent.Value.ToString("0.#")+"%\r\n"+(string.IsNullOrWhiteSpace(step.Notes)?"点击项目进度可查看完整验证流程。":step.Notes);
+                var step=current==null||current.ValidationSteps==null?null:current.ValidationSteps.FirstOrDefault(s=>s.Percent.HasValue&&s.Percent.Value<100);next.Text=current==null?"选择项目，查看节点与项目资料。":step==null?(current.ValidationSteps==null||current.ValidationSteps.Count==0?"尚未录入验证节点。":"没有待推进的适用节点。"):"待推进 · "+step.Name+"  "+step.Percent.Value.ToString("0.#")+"%\r\n"+(string.IsNullOrWhiteSpace(step.Notes)?"点击项目进度可查看完整验证流程。":step.Notes);
                 var scope = _projects.Context;
                 tasks.SetRows(_store.Tasks.Where(t=>!t.Done&&(scope==null||scope.IncludesTask(t))).OrderByDescending(t=>t.Priority=="high").ThenBy(t=>t.Due.Length==0?"9999":t.Due).Take(8).Select(t=>new ListRow{Cells=new[]{t.Title,t.Due,t.Priority=="high"?"高":"普通"},Tag=t}).ToList());files.SetRows(_library.Recent.Where(file=>scope==null||scope.CanAccessPath(file.Path)).Take(10).Select(f=>new ListRow{Cells=new[]{Path.GetFileName(f.Path),Path.GetDirectoryName(f.Path),TimeText(f.LastOpenAt)},Tag=f.Path}).ToList());RefreshDashboardCounts();health.Invalidate();
             };return page;
@@ -67,16 +69,16 @@ namespace DeskBox.UI
         public void ApplyPalette(Palette palette){_palette=palette;BackColor=palette.CardBg;Invalidate();}
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;var p=_palette;var project=_project();var value=ValidationProgress.Overall(project);int diameter=Math.Min(142,Math.Max(50,Height-18));var ring=new Rectangle(10,8,diameter,diameter);
+            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;var p=_palette;var project=_project();var value=ValidationProgress.HasRecordedProgress(project) ? ValidationProgress.Overall(project) : null;int diameter=Math.Min(142,Math.Max(50,Height-18));var ring=new Rectangle(10,8,diameter,diameter);
             using(var pen=new Pen(p.Line,10))g.DrawArc(pen,ring,-90,360);if(value.HasValue)using(var pen=new Pen(p.Accent,10){StartCap=LineCap.Round,EndCap=LineCap.Round})g.DrawArc(pen,ring,-90,(float)(value.Value*3.6));
-            using(var font=new Font("Microsoft YaHei UI",22,FontStyle.Bold))TextRenderer.DrawText(g,value.HasValue?value.Value.ToString("0.#")+"%":"N/A",font,ring,p.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
+            using(var font=new Font("Microsoft YaHei UI",22,FontStyle.Bold))TextRenderer.DrawText(g,ValidationProgress.RecordedDisplay(project),font,ring,p.Text,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
             int left=diameter+36,available=Math.Max(100,Width-left-6),cell=available/4;
             string[] names={"需求","设计","DQ","FAT","SAT","IQ","OQ","交付"};int[][] groups={new[]{1,2,3,4},new[]{5},new[]{6,7,8,9},new[]{10,11,12},new[]{13,14,15},new[]{16,17,18},new[]{19,20,21},new[]{22,23,24,25,26}};
             using(var font=new Font("Microsoft YaHei UI",9))using(var number=new Font("Consolas",13,FontStyle.Bold))for(int i=0;i<names.Length;i++)
             {
                 int x=left+i%4*cell,y=4+i/4*Math.Max(1,(Height-8)/2);double? progress=null;
                 if(project!=null&&project.ValidationSteps!=null){var steps=groups[i].Where(index=>index<project.ValidationSteps.Count).Select(index=>project.ValidationSteps[index]).Where(s=>s.Percent.HasValue&&s.Weight>0).ToArray();if(steps.Length>0)progress=steps.Sum(s=>s.Percent.Value*s.Weight)/steps.Sum(s=>s.Weight);}
-                TextRenderer.DrawText(g,names[i],font,new Point(x,y),p.TextDim);TextRenderer.DrawText(g,progress.HasValue?progress.Value.ToString("0.#")+"%":"N/A",number,new Point(x,y+22),progress.HasValue?p.Accent:p.TextFaint);int bar=Math.Max(20,cell-20);using(var brush=new SolidBrush(p.Line))g.FillRectangle(brush,x,y+Math.Min(45,(Height-8)/2-5),bar,4);if(progress.HasValue)using(var brush=new SolidBrush(p.Accent))g.FillRectangle(brush,x,y+Math.Min(45,(Height-8)/2-5),(float)(bar*progress.Value/100),4);
+                TextRenderer.DrawText(g,names[i],font,new Point(x,y),p.TextDim);TextRenderer.DrawText(g,progress.HasValue?progress.Value.ToString("0.#")+"%":project!=null&&project.ValidationSteps!=null&&project.ValidationSteps.Count>0?"N/A":"—",number,new Point(x,y+22),progress.HasValue?p.Accent:p.TextFaint);int bar=Math.Max(20,cell-20);using(var brush=new SolidBrush(p.Line))g.FillRectangle(brush,x,y+Math.Min(45,(Height-8)/2-5),bar,4);if(progress.HasValue)using(var brush=new SolidBrush(p.Accent))g.FillRectangle(brush,x,y+Math.Min(45,(Height-8)/2-5),(float)(bar*progress.Value/100),4);
             }
         }
     }

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -59,7 +59,7 @@ namespace DeskBox.UI.Views
             _projectPicker.SelectedIndexChanged += delegate { if (!_selectingProject && _projectPicker.SelectedIndex >= 0 && _projectPicker.SelectedIndex < _projectChoices.Length) _workspaces.SetCurrent(_projectChoices[_projectPicker.SelectedIndex].Id); };
             Header.Controls.Add(_projectPicker);
             var openFolder = new DarkButton("打开项目文件夹") { Left = 344, Top = 50, Width = 130 };
-            openFolder.Click += delegate { var project = _workspaces.Current; if (project == null) return; try { if (!System.IO.Directory.Exists(project.Root)) throw new System.IO.DirectoryNotFoundException("项目文件夹不存在：" + project.Root); DeskBox.Native.Win32.OpenPath(project.Root); _workspaces.Touch(project.Id); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "打开项目文件夹"); } };
+            openFolder.Click += delegate { var project = _workspaces.Current; if (project == null) return; try { if (!System.IO.Directory.Exists(project.Root)) throw new System.IO.DirectoryNotFoundException("项目文件夹不存在：" + project.Root); DeskBox.Native.Win32.OpenPath(project.Root); _workspaces.Touch(project.Id); } catch (Exception ex) { MessageBox.Show(this, global::DeskBox.AppLog.Redact(ex.Message), "打开项目文件夹"); } };
             var searchProject = new DarkButton("项目内搜索") { Left = 482, Top = 50, Width = 110 };
             searchProject.Click += delegate { if (ProjectSearchRequested != null) ProjectSearchRequested(_workspaces.Current); };
             var editProgress = new DarkButton("编辑验证进度") { Left = 600, Top = 50, Width = 120 };
@@ -412,7 +412,7 @@ namespace DeskBox.UI.Views
         private void OnProjectChanged()
         {
             if (IsDisposed) return;
-            if (InvokeRequired) { try { BeginInvoke(new Action(OnProjectChanged)); } catch { } return; }
+            if (InvokeRequired) { try { BeginInvoke(new Action(OnProjectChanged)); } catch (Exception ex) { AppLog.Write("warn", "silent", "EngineerHomeView.cs:415 " + ex.Message); } return; }
             _forceProjectRefresh = true; RefreshData();
             Body.AutoScrollPosition = Point.Empty;
             _validationFlow.AutoScrollPosition = Point.Empty;

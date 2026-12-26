@@ -793,7 +793,7 @@ namespace DeskBox.Fs
             {
                 if (Directory.Exists(path)) list.Add(path);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileIndex.cs:796 " + ex.Message); }
         }
 
         private static List<string> NormalizeRoots(List<string> roots)

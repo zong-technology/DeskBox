@@ -7,18 +7,18 @@ namespace DeskBox.UI
     {
         internal static readonly string[,] Modules =
         {
-            { "home",       "\uE80F", "工程驾驶舱", "首页", "工作空间" },
-            { "desktop",    "\uE8A5", "智能桌面",   "桌面", "" },
-            { "projects",   "\uE8B7", "项目中心",   "项目", "" },
-            { "tia",        "\uE950", "PLC Studio", "PLC",  "工程与验证" },
-            { "dcs",        "\uE8A1", "DCS Studio", "DCS",  "" },
-            { "validation", "\uE9D9", "验证中心",   "验证", "" },
-            { "incidents",  "\uE7BA", "现场工程",   "现场", "" },
-            { "ai",         "\uE99A", "AI 工程中心","AI",   "分析与自动化" },
-            { "search",     "\uE721", "工程知识库", "知识", "" },
-            { "automation", "\uE945", "自动化中心", "流程", "" },
-            { "mobile",     "\uE8EA", "移动协同",   "移动", "协同与设置" },
-            { "settings",   "\uE713", "系统设置",   "设置", "" }
+            { "home",       "工程驾驶舱", "首页", "工作空间" },
+            { "desktop",    "智能桌面",   "桌面", "" },
+            { "projects",   "项目中心",   "项目", "" },
+            { "tia",        "PLC Studio", "PLC",  "工程与验证" },
+            { "dcs",        "DCS Studio", "DCS",  "" },
+            { "validation", "验证中心",   "验证", "" },
+            { "incidents",  "现场工程",   "现场", "" },
+            { "ai",         "AI 工程中心","AI",   "分析与自动化" },
+            { "search",     "工程知识库", "知识", "" },
+            { "automation", "自动化中心", "流程", "" },
+            { "mobile",     "移动协同",   "移动", "协同与设置" },
+            { "settings",   "系统设置",   "设置", "" }
         };
 
         internal static readonly string[][] Secondary =
@@ -45,7 +45,7 @@ namespace DeskBox.UI
         {
             var routes = Routes;
             int index = Array.IndexOf(routes, ParentOf(page));
-            return index < 0 ? page : Modules[index, 2];
+            return index < 0 ? page : Modules[index, 1];
         }
     }
 }

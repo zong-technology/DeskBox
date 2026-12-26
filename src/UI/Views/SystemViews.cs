@@ -121,7 +121,7 @@ namespace DeskBox.UI.Views
 
         private void SafeUi(Action a)
         {
-            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch { }
+            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch (Exception ex) { AppLog.Write("warn", "silent", "SystemViews.cs:124 " + ex.Message); }
         }
 
         private void Render()
@@ -231,7 +231,7 @@ namespace DeskBox.UI.Views
 
         private void SafeUi(Action a)
         {
-            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch { }
+            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch (Exception ex) { AppLog.Write("warn", "silent", "SystemViews.cs:234 " + ex.Message); }
         }
 
         private void Build() { Body.Paint += delegate(object s, PaintEventArgs e) { PaintBody(e.Graphics); }; }
@@ -311,7 +311,7 @@ namespace DeskBox.UI.Views
         protected override void Dispose(bool disposing)
         {
             if (_monitor != null) _monitor.Updated -= OnSample;
-            try { if (_ui != null) { _ui.Stop(); _ui.Dispose(); } } catch { }
+            try { if (_ui != null) { _ui.Stop(); _ui.Dispose(); } } catch (Exception ex) { AppLog.Write("warn", "silent", "SystemViews.cs:314 " + ex.Message); }
             base.Dispose(disposing);
         }
     }
@@ -348,7 +348,7 @@ namespace DeskBox.UI.Views
 
         private void SafeUi(Action a)
         {
-            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch { }
+            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(a); else a(); } catch (Exception ex) { AppLog.Write("warn", "silent", "SystemViews.cs:351 " + ex.Message); }
         }
 
         private void Build()

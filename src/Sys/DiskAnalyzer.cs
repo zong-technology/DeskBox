@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -403,7 +403,7 @@ namespace DeskBox.Sys
         {
             if (progress == null) return;
             try { progress(message); }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "DiskAnalyzer.cs:406 " + ex.Message); }
         }
 
         private static string Shorten(string path)

@@ -106,8 +106,14 @@ public class EngineeringUiAccept
         mode.SelectedIndex = 3; Application.DoEvents();
         C("验证页可切换", page.Controls.Count >= 2, "controls=" + page.Controls.Count);
 
-        form.SwitchView("projects");
-        C("项目舱可导航", views.ContainsKey("projects") && views["projects"] is WorkspaceView, "ok");
+        Click(rail.Controls.Cast<Control>().Single(button => (string)button.Tag == "projects"));
+        var workspace = (ReferenceWorkspace)typeof(MainForm).GetField("_reference", f).GetValue(form);
+        C("经典项目舱进入项目中心", store.Settings.ReferenceUi && !views.ContainsKey("projects") &&
+            workspace != null && workspace.CurrentPage == "projects" &&
+            workspace.Controls.Find("portfolio-list", true).Length == 1, "projects");
+        form.SetReferenceWorkspace(false);
+        C("切回经典驾驶舱", !store.Settings.ReferenceUi &&
+            (string)typeof(MainForm).GetField("_currentView", f).GetValue(form) == "home", "home");
         form.SwitchView("mobile");
         C("手机联动页可导航", views.ContainsKey("mobile") && views["mobile"] is MobileSyncView, "ok");
         form.SwitchView("ai");

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -379,7 +379,7 @@ namespace DeskBox.Shell
                         return true;
                     }
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:382 " + ex.Message); }
                 return false;
             }
         }
@@ -453,7 +453,7 @@ namespace DeskBox.Shell
                 Interlocked.Exchange(ref _stats.PendingCount, 0);
                 Monitor.PulseAll(_queueLock);
             }
-            try { if (_worker != null) _worker.Join(1500); } catch { }
+            try { if (_worker != null) _worker.Join(1500); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:456 " + ex.Message); }
             lock (_cacheLock)
             {
                 foreach (var e in _cache.Values) DisposeEntry(e);
@@ -563,7 +563,7 @@ namespace DeskBox.Shell
             });
             t.IsBackground = true;
             t.Name = "DeskBox-ThumbnailExtract";
-            try { t.SetApartmentState(ApartmentState.STA); } catch { }
+            try { t.SetApartmentState(ApartmentState.STA); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:566 " + ex.Message); }
             try { t.Start(); }
             catch { int remaining = Interlocked.Decrement(ref _activeExtractors); Interlocked.Exchange(ref _stats.ActiveExtractorCount, remaining); return null; }
 
@@ -642,7 +642,7 @@ namespace DeskBox.Shell
             {
                 if (isDirectory) return Win32.GetShellIcon(Environment.GetFolderPath(Environment.SpecialFolder.Windows), true, false);
                 string extension = "";
-                try { extension = Path.GetExtension(path) ?? ""; } catch { }
+                try { extension = Path.GetExtension(path) ?? ""; } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:645 " + ex.Message); }
                 return Win32.GetShellIcon("thumbnail-placeholder" + extension, true, true);
             }
             catch { return null; }
@@ -696,7 +696,7 @@ namespace DeskBox.Shell
                 _lru.Remove(e.Node);
                 _lru.AddFirst(e.Node);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:699 " + ex.Message); }
         }
 
         private void TrimLocked()
@@ -721,7 +721,7 @@ namespace DeskBox.Shell
             _cache.Remove(key);
             if (e.Node != null && e.Node.List != null)
             {
-                try { _lru.Remove(e.Node); } catch { }
+                try { _lru.Remove(e.Node); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:724 " + ex.Message); }
                 e.Node = null;
             }
             _cachedPixels -= Pixels(e);
@@ -733,8 +733,8 @@ namespace DeskBox.Shell
         private static void DisposeEntry(CacheEntry e)
         {
             if (e == null) return;
-            if (e.Thumbnail != null) { try { e.Thumbnail.Dispose(); } catch { } e.Thumbnail = null; }
-            if (e.FallbackIcon != null) { try { e.FallbackIcon.Dispose(); } catch { } e.FallbackIcon = null; }
+            if (e.Thumbnail != null) { try { e.Thumbnail.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:736 " + ex.Message); } e.Thumbnail = null; }
+            if (e.FallbackIcon != null) { try { e.FallbackIcon.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:737 " + ex.Message); } e.FallbackIcon = null; }
         }
 
         private static Rectangle Fit(int w, int h, Rectangle dest)
@@ -909,7 +909,7 @@ namespace DeskBox.Shell
                 }
                 finally
                 {
-                    try { Marshal.ReleaseComObject(factory); } catch { }
+                    try { Marshal.ReleaseComObject(factory); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:912 " + ex.Message); }
                 }
             }
             catch (Exception ex)
@@ -919,7 +919,7 @@ namespace DeskBox.Shell
             }
             finally
             {
-                if (hrInit >= 0) { try { CoUninitialize(); } catch { } }
+                if (hrInit >= 0) { try { CoUninitialize(); } catch (Exception ex) { AppLog.Write("warn", "silent", "ShellThumbnailService.cs:922 " + ex.Message); } }
             }
         }
 

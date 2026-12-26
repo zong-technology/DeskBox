@@ -40,6 +40,9 @@ namespace DeskBox.UI
         internal bool ShowRowToolTips = true;
         internal bool ScaleHeaderWithFont;
         internal bool ShowKeyboardFocus;
+        internal string EmptyText = "暂无数据";
+        internal bool MarkSelection;
+        internal bool StackWithStatus;
         public event EventHandler SelectionChanged;
         public event EventHandler RowActivated;
         public event MouseEventHandler RowContextMenu;
@@ -147,9 +150,9 @@ namespace DeskBox.UI
             {
                 using (var f = new Font("Microsoft YaHei UI", 9.5F))
                 {
-                    var s = "暂无数据";
-                    var sz = g.MeasureString(s, f);
-                    using(var brush=new SolidBrush(Palette.TextFaint))g.DrawString(s, f, brush, (Width - sz.Width) / 2, Height / 2 - 10);
+                    TextRenderer.DrawText(g, EmptyText, f, new Rectangle(0, HeaderHeight, Width, Math.Max(1, Height - HeaderHeight)),
+                        Palette.TextDim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                        TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 }
                 return;
             }
@@ -170,6 +173,8 @@ namespace DeskBox.UI
                 {
                     var card = new Rectangle(rect.X, rect.Y + 2, rect.Width, Math.Max(1, rect.Height - 4));
                     Palette.FillRounded(g, i == _selected || i == _hover ? Palette.Hover : Palette.PanelAlt, card, 7);
+                    if (MarkSelection && i == _selected)
+                        Palette.FillRounded(g, Palette.Accent, new Rectangle(4, y + 6, 4, _rowH - 12), 2);
                 }
                 else if (i == _selected) Palette.FillRounded(g, Color.FromArgb(52, Palette.Accent), rect, 6);
                 else if (i == _hover) Palette.FillRounded(g, Palette.Hover, rect, 6);
@@ -184,7 +189,16 @@ namespace DeskBox.UI
                     int titleHeight = (int)Math.Ceiling(Font.GetHeight(g)) + 3;
                     int detailHeight = (int)Math.Ceiling(detailFont.GetHeight(g)) + 3;
                     int labelTop = y + Math.Max(2, (_rowH - titleHeight - detailHeight) / 2);
-                    TextRenderer.DrawText(g, row.Cells[0], Font, new Rectangle(12, labelTop, width, titleHeight),
+                    int titleWidth = width;
+                    if (StackWithStatus && row.Cells.Length > 2)
+                    {
+                        int statusWidth = Math.Min(width / 2, TextRenderer.MeasureText(g, row.Cells[2], detailFont).Width);
+                        titleWidth = Math.Max(1, width - statusWidth - 6);
+                        TextRenderer.DrawText(g, row.Cells[2], detailFont,
+                            new Rectangle(12 + width - statusWidth, labelTop, statusWidth, titleHeight),
+                            Palette.Text, flags | TextFormatFlags.Right);
+                    }
+                    TextRenderer.DrawText(g, row.Cells[0], Font, new Rectangle(12, labelTop, titleWidth, titleHeight),
                         row.Accent ?? Palette.Text, flags);
                     TextRenderer.DrawText(g, row.Cells[1], detailFont,
                         new Rectangle(12, labelTop + titleHeight, width, detailHeight), Palette.TextDim, flags);

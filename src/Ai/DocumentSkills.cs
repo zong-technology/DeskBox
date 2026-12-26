@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -68,7 +68,7 @@ namespace DeskBox.Ai
                     {
                         if (cancellation.IsCancellationRequested || clock.ElapsedMilliseconds > 30000)
                         {
-                            try { process.Kill(); process.WaitForExit(2000); } catch { }
+                            try { process.Kill(); process.WaitForExit(2000); } catch (Exception ex) { AppLog.Write("warn", "silent", "DocumentSkills.cs:71 " + ex.Message); }
                             return new DocumentResponse { Error = cancellation.IsCancellationRequested ? "文档操作已取消" : "文档解析超过 30 秒，已停止；请缩小文档或搜索范围",
                                 ErrorKind = cancellation.IsCancellationRequested ? "cancelled" : "timeout" };
                         }

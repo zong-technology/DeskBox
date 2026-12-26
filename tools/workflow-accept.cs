@@ -221,7 +221,7 @@ public class WfAccept
         Console.WriteLine();
         Console.WriteLine("==== 工作流 v2 验收: PASS " + pass + " / FAIL " + fail + " ====");
         foreach (var f in fails) Console.WriteLine("  ✗ " + f);
-        try { Directory.Delete(dir, true); } catch { }
+        try { Directory.Delete(dir, true); } catch {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
         return fail == 0 ? 0 : 1;
     }
 }

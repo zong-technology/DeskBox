@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -86,7 +86,7 @@ namespace DeskBox.Fs
             try
             {
                 Directory.CreateDirectory(Store.DataDir);
-                File.WriteAllText(HistoryPath, "", new UTF8Encoding(false));
+                Json.SaveTextAtomic(HistoryPath, "");
                 Log("info", "file-history", "已清空文件操作历史");
             }
             catch (Exception ex)
@@ -102,7 +102,7 @@ namespace DeskBox.Fs
                 if (_store != null) _store.Log(level, action, message);
                 else DeskBox.Core.AppLog.Write(level, action, message);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "FileHistory.cs:105 " + ex.Message); }
         }
     }
 }

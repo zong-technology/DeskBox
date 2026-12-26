@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -241,7 +241,7 @@ namespace DeskBox.AppServices
             {
                 var data = InstrumentStore.Load(path, id);
                 if (!data.Recovered) throw new InvalidOperationException("当前仪表台账无需恢复。");
-                if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 10));
+                try { if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 10)); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
                 data.Recovered = false;
                 InstrumentStore.Save(path, data, token, false);
                 return true;

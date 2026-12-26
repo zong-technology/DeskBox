@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -59,7 +59,7 @@ namespace DeskBox.Sync
                 catch { if (!_running) break; }
                 if (client == null) continue;
                 if (Interlocked.Increment(ref _clients) > 8) { Interlocked.Decrement(ref _clients); client.Close(); continue; }
-                ThreadPool.QueueUserWorkItem(delegate { try { Handle(client); } catch (Exception ex) { AppLog.Write("warn", "sync", "客户端连接已结束：" + ex.GetType().Name); } finally { try { client.Close(); } catch { } Interlocked.Decrement(ref _clients); } });
+                ThreadPool.QueueUserWorkItem(delegate { try { Handle(client); } catch (Exception ex) { AppLog.Write("warn", "sync", "客户端连接已结束：" + ex.GetType().Name); } finally { try { client.Close(); } catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncServer.cs:62 " + ex.Message); } Interlocked.Decrement(ref _clients); } });
             }
         }
 
@@ -97,7 +97,7 @@ namespace DeskBox.Sync
             }
             if (request.Method == "GET" && request.Path.StartsWith("/sync/pull", StringComparison.Ordinal))
             {
-                var before = BeforePull; if (before != null) try { before(); } catch { }
+                var before = BeforePull; if (before != null) try { before(); } catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncServer.cs:100 " + ex.Message); }
                 long since = 0; var i = request.Path.IndexOf("since=", StringComparison.OrdinalIgnoreCase); if (i >= 0) long.TryParse(request.Path.Substring(i + 6).Split('&')[0], out since);
                 Write(stream, 200, _sync.Records.Where(x => x.UpdatedAt > since).ToList()); return;
             }
@@ -106,7 +106,7 @@ namespace DeskBox.Sync
                 var record = Json.FromJson<SyncRecord>(request.Body);
                 if(record!=null&&record.EntityType=="incident"&&!record.Deleted){var item=Json.FromJson<IncidentDto>(record.Json);if(!LocalSyncCoordinator.ValidIncident(item)||item.Id!=record.Id){Write(stream,400,new SyncPushResponse{Ok=false,Result="Invalid"});return;}}
                 var result = _sync.MergeRemote(record);
-                var merged = RecordMerged; if (merged != null && result == SyncApplyResult.Applied) try { merged(record, result); } catch { }
+                var merged = RecordMerged; if (merged != null && result == SyncApplyResult.Applied) try { merged(record, result); } catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncServer.cs:109 " + ex.Message); }
                 Write(stream, result == SyncApplyResult.Invalid ? 400 : 200, new SyncPushResponse { Ok = result != SyncApplyResult.Invalid, Result = result.ToString() }); return;
             }
             Write(stream, 404, new { error = "not_found" });
@@ -139,7 +139,7 @@ namespace DeskBox.Sync
             stream.Write(header, 0, header.Length); stream.Write(body, 0, body.Length); stream.Flush();
         }
 
-        public void Stop() { _running = false; try { if (_listener != null) _listener.Stop(); } catch { } try { if (_acceptThread != null) _acceptThread.Join(2000); } catch { } }
+        public void Stop() { _running = false; try { if (_listener != null) _listener.Stop(); } catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncServer.cs:142 " + ex.Message); } try { if (_acceptThread != null) _acceptThread.Join(2000); } catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncServer.cs:142 " + ex.Message); } }
         public void Dispose() { Stop(); }
         private class Request { public string Method = ""; public string Path = ""; public string Body = ""; public Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); }
     }

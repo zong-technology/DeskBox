@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -195,7 +195,7 @@ namespace DeskBox.UI
                     ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
                 UpdatePreview();
             }
-            catch (Exception ex) { MessageBox.Show(this, "撤销异常：" + ex.Message); }
+            catch (Exception ex) { MessageBox.Show(this, "撤销异常：" + global::DeskBox.AppLog.Redact(ex.Message)); }
         }
     }
 }

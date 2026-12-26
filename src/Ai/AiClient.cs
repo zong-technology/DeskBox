@@ -693,12 +693,12 @@ namespace DeskBox.Ai
                 try { http.Headers[name] = value; }
                 catch
                 {
-                    try { http.Headers.Add(name, value); } catch { }
+                    try { http.Headers.Add(name, value); } catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:696 " + ex.Message); }
                 }
             }
             if (!hasAuth && !string.IsNullOrEmpty(_provider.ApiKey))
             {
-                try { http.Headers["Authorization"] = "Bearer " + _provider.ApiKey.Trim(); } catch { }
+                try { http.Headers["Authorization"] = "Bearer " + _provider.ApiKey.Trim(); } catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:701 " + ex.Message); }
             }
         }
 
@@ -714,13 +714,13 @@ namespace DeskBox.Ai
 
         private static void TryAbort(HttpWebRequest http)
         {
-            try { if (http != null) http.Abort(); } catch { }
+            try { if (http != null) http.Abort(); } catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:717 " + ex.Message); }
         }
 
         private static void EnsureTls()
         {
-            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
-            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
+            try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:722 " + ex.Message); }
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:723 " + ex.Message); }
         }
 
         // ---------------- 响应解析 ----------------
@@ -925,7 +925,7 @@ namespace DeskBox.Ai
                 s = Regex.Replace(s, "(?i)(\"(?:api[_-]?key|authorization|token)\"\\s*:\\s*\")[^\"]{6,}", "$1***");
                 s = Regex.Replace(s, @"(?i)\b(api[_-]?key|authorization|token)\b\s*[:=]\s*[^\s,;""}]{6,}", "$1: ***");
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:928 " + ex.Message); }
             s = s.Replace("\r", " ").Replace("\n", " ").Trim();
             if (s.Length > 300) s = s.Substring(0, 300) + "…";
             return s;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.IO;
@@ -24,7 +24,7 @@ namespace DeskBox.Sync
                     if (cert.HasPrivateKey && cert.NotAfter.ToUniversalTime() > DateTime.UtcNow.AddDays(7)) return cert;
                     cert.Dispose();
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "LocalSyncCertificate.cs:27 " + ex.Message); }
             }
             Directory.CreateDirectory(dataDirectory);
             var created = CreateEphemeral("DeskBox Local Sync", 825);

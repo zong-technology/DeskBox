@@ -14,7 +14,7 @@ namespace DeskBox.UI
             btn.Click += delegate
             {
                 try { using (var f = new SettingsForm(store, Palette.For(store.Settings.Theme, store.Settings.Accent))) f.ShowDialog(FindForm()); }
-                catch (Exception ex) { MessageBox.Show("打开失败：" + ex.Message); }
+                catch (Exception ex) { MessageBox.Show("打开失败：" + global::DeskBox.AppLog.Redact(ex.Message)); }
             };
             Controls.Add(btn);
         }

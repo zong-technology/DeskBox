@@ -12,9 +12,9 @@ namespace DeskBox.UI
         public static void Apply(IntPtr hwnd)
         {
             if (hwnd == IntPtr.Zero) return;
-            try { SetWindowTheme(hwnd, "DarkMode_Explorer", null); } catch { }
+            try { SetWindowTheme(hwnd, "DarkMode_Explorer", null); } catch (Exception ex) { AppLog.Write("warn", "silent", "NativeDark.cs:15 " + ex.Message); }
             // 部分系统不支持 DarkMode_Explorer：退化为关闭视觉样式，让 BackColor 生效
-            try { SetWindowTheme(hwnd, "", ""); } catch { }
+            try { SetWindowTheme(hwnd, "", ""); } catch (Exception ex) { AppLog.Write("warn", "silent", "NativeDark.cs:17 " + ex.Message); }
         }
     }
 }

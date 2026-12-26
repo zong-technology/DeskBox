@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -41,7 +41,7 @@ namespace DeskBox.AppServices
             get
             {
                 try { using (var identity = WindowsIdentity.GetCurrent()) if (identity != null && !string.IsNullOrEmpty(identity.Name)) return identity.Name; }
-                catch (PlatformNotSupportedException) { }
+                catch (PlatformNotSupportedException ex) { AppLog.Write("warn", "silent", "ValidationService.cs " + ex.Message); }
                 return Environment.UserName;
             }
         }
@@ -510,9 +510,9 @@ namespace DeskBox.AppServices
                                 foreach (var evidence in added.Where(record => !hashes.Contains(record.Sha256))) File.Delete(Blob(directory, evidence));
                             }
                         }
-                        catch (IOException) { }
-                        catch (UnauthorizedAccessException) { }
-                        catch (InvalidDataException) { }
+                        catch (IOException ex) { AppLog.Write("warn", "silent", "ValidationService.cs " + ex.Message); }
+                        catch (UnauthorizedAccessException ex) { AppLog.Write("warn", "silent", "ValidationService.cs " + ex.Message); }
+                        catch (InvalidDataException ex) { AppLog.Write("warn", "silent", "ValidationService.cs " + ex.Message); }
                     }
                     throw;
                 }
@@ -687,7 +687,7 @@ namespace DeskBox.AppServices
                 var snapshot = store.Load(directory, id);
                 if (!snapshot.Recovered) throw new InvalidOperationException("当前验证台账不需要从备份恢复。");
                 string path = Path.Combine(directory, "records.json");
-                if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12));
+                try { if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12)); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
                 store.Save(directory, snapshot, token, false);
                 return true;
             });

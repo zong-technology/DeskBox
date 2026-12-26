@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -197,7 +197,7 @@ namespace DeskBox.Ai
             var infos = new List<FileInfo>();
             foreach (var p in paths)
             {
-                try { var fi = new FileInfo(p); if (fi.Exists) infos.Add(fi); } catch { }
+                try { var fi = new FileInfo(p); if (fi.Exists) infos.Add(fi); } catch (Exception ex) { AppLog.Write("warn", "silent", "AiService.cs:200 " + ex.Message); }
             }
             if (infos.Count == 0) { a.Ok = false; a.Error = "没有可用文件（路径为空或不存在）"; return; }
             a.Title = "工作总结 · " + infos.Count + " 个文件";
@@ -296,7 +296,7 @@ namespace DeskBox.Ai
                 req.ContentType = "application/json";
                 req.Timeout = 15000;
                 req.Headers.Add("Authorization", "Bearer " + _apiKey);
-                try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+                try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception ex) { AppLog.Write("warn", "silent", "AiService.cs:299 " + ex.Message); }
                 using(environmentToken.Register(req.Abort)) {
                 var bytes = Encoding.UTF8.GetBytes(payload);
                 req.ContentLength = bytes.Length;
@@ -377,33 +377,12 @@ namespace DeskBox.Ai
         {
             _remote = new RemoteAiProvider(endpoint, apiKey, model);
             _remoteEnabled = enabled;
-            try
-            {
-                var cfg = new Dictionary<string, string>();
-                cfg["endpoint"] = endpoint ?? "";
-                cfg["apiKey"] = apiKey ?? "";
-                cfg["model"] = model ?? "";
-                cfg["enabled"] = enabled ? "1" : "0";
-                Json.Save(Path.Combine(AppPaths.DataDir, "ai.json"), cfg);
-            }
-            catch { }
+            // 不再明文落盘 ai.json；持久化统一走 ProviderStore（DPAPI 加密）。
         }
 
         public void LoadConfig()
         {
-            try
-            {
-                var cfg = Json.Load<Dictionary<string, string>>(Path.Combine(AppPaths.DataDir, "ai.json"), null);
-                if (cfg == null) return;
-                string ep, key, model, en;
-                cfg.TryGetValue("endpoint", out ep);
-                cfg.TryGetValue("apiKey", out key);
-                cfg.TryGetValue("model", out model);
-                cfg.TryGetValue("enabled", out en);
-                _remote = new RemoteAiProvider(ep, key, model);
-                _remoteEnabled = en == "1";
-            }
-            catch { }
+            // 不再读取明文 ai.json；旧版文件由 ProviderStore 迁移后删除。
         }
 
         public AiAnswer Ask(AiRequest r)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -94,7 +94,7 @@ namespace DeskBox.UI.Views
 
         private void OnChanged()
         {
-            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(new Action(ReloadData)); else ReloadData(); } catch { }
+            try { if (IsDisposed) return; if (InvokeRequired) BeginInvoke(new Action(ReloadData)); else ReloadData(); } catch (Exception ex) { AppLog.Write("warn", "silent", "NotificationsView.cs:97 " + ex.Message); }
         }
 
         public void ReloadData()

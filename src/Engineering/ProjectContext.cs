@@ -108,16 +108,29 @@ namespace DeskBox.Engineering
 
         internal string TiaDataRoot { get { return Path.Combine(AppPaths.DataDir, "project-tia-" + Uri.EscapeDataString(Id)); } }
 
+        internal static StringComparison PathComparison
+        {
+            get { return Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; }
+        }
+
+        internal static string NormalizePath(string path)
+        {
+            var full = Path.GetFullPath(path);
+            var volume = Path.GetPathRoot(full);
+            var trimmed = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return trimmed.Length < volume.Length ? volume : trimmed;
+        }
+
         internal static bool Under(string path, string root)
         {
             if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(root)) return false;
             try
             {
-                var trim = new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar };
-                var full = Path.GetFullPath(path).TrimEnd(trim);
-                var prefix = Path.GetFullPath(root).TrimEnd(trim);
-                var comparison = Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-                return string.Equals(full, prefix, comparison) || full.StartsWith(prefix + Path.DirectorySeparatorChar, comparison);
+                var full = NormalizePath(path);
+                var prefix = NormalizePath(root);
+                if (string.Equals(full, prefix, PathComparison)) return true;
+                if (prefix[prefix.Length - 1] != Path.DirectorySeparatorChar) prefix += Path.DirectorySeparatorChar;
+                return full.StartsWith(prefix, PathComparison);
             }
             catch (ArgumentException) { return false; }
             catch (IOException) { return false; }

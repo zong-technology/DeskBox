@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -43,7 +43,7 @@ namespace DeskBox.Data
                 {
                     if (WaitHandle.WaitAny(new WaitHandle[] { mutex, token.WaitHandle }) != 0) token.ThrowIfCancellationRequested();
                 }
-                catch (AbandonedMutexException) { }
+                catch (AbandonedMutexException ex) { AppLog.Write("warn", "silent", "EngineeringTagStore.cs " + ex.Message); }
                 try { token.ThrowIfCancellationRequested(); return handler(file); }
                 finally { mutex.ReleaseMutex(); }
             }

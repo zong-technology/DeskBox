@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -107,7 +107,7 @@ namespace DeskBox.AppServices
                 var data = InstrumentStore.LoadLinks(file, id);
                 if (!data.Recovered) return false;
                 token.ThrowIfCancellationRequested();
-                if (File.Exists(file)) File.Copy(file, file + ".damaged-" + Guid.NewGuid().ToString("N"));
+                try { if (File.Exists(file)) File.Copy(file, file + ".damaged-" + Guid.NewGuid().ToString("N")); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
                 InstrumentStore.SaveLinks(file, data, token, false);
                 return true;
             });

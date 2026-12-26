@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -140,9 +140,9 @@ namespace DeskBox
             {
                 splash.Fail(ex.Message);
                 AppLog.Write("error", "system", "启动失败: " + ex.ToString());
-                MessageBox.Show("DeskBox 初始化失败：\n\n" + ex.Message + "\n\n将以降级模式继续启动。",
+                MessageBox.Show("DeskBox 初始化失败：\n\n" + global::DeskBox.AppLog.Redact(ex.Message) + "\n\n将以降级模式继续启动。",
                     "桌匣 DeskBox", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                if (store == null) { store = new Store(); try { store.Init(); } catch { } }
+                if (store == null) { store = new Store(); try { store.Init(); } catch (Exception initError) { AppLog.Write("warn", "silent", "Program.cs:145 " + initError.Message); } }
             }
             splash.Close();
             splash.Dispose();
@@ -157,9 +157,9 @@ namespace DeskBox
             Application.Run(_form);
 
             _shuttingDown = true;
-            try { if (_showEvent != null) _showEvent.Set(); } catch { }
-            try { if (_showThread != null) _showThread.Join(1000); } catch { }
-            try { if (_showEvent != null) _showEvent.Dispose(); } catch { }
+            try { if (_showEvent != null) _showEvent.Set(); } catch (Exception ex) { AppLog.Write("warn", "silent", "Program.cs:160 " + ex.Message); }
+            try { if (_showThread != null) _showThread.Join(1000); } catch (Exception ex) { AppLog.Write("warn", "silent", "Program.cs:161 " + ex.Message); }
+            try { if (_showEvent != null) _showEvent.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "Program.cs:162 " + ex.Message); }
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); }
         }
 
@@ -177,7 +177,7 @@ namespace DeskBox
                         if (form != null && !form.IsDisposed)
                             form.BeginInvoke(new Action(form.ShowAndOpenCommandPalette));
                     }
-                    catch { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "Program.cs:180 " + ex.Message); }
                 }
             });
             _showThread.IsBackground = true;
@@ -239,7 +239,7 @@ namespace DeskBox
                 _tray.BalloonTipIcon = ToolTipIcon.Info;
                 _tray.ShowBalloonTip(5000);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "Program.cs:242 " + ex.Message); }
         }
     }
 }

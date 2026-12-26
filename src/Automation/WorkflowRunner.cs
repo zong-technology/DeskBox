@@ -142,7 +142,7 @@ namespace DeskBox.Automation
                 CancellationTokenSource cts;
                 if (_active.TryGetValue(runId, out cts))
                 {
-                    try { cts.Cancel(); } catch { }
+                    try { cts.Cancel(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:145 " + ex.Message); }
                 }
             }
         }
@@ -151,7 +151,7 @@ namespace DeskBox.Automation
         {
             lock (_lock)
             {
-                foreach (var kv in _active) { try { kv.Value.Cancel(); } catch { } }
+                foreach (var kv in _active) { try { kv.Value.Cancel(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:154 " + ex.Message); } }
             }
         }
 
@@ -264,7 +264,7 @@ namespace DeskBox.Automation
                             lastEx = ex;
                             ok = false;
                             if (attempts >= maxAttempts) break;
-                            try { Thread.Sleep(200 * attempts); } catch { }
+                            try { Thread.Sleep(200 * attempts); } catch (Exception sleepError) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:267 " + sleepError.Message); }
                         }
                     }
                     sw.Stop();
@@ -326,8 +326,8 @@ namespace DeskBox.Automation
             finally
             {
                 lock (_lock) { _active.Remove(run.Id); }
-                try { cts.Dispose(); } catch { }
-                if (acquired) { try { _gate.Release(); } catch { } }
+                try { cts.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:329 " + ex.Message); }
+                if (acquired) { try { _gate.Release(); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:330 " + ex.Message); } }
             }
 
             try
@@ -337,7 +337,7 @@ namespace DeskBox.Automation
                         "工作流「" + run.WorkflowName + "」" + (run.DryRun ? "[预演]" : "") + "：" + run.Message
                         + " · 节点 " + run.NodeRecords.Count + " 个 · " + run.Id);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:340 " + ex.Message); }
             return run;
         }
 
@@ -535,10 +535,10 @@ namespace DeskBox.Automation
                         throw new InvalidOperationException("未获确认，拒绝写入（需要用户在确认框中允许）");
                     var dir = Path.GetDirectoryName(path);
                     if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                    File.WriteAllText(path, content, new UTF8Encoding(false));
+                    Json.SaveTextAtomic(path, content);
                     rec.OutputSummary = "已写入 " + path;
                     output = content;
-                    try { if (_store != null) _store.Log("info", "automation", "工作流写入文件：" + path); } catch { }
+                    try { if (_store != null) _store.Log("info", "automation", "工作流写入文件：" + path); } catch (Exception ex) { AppLog.Write("warn", "automation", "工作流写入日志失败：" + ex.Message); }
                     return true;
                 }
                 case "task":
@@ -562,7 +562,7 @@ namespace DeskBox.Automation
                     _store.Tasks.Add(t);
                     _store.SaveTasksOnly();
                     rec.OutputSummary = "已创建任务：" + title;
-                    try { _store.Log("info", "task", "工作流创建任务：" + title); } catch { }
+                    try { _store.Log("info", "task", "工作流创建任务：" + title); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:565 " + ex.Message); }
                     return true;
                 }
                 case "notify":
@@ -572,8 +572,8 @@ namespace DeskBox.Automation
                     if (!dryRun)
                     {
                         var h = Notify;
-                        if (h != null) { try { h(wf == null ? "自动化" : wf.Name, text); } catch { } }
-                        try { if (_store != null) _store.Log("info", "automation", "工作流通知：" + Shorten(text, 120)); } catch { }
+                        if (h != null) { try { h(wf == null ? "自动化" : wf.Name, text); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:575 " + ex.Message); } }
+                        try { if (_store != null) _store.Log("info", "automation", "工作流通知：" + Shorten(text, 120)); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:576 " + ex.Message); }
                     }
                     output = text;
                     return true;

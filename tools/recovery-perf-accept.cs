@@ -73,8 +73,8 @@ public static class RecoveryPerformance
             if (Directory.Exists(root))
             {
                 try { Directory.Delete(root, true); }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
+                catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
+                catch (UnauthorizedAccessException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
             }
         }
     }

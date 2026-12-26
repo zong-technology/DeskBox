@@ -134,7 +134,7 @@ namespace DeskBox.Automation
             Runs.Insert(0, run);
             if (Runs.Count > 500) Runs = Runs.Take(500).ToList();
             Save();
-            try { Json.AppendLine(RunFile, run); } catch { }
+            try { Json.AppendLine(RunFile, run); } catch (Exception ex) { AppLog.Write("warn", "automation", "运行记录追加失败：" + ex.Message); }
             var h = RunCompleted;
             if (h != null) h(run);
             return run;
@@ -373,7 +373,7 @@ namespace DeskBox.Automation
             Runs.Insert(0, run);
             if (Runs.Count > 500) Runs = Runs.Take(500).ToList();
             Json.AppendLine(RunFile, run);
-            try { _store.Log(run.Ok ? "info" : "error", "system", "工作流「" + run.WorkflowName + "」：" + run.Message); } catch { }
+            try { _store.Log(run.Ok ? "info" : "error", "system", "工作流「" + run.WorkflowName + "」：" + run.Message); } catch (Exception ex) { AppLog.Write("warn", "automation", "工作流日志写入失败：" + ex.Message); }
             var h = RunCompleted;
             if (h != null) h(run);
         }
@@ -393,12 +393,12 @@ namespace DeskBox.Automation
                 {
                     if (days > 0)
                     {
-                        try { if (File.GetLastWriteTime(f) > DateTime.Now.AddDays(-days)) continue; } catch { }
+                        try { if (File.GetLastWriteTime(f) > DateTime.Now.AddDays(-days)) continue; } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowEngine.cs:396 " + ex.Message); }
                     }
                     list.Add(f);
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowEngine.cs:401 " + ex.Message); }
             return list;
         }
 
@@ -421,7 +421,7 @@ namespace DeskBox.Automation
             {
                 _startupTimer = new Timer(delegate
                 {
-                    foreach (var w in startup) { try { Run(w.Id, false); } catch { } }
+                    foreach (var w in startup) { try { Run(w.Id, false); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowEngine.cs:424 " + ex.Message); } }
                     var timer = _startupTimer;
                     _startupTimer = null;
                     if (timer != null) timer.Dispose();
@@ -450,7 +450,7 @@ namespace DeskBox.Automation
                 _reportTick = cancellation = new CancellationTokenSource();
             }
             try { ReportSchedules.Poll(DateTimeOffset.UtcNow, TimeZoneInfo.Local, cancellation.Token); }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "WorkflowEngine.cs " + ex.Message); }
             catch (Exception error) { AppLog.Write("warn", "automation", "项目报告调度失败 · " + error.Message); }
             finally
             {
@@ -469,7 +469,7 @@ namespace DeskBox.Automation
                 foreach (var wf in Workflows.Where(w => w.Enabled && w.Trigger == "interval").ToList())
                 {
                     if (DateTimeOffset.Now.ToUnixTimeMilliseconds() - wf.LastRunAt < wf.IntervalMinutes * 60000L) continue;
-                    try { Run(wf.Id, false); } catch { }
+                    try { Run(wf.Id, false); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowEngine.cs:472 " + ex.Message); }
                 }
             }
         }

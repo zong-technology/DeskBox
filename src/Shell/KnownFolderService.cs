@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -33,7 +33,7 @@ namespace DeskBox.Shell
                 var raw = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "Desktop", null) as string;
                 if (!string.IsNullOrWhiteSpace(raw)) redirected = Environment.ExpandEnvironmentVariables(raw);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "KnownFolderService.cs:36 " + ex.Message); }
             Add(list, "user", "用户桌面", redirected, false, IsCloudPath(redirected));
             Add(list, "user-known", "用户桌面", Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), false, false);
             Add(list, "public", "公共桌面", Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory), true, false);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -273,7 +273,7 @@ namespace DeskBox.UI
                     picture.Image = image;
                     previewHint.Visible = false;
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "IncidentEditorForm.Media.cs " + ex.Message); }
                 catch (Exception error) { if (request == previewWork && !IsDisposed) previewHint.Text = error.Message; }
                 finally { if (request == previewWork) previewWork = null; }
             }

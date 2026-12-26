@@ -36,10 +36,10 @@ namespace DeskBox.UI
         private Panel _content,_rail,_railBody;
         private FlowLayoutPanel _subnav;
         private Label _status;
-        private DarkButton _dashboardNotifications;
+        private DarkButton _dashboardNotifications, _navigationToggle;
         private readonly NotificationStore _notifications;
-        private DarkSelect _projectPicker, _mode;
-        private string[] _projectIds = new string[0];
+        private ProjectPicker _projectPicker;
+        private DarkSelect _mode;
         private bool _updatingPicker;
         private bool _layingOutRail;
         private readonly ToolTip _railTips = new ToolTip { ShowAlways = true };
@@ -170,14 +170,14 @@ namespace DeskBox.UI
         }
         private Panel Card(string title="")
         {
-            var card=new ReferenceCard(_p){Margin=new Padding(0,0,14,14),Padding=new Padding(18)};
+            var card=new ReferenceCard(_p){Margin=new Padding(0,0,DesignTokens.Space12,DesignTokens.Space12),Padding=new Padding(DesignTokens.Space16)};
             if(title.Length>0){int separator=title.IndexOf('/');string primary=separator>=0?title.Substring(separator+1).Trim():title;string secondary=separator>=0?title.Substring(0,separator).Trim():"";var heading=new Panel{Dock=DockStyle.Top,Height=36,BackColor=Color.Transparent};var label=TextLabel(primary,11,true);label.TextAlign=ContentAlignment.MiddleLeft;label.Dock=DockStyle.Fill;heading.Controls.Add(label);if(secondary.Length>0){var code=TextLabel(secondary,8,false,_p.TextFaint);code.Dock=DockStyle.Right;code.Width=Math.Min(180,secondary.Length*10+20);code.TextAlign=ContentAlignment.MiddleRight;heading.Controls.Add(code);label.BringToFront();}card.Controls.Add(heading);}return card;
         }
         private DarkList List(string[] columns,int[] widths){var list=new DarkList{Dock=DockStyle.Fill,Palette=_p,CardSurface=true,AutoFitColumns=true,RowHeight=43,Font=FontOf(9.5f)};list.SetColumns(columns,widths);return list;}
         private void AddMain(Panel page,Control body,Control toolbar=null){var heading=page.Controls[0];page.Controls.Add(body);body.Dock=DockStyle.Fill;if(toolbar!=null)page.Controls.Add(toolbar);page.Controls.SetChildIndex(heading,page.Controls.Count-1);if(toolbar!=null)page.Controls.SetChildIndex(toolbar,1);page.Controls.SetChildIndex(body,0);}
         private void BuildShell()
         {
-            var header = new Panel { Name = "engineering-header", Dock = DockStyle.Top, BackColor = _p.HeaderBg };
+            var header = new Panel { Name = "engineering-header", TabIndex = 0, Dock = DockStyle.Top, BackColor = _p.HeaderBg };
             var brand = TextLabel("DeskBox", 13, true);
             brand.Name = "engineering-brand";
             brand.TextAlign = ContentAlignment.MiddleLeft;
@@ -192,7 +192,7 @@ namespace DeskBox.UI
                     new Point(left + side / 2, top + side), new Point(left, top + 3 * side / 4) };
                 var center = new Point(left + side / 2, top + side / 2);
                 using (var fill = new LinearGradientBrush(new Rectangle(left, top, side, side),
-                    _p.Accent, _p.CommandFill, 46f)) g.FillPolygon(fill, path);
+                    _p.GradientEnd, _p.CommandFill, 46f)) g.FillPolygon(fill, path);
                 using (var shadow = new SolidBrush(Color.FromArgb(120, _p.RailSurface)))
                     g.FillPolygon(shadow, new[] { path[0], center, path[4], path[5] });
                 using (var line = new Pen(_p.IsLight ? _p.TextDim : _p.Text, Math.Max(1, WorkbenchPixels(1))))
@@ -202,21 +202,20 @@ namespace DeskBox.UI
                     g.DrawLine(line, center, path[4]);
                 }
             };
-            var expand = Button("\uE700", () => SetNavigationPreference(!NavigationExpanded), false, 38);
+            var expand = Button("", () => SetNavigationPreference(!NavigationExpanded), false, 38);
             expand.Name = "engineering-navigation-toggle";
-            expand.Font = UiKit.CachedFont("Segoe MDL2 Assets", 11, FontStyle.Regular);
-            expand.AccessibleName = "展开或收起主导航";
-            _railTips.SetToolTip(expand, expand.AccessibleName);
+            expand.WorkspaceIconId = "menu";
+            _navigationToggle = expand;
             var projectLabel = TextLabel("当前项目", 9, false, _p.TextDim);
             projectLabel.TextAlign = ContentAlignment.MiddleLeft;
             header.Paint += delegate(object sender, PaintEventArgs e)
             { using (var line = new Pen(_p.Line)) e.Graphics.DrawLine(line, 0, header.Height - 1, header.Width, header.Height - 1); };
 
-            _projectPicker = new DarkSelect(null) { Name = "active-project", Palette = _p, AccessibleName = "当前工程项目" };
+            _projectPicker = new ProjectPicker() { Name = "active-project", Palette = _p, AccessibleName = "当前工程项目" };
             _projectPicker.SelectedIndexChanged += delegate
             {
-                if (_updatingPicker || _projectPicker.SelectedIndex < 0 || _projectPicker.SelectedIndex >= _projectIds.Length) return;
-                try { _projects.SetCurrent(_projectIds[_projectPicker.SelectedIndex]); }
+                if (_updatingPicker || _projectPicker.SelectedIndex < 0 || _projectPicker.SelectedIndex >= _projectPicker.Inner.Items.Count) return;
+                try { _projects.SetCurrent(_projectPicker.ProjectId); }
                 catch (Exception error) { RefreshProjectPicker(); _status.Text = "无法切换项目：" + error.Message; }
             };
 
@@ -257,6 +256,7 @@ namespace DeskBox.UI
             more.Name = "engineering-more";
             more.AccessibleName = "常用工具";
             header.Controls.AddRange(new Control[] { expand, brand, projectLabel, _projectPicker, _globalSearch, searchButton, _mode, commands, more });
+            for (int i = 0; i < header.Controls.Count; i++) header.Controls[i].TabIndex = i;
             Action layout = delegate
             {
                 int width = header.ClientSize.Width;
@@ -281,13 +281,15 @@ namespace DeskBox.UI
                 projectLabel.Visible = labelFits;
                 if (labelFits)
                 {
-                    projectLabel.SetBounds(left, top, px(60), height);
+                    projectLabel.SetBounds(left, top, TextRenderer.MeasureText(projectLabel.Text, projectLabel.Font).Width, height);
                     left = projectLabel.Right + gap / 2;
                 }
                 int searchWidth = px(70);
                 int inlinePickerWidth = commands.Left - modeWidth - searchWidth - 3 * gap - left;
                 bool twoRows = narrow && inlinePickerWidth < px(170);
                 header.Height = px(twoRows ? 98 : 54);
+                _projectPicker.TabIndex = twoRows ? 9 : 3;
+                _mode.TabIndex = twoRows ? 10 : 6;
                 int secondTop = top + height + gap;
                 _mode.SetBounds((twoRows ? right : commands.Left - gap) - modeWidth, twoRows ? secondTop : top, modeWidth, height);
                 int pickerLeft = twoRows ? expand.Left : left;
@@ -297,7 +299,7 @@ namespace DeskBox.UI
                 searchButton.Visible = !showField;
                 if (showField)
                 {
-                    int pickerWidth = Math.Min(px(410), room * 5 / 9);
+                    int pickerWidth = Math.Min(px(410), Math.Max(px(260), room * 5 / 9));
                     _projectPicker.SetBounds(pickerLeft, top, pickerWidth, height);
                     _globalSearch.SetBounds(_projectPicker.Right + gap, top, room - pickerWidth - gap, height);
                 }
@@ -311,7 +313,7 @@ namespace DeskBox.UI
             };
             header.SizeChanged += delegate { layout(); };
 
-            _rail = new Panel { Name = "engineering-navigation", Dock = DockStyle.Left, BackColor = _p.RailSurface, AutoScroll = true };
+            _rail = new Panel { Name = "engineering-navigation", TabIndex = 1, Dock = DockStyle.Left, BackColor = _p.RailSurface, AutoScroll = true };
             _railBody = new Panel { Dock = DockStyle.Top, BackColor = _p.RailSurface, Margin = Padding.Empty };
             _railBody.Paint += delegate(object sender, PaintEventArgs e)
             {
@@ -325,8 +327,8 @@ namespace DeskBox.UI
             foreach (int i in Enumerable.Range(0, EngineeringNavigation.Modules.GetLength(0)))
             {
                 string id = EngineeringNavigation.Modules[i, 0];
-                string title = EngineeringNavigation.Modules[i, 2];
-                string group = EngineeringNavigation.Modules[i, 4];
+                string title = EngineeringNavigation.Modules[i, 1];
+                string group = EngineeringNavigation.Modules[i, 3];
                 if (group.Length > 0)
                 {
                     var section = TextLabel(group, 9, true, _p.RailHint);
@@ -342,10 +344,10 @@ namespace DeskBox.UI
                 button.AccessibleName = title;
                 button.Navigation = true;
                 button.BackColor = Color.Transparent;
-                button.ShortNavigationText = EngineeringNavigation.Modules[i, 3];
-                button.Symbol = EngineeringNavigation.Modules[i, 1];
+                button.ShortNavigationText = EngineeringNavigation.Modules[i, 2];
+                button.WorkspaceIconId = id;
                 button.PreviewKeyDown += delegate(object sender, PreviewKeyDownEventArgs e)
-                { if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up) e.IsInputKey = true; };
+                { if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up || e.KeyCode == Keys.Home || e.KeyCode == Keys.End) e.IsInputKey = true; };
                 button.KeyDown += MoveNavigationFocus;
                 _railTips.SetToolTip(button, title);
                 _railBody.Controls.Add(button);
@@ -357,8 +359,9 @@ namespace DeskBox.UI
             _subnav.Height = WorkbenchPixels(37);
             _subnav.Padding = new Padding(WorkbenchPixels(16), 0, 0, 0);
             _subnav.Name = "engineering-secondary-nav";
-            var outer = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg };
-            _content = new Panel { Dock = DockStyle.Fill, BackColor = _p.Bg };
+            _subnav.TabIndex = 0;
+            var outer = new Panel { TabIndex = 2, Dock = DockStyle.Fill, BackColor = _p.Bg };
+            _content = new Panel { TabIndex = 1, Dock = DockStyle.Fill, BackColor = _p.Bg };
             outer.Controls.Add(_content);
             outer.Controls.Add(_subnav);
             _status = TextLabel("", 9, false, _p.TextDim);
@@ -399,20 +402,11 @@ namespace DeskBox.UI
             if (_projectPicker == null) return;
             var projects = _projects.Items;
             var current = CurrentProject();
-            var ids = new[] { "" }.Concat(projects.Select(project => project.Id)).ToArray();
-            var names = new[] { "未绑定工程 · 全局工具" }.Concat(projects.Select(project =>
-                string.IsNullOrWhiteSpace(project.Number) ? project.Name : project.Name + " · " + project.Number)).ToArray();
             _updatingPicker = true;
             try
             {
-                if (!_projectIds.SequenceEqual(ids) || !_projectPicker.Inner.Items.Cast<string>().SequenceEqual(names))
-                {
-                    _projectIds = ids;
-                    _projectPicker.Inner.Items.Clear();
-                    _projectPicker.Inner.Items.AddRange(names);
-                }
-                _projectPicker.SelectedIndex = current == null ? 0 : Array.IndexOf(ids, current.Id);
-                _railTips.SetToolTip(_projectPicker, current == null ? "选择工程项目，或在项目中心新增。" : current.Name + " · " + current.Root);
+                _projectPicker.RefreshProjects(projects, current);
+                _railTips.SetToolTip(_projectPicker, _projectPicker.AccessibleDescription);
             }
             finally { _updatingPicker = false; }
         }
@@ -486,6 +480,8 @@ namespace DeskBox.UI
                 }
                 if (control == null) { _status.Text = "无法打开 " + EngineeringNavigation.Title(page); return; }
                 control.Name = "page-" + page;
+                // Give nested scrolling panels a viewport before WinForms creates their handles.
+                control.Size = _content.ClientSize;
                 control.Dock = DockStyle.Fill;
                 _pages[page] = control;
                 _content.Controls.Add(control);
@@ -494,7 +490,13 @@ namespace DeskBox.UI
             _current = page;
             foreach (var item in _pages) item.Value.Visible = item.Key == page;
             _pages[page].BringToFront();
-            foreach (var item in _nav) { item.Value.Primary = item.Key == EngineeringNavigation.ParentOf(page); item.Value.Invalidate(); }
+            string parent = EngineeringNavigation.ParentOf(page);
+            foreach (var item in _nav)
+            {
+                item.Value.Primary = item.Key == parent;
+                item.Value.AccessibleDescription = item.Value.Primary ? "当前模块" : "";
+                item.Value.Invalidate();
+            }
             Action reload;
             if (_reload.TryGetValue(page, out reload)) reload();
             var view = _pages[page] as Views.ViewBase;
@@ -541,9 +543,12 @@ namespace DeskBox.UI
             try
             {
                 bool expanded = NavigationExpanded;
+                _navigationToggle.AccessibleName = expanded ? "收起主导航" : "展开主导航";
+                _railTips.SetToolTip(_navigationToggle, _navigationToggle.AccessibleName);
                 int inset = WorkbenchPixels(6);
                 bool showHeadings = expanded && _rail.ClientSize.Height >= WorkbenchPixels(555);
-                int minStep = Math.Max(WorkbenchPixels(26), _nav.Values.Max(button => button.Font.Height) + WorkbenchPixels(6));
+                var navFont = FontOf(expanded ? 10 : 9.5f);
+                int minStep = Math.Max(WorkbenchPixels(26), navFont.Height + WorkbenchPixels(6));
                 int buttonsHeight = minStep * _nav.Count + inset * 2;
                 int gapBudget = Math.Max(0, _rail.ClientSize.Height - buttonsHeight) / Math.Max(1, _navGroups.Count);
                 int groupHeight = showHeadings ? WorkbenchPixels(26) : Math.Min(WorkbenchPixels(5), gapBudget);
@@ -554,7 +559,7 @@ namespace DeskBox.UI
                 int railWidth = WorkbenchPixels(expanded ? 184 : 94);
                 _rail.Width = railWidth + (needsScroll ? SystemInformation.VerticalScrollBarWidth : 0);
                 int width = railWidth - 2 * inset;
-                int step = Math.Max(minStep, Math.Min(WorkbenchPixels(40),
+                int step = Math.Max(minStep, Math.Min(WorkbenchPixels(expanded ? 46 : 62),
                     (_rail.ClientSize.Height - 2 * inset - groupHeight * _navGroups.Count) / _nav.Count));
                 int top = inset;
                 foreach (var id in ReferencePages)
@@ -568,11 +573,12 @@ namespace DeskBox.UI
                     }
                     var button = _nav[id];
                     button.CompactNavigation = !expanded;
+                    button.Font = navFont;
                     button.SetBounds(inset, top, width, step - WorkbenchPixels(2));
                     button.Invalidate();
                     top += step;
                 }
-                _railBody.Height = top + inset;
+                _railBody.Height = Math.Max(_rail.ClientSize.Height, top + inset);
             }
             finally
             {
@@ -606,11 +612,32 @@ namespace DeskBox.UI
             DataChanged();
         }
 
+        private string CloudSyncSummary
+        {
+            get
+            {
+                if (AiEnvironment.Local) return "已暂停";
+                if (_cloud.Syncing) return "同步中";
+                return _cloud.Connected ? "已同步" : "未连接";
+            }
+        }
+
+        private string CloudSyncLabel
+        {
+            get
+            {
+                string summary = CloudSyncSummary;
+                return summary == "同步中" ? "云同步中" : "云同步" + summary;
+            }
+        }
+
         public void RefreshStatus()
         {
             if (_status == null) return;
             RefreshProjectPicker();
             var scope = _projects.Context;
+            if (_current == "home") RefreshDashboardServices(scope);
+            if (_current == "mission") RefreshDashboardCounts();
             int unread = _notifications == null ? 0 : _notifications.UnreadCount;
             if (_dashboardNotifications != null)
                 _dashboardNotifications.Text = unread == 0 ? "通知" : "通知 " + unread;
@@ -621,7 +648,7 @@ namespace DeskBox.UI
             _status.Text = (_projects.RecoveryNotice == null ? "" : "工程配置恢复提示 · ") +
                 (scope == null ? "全局工具" : scope.Name) + "   ·   " + (unread == 0 ? "" : unread + " 条未读通知   ·   ")
                 + open + " 项待办   ·   " + issues + " 项未关闭事件   ·   "
-                + (_cloud.Connected ? "云同步在线" : _sync.Running ? "局域网同步在线" : "同步未连接") + "   ·   Ctrl+K";
+                + CloudSyncLabel + (_sync.Running ? " · 局域网同步运行中" : "") + "   ·   Ctrl+K";
         }
 
         internal void ShowActionStatus(string message)
@@ -643,8 +670,15 @@ namespace DeskBox.UI
             _rail.BackColor = _railBody.BackColor = palette.RailSurface;
             foreach (var heading in _navGroups.Values) heading.ForeColor = palette.RailHint;
         }
-        private void DataChanged(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(DataChanged));}catch{}return;}RefreshStatus();Action reload;if(new[]{"home","operations","mission","projects","project-detail","project-context","tasks","incidents","validation","dcs"}.Contains(_current)&&_reload.TryGetValue(_current,out reload))reload();}
-        private void CloudChanged(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(CloudChanged));}catch{}return;}RefreshStatus();Action reload;if(_current=="mobile"&&_reload.TryGetValue("mobile",out reload))reload();}
+        private void DataChanged(){if(IsDisposed)return;if(InvokeRequired){try{BeginInvoke(new Action(DataChanged));}catch (Exception ex) { AppLog.Write("warn", "silent", "ReferenceWorkspace.cs " + ex.Message); }return;}RefreshStatus();Action reload;if(new[]{"home","operations","mission","projects","project-detail","project-context","tasks","incidents","validation","dcs"}.Contains(_current)&&_reload.TryGetValue(_current,out reload))reload();}
+        private void CloudChanged()
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { try { BeginInvoke(new Action(CloudChanged)); } catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "ReferenceWorkspace.cs " + ex.Message); } return; }
+            RefreshStatus();
+            Action reload;
+            if ((_current == "mobile" || _current == "operations") && _reload.TryGetValue(_current, out reload)) reload();
+        }
         private void ShowMore(Control anchor)
         {
             var menu = MenuBuilder.Create(_p);
@@ -673,6 +707,7 @@ namespace DeskBox.UI
 
         internal void ShowLegacy(string name, Action<Control> configure = null)
         {
+            if (name == "projects") { Navigate("projects"); return; }
             string title = name == "notifications" ? "通知中心" : name;
             using(var dialog=new Form{Name=name+"-dialog",Text="DeskBox · "+title,StartPosition=FormStartPosition.CenterParent,Size=new Size(1120,760),BackColor=_p.Bg})
             {var view=_legacyFactory(name);if(view==null)return;view.Dock=DockStyle.Fill;dialog.Controls.Add(view);var baseView=view as Views.ViewBase;if(baseView!=null){baseView.ApplyPalette(_p);baseView.Activate();}if(configure!=null)configure(view);dialog.ShowDialog(this);}DataChanged();
@@ -695,6 +730,28 @@ namespace DeskBox.UI
         private Palette _palette;
         public void ApplyPalette(Palette palette){_palette=palette;BackColor=palette.CardBg;Invalidate();}
         public ReferenceCard(Palette palette){_palette=palette;BackColor=palette.CardBg;SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);}
-        protected override void OnPaint(PaintEventArgs e){if(Width<2||Height<2)return;e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;var r=new Rectangle(0,0,Width-1,Height-1);using(var path=Palette.RoundedRect(r,12))using(var brush=new SolidBrush(_palette.CardBg))e.Graphics.FillPath(brush,path);Palette.DrawRounded(e.Graphics,_palette.Line,r,12,1);base.OnPaint(e);}
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Width < 2 || Height < 2) return;
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+            if (_palette.IsCyber)
+            {
+                // Keep the interior opaque to match child controls. Only the rim catches the gradient.
+                g.Clear(_palette.Bg);
+                using (var path = Palette.RoundedRect(bounds, DesignTokens.RadiusLarge))
+                using (var fill = new SolidBrush(_palette.CardBg))
+                using (var rim = new LinearGradientBrush(bounds, _palette.GlassEdge,
+                    UiKit.Mix(_palette.Line, _palette.GradientEnd, .18), 35f))
+                using (var pen = new Pen(rim))
+                {
+                    g.FillPath(fill, path);
+                    g.DrawPath(pen, path);
+                }
+            }
+            else Palette.DrawRounded(g, _palette.Line, bounds, 12, 1);
+            base.OnPaint(e);
+        }
     }
 }

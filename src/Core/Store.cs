@@ -177,7 +177,7 @@ namespace DeskBox
                     Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                     Level = level,
                     Action = action,
-                    Message = message
+                    Message = AppLog.Redact(message)
                 };
                 File.AppendAllText(Path.Combine(DataDir, "logs.jsonl"), Json.Serialize(e) + "\n", new UTF8Encoding(false));
             }
@@ -196,11 +196,11 @@ namespace DeskBox
                 for (int i = start; i < lines.Length; i++)
                 {
                     if (string.IsNullOrWhiteSpace(lines[i])) continue;
-                    try { list.Add(Json.Deserialize<LogEntry>(lines[i])); } catch { }
+                    try { list.Add(Json.Deserialize<LogEntry>(lines[i])); } catch (Exception ex) { AppLog.Write("warn", "silent", "Store.cs:199 " + ex.Message); }
                 }
                 list = list.OrderByDescending(x => x.Ts).Take(limit).ToList();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "Store.cs:203 " + ex.Message); }
             return list;
         }
 
@@ -209,9 +209,9 @@ namespace DeskBox
             try
             {
                 var file = Path.Combine(DataDir, "logs.jsonl");
-                if (File.Exists(file)) File.WriteAllText(file, "", new UTF8Encoding(false));
+                if (File.Exists(file)) global::DeskBox.Core.Json.SaveTextAtomic(file, "");
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "system", "清空日志失败：" + ex.Message); }
         }
 
         public void CompactLogs(int keep)
@@ -222,25 +222,31 @@ namespace DeskBox
                 if (!File.Exists(file)) return;
                 var lines = File.ReadAllLines(file, Encoding.UTF8).Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
                 if (lines.Count <= keep) return;
-                File.WriteAllLines(file, lines.Skip(lines.Count - keep), new UTF8Encoding(false));
+                global::DeskBox.Core.Json.SaveTextAtomic(file, string.Join("\r\n", lines.Skip(lines.Count - keep)) + "\r\n");
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "system", "压缩日志失败：" + ex.Message); }
         }
     }
 
     /// <summary>兜底日志：data 目录不可写时写到 %TEMP%</summary>
     public static class AppLog
     {
+
+        public static string Redact(string message)
+        {
+            return Core.AppLog.Redact(message);
+        }
+
         public static void Write(string level, string action, string message)
         {
             try
             {
                 var dir = Store.DataDir;
                 Directory.CreateDirectory(dir);
-                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + message + Environment.NewLine;
+                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + Redact(message) + Environment.NewLine;
                 File.AppendAllText(Path.Combine(dir, "deskbox.log"), line, new UTF8Encoding(false));
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("AppLog failed: " + ex.GetType().Name); }
         }
     }
 }

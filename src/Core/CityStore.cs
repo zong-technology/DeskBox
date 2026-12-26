@@ -108,7 +108,7 @@ namespace DeskBox.Core
             if (string.IsNullOrWhiteSpace(keyword)) return list;
             try
             {
-                try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+                try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch (Exception ex) { AppLog.Write("warn", "silent", "CityStore.cs:111 " + ex.Message); }
                 var url = "https://geocoding-api.open-meteo.com/v1/search?count=" + Math.Max(1, Math.Min(20, count))
                           + "&language=zh&format=json&name=" + Uri.EscapeDataString(keyword.Trim());
                 var raw = HttpGet(url, 8000);

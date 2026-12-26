@@ -21,6 +21,19 @@ namespace DeskBox.Engineering
             return names.Select((name, i) => new ValidationStep { Id = "v" + i, Name = name }).ToList();
         }
 
+        // Legacy projects start with all stages at zero. Only saved validation rows
+        // distinguish an explicit 0% or N/A from an untouched project.
+        internal static bool HasRecordedProgress(EngineerWorkspace project)
+        {
+            return project != null && ((project.ValidationSteps != null && project.ValidationSteps.Count > 0)
+                || (project.StageProgress != null && project.StageProgress.Any(stage => stage.Value > 0)));
+        }
+
+        internal static string RecordedDisplay(EngineerWorkspace project)
+        {
+            return HasRecordedProgress(project) ? Display(project) : "—";
+        }
+
         public static double? Overall(EngineerWorkspace project)
         {
             if (project == null) return null;

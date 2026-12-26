@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -100,8 +100,8 @@ namespace DeskBox.Data
                 if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("报告计划台账不使用重解析路径。");
             }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            catch (FileNotFoundException ex) { AppLog.Write("warn", "silent", "ProjectReportPlanStore.cs " + ex.Message); }
+            catch (DirectoryNotFoundException ex) { AppLog.Write("warn", "silent", "ProjectReportPlanStore.cs " + ex.Message); }
         }
     }
 }

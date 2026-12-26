@@ -17,6 +17,7 @@ namespace DeskBox.Ai
         public System.Threading.CancellationToken Cancellation;
         public Action RefreshAuthorization;
         public Func<bool> FileAccessEnabled;
+        internal bool RequireProjectForFiles;
         public Func<string, bool> Confirm;      // 高危操作二次确认（UI 注入）
         public AiService Ai;
         public Automation.WorkflowEngine Workflows;
@@ -143,6 +144,8 @@ namespace DeskBox.Ai
             {
                 if (ctx != null && ctx.RefreshAuthorization != null) ctx.RefreshAuthorization();
                 if (ctx != null && ctx.Cancellation.IsCancellationRequested) { error = "文件任务已取消或授权发生变化"; return false; }
+                if (ctx != null && ctx.RequireProjectForFiles && ctx.Project == null)
+                { error = ChatService.AttachmentProjectRequired; return false; }
                 if (ctx != null && ctx.FileAccessEnabled != null && !ctx.FileAccessEnabled()) { error = "AI 文件访问已关闭，请在设置 → 文件与隐私中启用"; return false; }
                 var full = Path.GetFullPath(path);
                 if (ctx != null && ctx.Project != null && !ctx.Project.CanAccessPath(full))
@@ -211,7 +214,7 @@ namespace DeskBox.Ai
                             if(Directory.Exists(entry))directories.Push(entry);
                             else if(string.IsNullOrEmpty(keyword)||Path.GetFileName(entry).IndexOf(keyword,StringComparison.OrdinalIgnoreCase)>=0){hits.Add(entry+"  ("+new FileInfo(entry).Length+" B)");if(hits.Count>=Math.Max(1,Math.Min(200,limit)))break;}
                             if(clock.ElapsedMilliseconds>15000){stopped=true;break;}
-                        }}catch(UnauthorizedAccessException){}catch(DirectoryNotFoundException){}
+                        }}catch (UnauthorizedAccessException ex) { AppLog.Write("warn", "silent", "ToolRegistry.cs " + ex.Message); }catch (DirectoryNotFoundException ex) { AppLog.Write("warn", "silent", "ToolRegistry.cs " + ex.Message); }
                         if(stopped)break;
                     }
                 }
@@ -346,7 +349,7 @@ namespace DeskBox.Ai
             {
                 if (ctx.Workflows == null) return ToolResult.Fail("自动化引擎不可用");
                 string name; a.TryGetValue("name", out name);
-                var definitions = ctx.Workflows.ListFor(null);
+                var definitions = ctx.Workflows.ListFor(ctx.Project);
                 var wf = definitions.FirstOrDefault(w => w.Name == name)
                       ?? definitions.FirstOrDefault(w => w.Name.IndexOf(name ?? "", StringComparison.OrdinalIgnoreCase) >= 0);
                 if (wf == null) return ToolResult.Fail("找不到工作流：" + name);

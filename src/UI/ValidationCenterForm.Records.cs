@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -335,8 +335,12 @@ namespace DeskBox.UI
         private async void CaptureScreenshot(TestExecution execution)
         {
             if (work != null || snapshot.Recovered || !project.SameScope(activeProject())) return;
-            if (await ScreenEvidenceForm.Open(this, activeProject, ScreenEvidenceMode.Display, execution == null ? "" : execution.Id)
-                && !IsDisposed) LoadSnapshot("工程截图已归档。");
+            try
+            {
+                if (await ScreenEvidenceForm.Open(this, activeProject, ScreenEvidenceMode.Display, execution == null ? "" : execution.Id)
+                    && !IsDisposed) LoadSnapshot("工程截图已归档。");
+            }
+            catch (Exception ex) { AppLog.Write("error", "validation", "截图归档失败: " + ex.Message); if (!IsDisposed) status.Text = "截图失败：" + ex.Message; }
         }
 
         private void ExportEvidence()

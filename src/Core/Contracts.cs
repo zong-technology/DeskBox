@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
 namespace DeskBox.Core
@@ -39,6 +40,8 @@ namespace DeskBox.Core
                 if (!File.Exists(path)) return fallback;
                 var text = File.ReadAllText(path, Encoding.UTF8);
                 if (string.IsNullOrWhiteSpace(text)) return fallback;
+                // Mono rejects whitespace around a top-level JSON string. Preserve the quoted content.
+                if (typeof(T) == typeof(string)) text = text.Trim(' ', '\t', '\r', '\n');
                 var v = Ser.Deserialize<T>(text);
                 return v ?? fallback;
             }
@@ -71,6 +74,22 @@ namespace DeskBox.Core
             finally { if (File.Exists(tmp)) File.Delete(tmp); }
         }
 
+        /// <summary>文本原子写入：tmp+Flush+Replace，避免直写截断状态文件。</summary>
+        public static void SaveTextAtomic(string path, string text)
+        {
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var tmp = Path.Combine(dir ?? "", ".deskbox-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                var bytes = new UTF8Encoding(false).GetBytes(text ?? "");
+                using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
+                if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+            }
+            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception ex) { AppLog.Write("warn", "system", "临时文件清理失败 " + tmp + ": " + ex.Message); } }
+        }
+
         public static void AppendLine<T>(string path, T value)
         {
             try
@@ -93,10 +112,10 @@ namespace DeskBox.Core
                 for (int i = start; i < lines.Length; i++)
                 {
                     if (string.IsNullOrWhiteSpace(lines[i])) continue;
-                    try { list.Add(Ser.Deserialize<T>(lines[i])); } catch { }
+                    try { list.Add(Ser.Deserialize<T>(lines[i])); } catch (Exception ex) { AppLog.Write("warn", "silent", "Contracts.cs:112 " + ex.Message); }
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "Contracts.cs:115 " + ex.Message); }
             return list;
         }
 
@@ -343,16 +362,39 @@ namespace DeskBox.Core
     /// <summary>全局日志入口（写 data/deskbox.log + 结构化 logs.jsonl 由 Store 负责）。</summary>
     public static class AppLog
     {
+
+        // Consume a complete quoted value, including escapes, before looking for
+        // separators. A scheme and its credential must be masked together.
+        private const string Credential = @"(?:""(?:\\.|[^""\\])*""?|'(?:\\.|[^'\\])*'?|[^\s,;""'&}]+)";
+        private static readonly Regex SensitiveValue = new Regex(
+            @"((?:token|api[_-]?key|password|secret|authorization)[""']?\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?(" + Credential + ")",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex Authentication = new Regex(@"\b(Bearer|Basic)\s+" + Credential,
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public static string Redact(string message)
+        {
+            if (string.IsNullOrEmpty(message)) return message;
+            var safe = SensitiveValue.Replace(message, match =>
+            {
+                char first = match.Groups[2].Value[0];
+                string mask = first == '"' || first == '\'' ? first + "***" + first : "***";
+                return match.Groups[1].Value + mask;
+            });
+            safe = Authentication.Replace(safe, "$1 ***");
+            return Regex.Replace(safe, @"sk-[A-Za-z0-9_\-]{8,}", "sk-***");
+        }
+
         public static void Write(string level, string action, string message)
         {
             try
             {
                 System.IO.Directory.CreateDirectory(AppPaths.DataDir);
-                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + message +
+                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + Redact(message) +
                            Environment.NewLine;
                 System.IO.File.AppendAllText(System.IO.Path.Combine(AppPaths.DataDir, "deskbox.log"), line, new UTF8Encoding(false));
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine("AppLog failed: " + ex.GetType().Name); }
         }
     }
 }

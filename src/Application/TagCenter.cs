@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -378,7 +378,7 @@ namespace DeskBox.AppServices
                 bool recovered;
                 var ledger = store.Load(file, id, out recovered);
                 if (!recovered) throw new InvalidOperationException("主台账可读，无需恢复。");
-                if (File.Exists(file)) File.Copy(file, file + ".damaged-" + Guid.NewGuid().ToString("N"), false);
+                try { if (File.Exists(file)) File.Copy(file, file + ".damaged-" + Guid.NewGuid().ToString("N"), false); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
                 store.Save(file, ledger, token, false);
                 return true;
             });

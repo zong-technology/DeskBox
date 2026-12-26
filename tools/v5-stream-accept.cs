@@ -50,7 +50,7 @@ internal static class ActiveProjectStream
                             var late = Encoding.UTF8.GetBytes("data: {\"choices\":[{\"delta\":{\"content\":\"late prior reply\"}}]}\n\ndata: [DONE]\n\n");
                             stream.Write(late, 0, late.Length);
                         }
-                        catch (IOException) { }
+                        catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
                     }
                 });
                 try

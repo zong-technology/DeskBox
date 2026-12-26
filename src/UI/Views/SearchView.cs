@@ -172,7 +172,7 @@ namespace DeskBox.UI.Views
                 if (IsDisposed) return;
                 if (InvokeRequired) BeginInvoke(a); else a();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "SearchView.cs:175 " + ex.Message); }
         }
 
         private void Build()
@@ -401,7 +401,7 @@ namespace DeskBox.UI.Views
                 if (project != null) _last.Hits.RemoveAll(hit => !_current.Contains(hit.Entry));
                 Searched(_last);
             }
-            try { if (_history != null) _history.Record(new FileOpRecord { Id = "q" + DateTime.Now.Ticks, Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(), Op = "search", Source = q.Text, Ok = true, Detail = "命中 " + _last.TotalMatched }); } catch { }
+            try { if (_history != null) _history.Record(new FileOpRecord { Id = "q" + DateTime.Now.Ticks, Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(), Op = "search", Source = q.Text, Ok = true, Detail = "命中 " + _last.TotalMatched }); } catch (Exception ex) { AppLog.Write("warn", "silent", "SearchView.cs:404 " + ex.Message); }
         }
 
         public static string IconFor(FileEntry e)
@@ -494,7 +494,7 @@ namespace DeskBox.UI.Views
             if (running == null) return;
             try { running.Cancel(); }
             catch (ObjectDisposedException) { return; }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "SearchView.cs:497 " + ex.Message); }
             _btnKnowledge.Text = "正在取消…";
             _btnKnowledge.Enabled = false;
             _knowledgeHint.Text = "已请求停止本地解析，正在等待子进程退出。";
@@ -644,7 +644,7 @@ namespace DeskBox.UI.Views
                     if (!_project.SameScope(project) || !project.CanAccessPath(hit.Path) || !File.Exists(hit.Path))
                     { MessageBox.Show(dialog, "工程已切换或原文件已移动；请重新运行检索。", "来源不可用", MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
                     try { Process.Start("explorer.exe", "/select,\"" + hit.Path + "\""); }
-                    catch (Exception ex) { MessageBox.Show(dialog, "无法定位原文件：" + ex.Message, "定位失败", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                    catch (Exception ex) { MessageBox.Show(dialog, "无法定位原文件：" + global::DeskBox.AppLog.Redact(ex.Message), "定位失败", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                 };
                 openFolder.Click += delegate { locate(); };
                 rows.RowActivated += delegate { locate(); };

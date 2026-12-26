@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -140,7 +140,7 @@ namespace DeskBox.UI
                                             var results=await toolOperation;
                                             foreach(var result in results)conversation.Tool(result.Name,new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(result.Response));
                                             if(!toolCancellation.IsCancellationRequested && results.Count>0){await provider.CompleteToolsAsync(results,active.Token);thinking=true;dynamics.Information=tools.Information==null?0:1;}
-                                        } catch(OperationCanceledException) { }
+                                        } catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "HolographicCallView.cs " + ex.Message); }
                                         finally { toolOperation=null;toolCancellation.Dispose();toolCancellation=null; }
                                     }
                                     if(interruptRequested){

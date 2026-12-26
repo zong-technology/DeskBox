@@ -186,7 +186,7 @@ public static class DeskBoxInstallCapture {
                     SetWindowPos(window,new IntPtr(-1),0,0,0,0,0x0043);
                     SetForegroundWindow(window);
                     return;
-                } catch (InvalidOperationException) { }
+                } catch (InvalidOperationException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
             } while (DateTime.UtcNow < end);
             throw new InvalidOperationException("The installed workbench never reported the five imported fixture files. File dialog still visible: " + IsWindowVisible(dialog));
         } catch {

@@ -56,7 +56,7 @@ internal static class V5WorkReportAcceptance
             Console.WriteLine("V5 project work report: PASS " + passed + " / FAIL 1");
             return 1;
         }
-        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 
     private static void SeedTasks(Store store, ProjectContext a, ProjectContext b)

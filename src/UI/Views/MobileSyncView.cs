@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -117,7 +117,7 @@ namespace DeskBox.UI.Views
         }
         private static string Time(long ts){return ts<=0?"—":DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime.ToString("MM-dd HH:mm");}
         private static string Short(string s){return string.IsNullOrEmpty(s)?"—":s.Substring(0,Math.Min(12,s.Length));}
-        private void OnChanged(){try{if(InvokeRequired)BeginInvoke(new Action(RefreshData));else RefreshData();}catch{}}
+        private void OnChanged(){try{if(InvokeRequired)BeginInvoke(new Action(RefreshData));else RefreshData();}catch (Exception ex) { AppLog.Write("warn", "silent", "MobileSyncView.cs " + ex.Message); }}
         protected override void OnActivated(){RefreshData();}
         protected override void Dispose(bool disposing){if(disposing){_expiryTimer.Stop();_expiryTimer.Dispose();}if(_sync!=null)_sync.Changed-=OnChanged;if(_cloud!=null)_cloud.Changed-=OnChanged;base.Dispose(disposing);}
     }

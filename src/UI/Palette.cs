@@ -12,6 +12,15 @@ namespace DeskBox.UI
         /// <summary>是否浅色主题（用于半透明底板/描边的明暗选择）</summary>
         public bool IsLight { get; private set; }
 
+        internal bool IsCyber { get; private set; }
+        private bool DefaultAccent { get { return Accent.ToArgb() == Color.FromArgb(65, 217, 255).ToArgb(); } }
+        internal int ControlRadius { get { return IsCyber ? DesignTokens.RadiusMedium : 8; } }
+        internal Color GradientEnd
+        {
+            get { return IsCyber && DefaultAccent
+                ? Color.FromArgb(98, 158, 255) : Accent; }
+        }
+
         // Both approved workspaces keep navigation on a dark surface, even beside a silver document.
         internal Color RailSurface { get { return IsLight ? Color.FromArgb(30, 43, 70) : HeaderBg; } }
         internal Color RailText { get { return IsLight ? Color.FromArgb(244, 248, 255) : Text; } }
@@ -24,7 +33,7 @@ namespace DeskBox.UI
         {
             get
             {
-                return Accent.ToArgb() == Color.FromArgb(65, 217, 255).ToArgb()
+                return DefaultAccent
                     ? Color.FromArgb(184, 174, 255) : Accent;
             }
         }
@@ -39,17 +48,18 @@ namespace DeskBox.UI
             switch ((theme ?? "midnight").ToLowerInvariant())
             {
                 case "cyber":
-                    p.Bg = Color.FromArgb(16, 22, 41);
-                    p.Bg2 = Color.FromArgb(26, 35, 61);
-                    p.Panel = Color.FromArgb(26, 36, 62);
-                    p.PanelAlt = Color.FromArgb(38, 50, 83);
-                    p.Line = Color.FromArgb(65, 80, 117);
-                    p.Text = Color.FromArgb(240, 244, 255);
-                    p.TextDim = Color.FromArgb(182, 195, 222);
-                    p.TextFaint = Color.FromArgb(143, 158, 192);
-                    p.Hover = Color.FromArgb(56, 65, 115);
-                    p.CardBg = Color.FromArgb(30, 41, 70);
-                    p.HeaderBg = Color.FromArgb(18, 24, 44);
+                    p.IsCyber = true;
+                    p.Bg = Color.FromArgb(12, 15, 30);
+                    p.Bg2 = Color.FromArgb(23, 28, 54);
+                    p.Panel = Color.FromArgb(23, 28, 50);
+                    p.PanelAlt = Color.FromArgb(37, 44, 76);
+                    p.Line = Color.FromArgb(66, 77, 116);
+                    p.Text = Color.FromArgb(242, 244, 255);
+                    p.TextDim = Color.FromArgb(188, 198, 228);
+                    p.TextFaint = Color.FromArgb(155, 170, 205);
+                    p.Hover = Color.FromArgb(53, 62, 108);
+                    p.CardBg = Color.FromArgb(28, 34, 60);
+                    p.HeaderBg = Color.FromArgb(17, 21, 41);
                     p.Shadow = Color.FromArgb(130, 0, 5, 12);
                     break;
                 case "aurora":
@@ -113,7 +123,7 @@ namespace DeskBox.UI
                         Convert.ToInt32(s.Substring(0, 2), 16), Convert.ToInt32(s.Substring(2, 2), 16),
                         Convert.ToInt32(s.Substring(4, 2), 16));
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "Palette.cs:116 " + ex.Message); }
             return fallback;
         }
 

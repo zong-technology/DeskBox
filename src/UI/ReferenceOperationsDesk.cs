@@ -113,10 +113,10 @@ namespace DeskBox.UI
                 int incidents = _sync.Incidents.Count(item => item.Status != "closed" && (project == null || item.ProjectId == project.Id));
                 facts.SetRows(new List<ListRow> {
                     OperationFact("当前项目", project == null ? "未选择项目" : project.Name, "projects"),
-                    OperationFact("验证进度", ValidationProgress.Display(project), "projects"),
+                    OperationFact("验证进度", ValidationProgress.RecordedDisplay(project), "projects"),
                     OperationFact("待办任务", tasks == 0 ? "暂无待办" : tasks + " 项未完成", "tasks"),
                     OperationFact("现场事件", incidents == 0 ? "暂无未关闭事件" : incidents + " 项未关闭", "incidents"),
-                    OperationFact("私人云", _cloud.Connected ? "在线" : _cloud.LoggedIn ? "连接中" : "未连接", "mobile")
+                    OperationFact("私人云", CloudSyncSummary, "mobile")
                 });
             };
             AddMain(page, host);

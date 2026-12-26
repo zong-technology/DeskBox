@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -89,8 +89,8 @@ namespace DeskBox.Data
                 if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("故障案例复核台账不使用重解析路径。");
             }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            catch (FileNotFoundException ex) { AppLog.Write("warn", "silent", "FaultCaseReviewStore.cs " + ex.Message); }
+            catch (DirectoryNotFoundException ex) { AppLog.Write("warn", "silent", "FaultCaseReviewStore.cs " + ex.Message); }
         }
 
         internal static void Save(string path, Ledger data, CancellationToken token, bool keepPrevious)
@@ -106,7 +106,7 @@ namespace DeskBox.Data
         {
             if (!data.Recovered) throw new InvalidOperationException("此复核台账无需从上一版恢复。");
             token.ThrowIfCancellationRequested();
-            if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12));
+            try { if (File.Exists(path)) File.Copy(path, path + ".damaged-" + Guid.NewGuid().ToString("N").Substring(0, 12)); } catch (Exception ex) { AppLog.Write("warn", "data", "损坏文件保留失败: " + ex.Message); }
             Save(path, data, token, false);
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -80,9 +80,9 @@ namespace DeskBox.UI
             set
             {
                 if (ReferenceEquals(_thumbnails, value)) return;
-                if (_thumbnails != null) { try { _thumbnails.Ready -= OnThumbnailReady; } catch { } }
+                if (_thumbnails != null) { try { _thumbnails.Ready -= OnThumbnailReady; } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:83 " + ex.Message); } }
                 _thumbnails = value;
-                if (_thumbnails != null) { try { _thumbnails.Ready += OnThumbnailReady; } catch { } }
+                if (_thumbnails != null) { try { _thumbnails.Ready += OnThumbnailReady; } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:85 " + ex.Message); } }
                 Invalidate();
             }
         }
@@ -146,7 +146,7 @@ namespace DeskBox.UI
                     }
                     _thumbnails.Prune(_items.Select(x => x.Path));
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:149 " + ex.Message); }
             }
             Invalidate();
         }
@@ -181,7 +181,7 @@ namespace DeskBox.UI
 
         public void InvalidateIcons()
         {
-            foreach (var i in _iconCache.Values) { try { i.Dispose(); } catch { } }
+            foreach (var i in _iconCache.Values) { try { i.Dispose(); } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:184 " + ex.Message); } }
             _iconCache.Clear();
         }
 
@@ -475,7 +475,7 @@ namespace DeskBox.UI
                 {
                     int ix = r.X + (r.Width - size) / 2;
                     int iy = r.Y + 10;
-                    try { g.DrawIcon(icon, new Rectangle(ix, iy, size, size)); } catch { }
+                    try { g.DrawIcon(icon, new Rectangle(ix, iy, size, size)); } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:478 " + ex.Message); }
                 }
                 else
                 {
@@ -517,7 +517,7 @@ namespace DeskBox.UI
             else if (_hoverId == it.Id) Palette.FillRounded(g, Palette.Hover, r, 8);
 
             var icon = GetIcon(it);
-            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 8, r.Y + 8, 24, 24)); } catch { } }
+            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 8, r.Y + 8, 24, 24)); } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:520 " + ex.Message); } }
             using (var f = new Font("Microsoft YaHei UI", 9.5F))
             using (var fs = new Font("Microsoft YaHei UI", 8.5F))
             {
@@ -535,7 +535,7 @@ namespace DeskBox.UI
             if (_selection.Contains(it.Id)) Palette.FillRounded(g, Color.FromArgb(46, Palette.Accent), r, 6);
             else if (_hoverId == it.Id) Palette.FillRounded(g, Palette.Hover, r, 6);
             var icon = GetIcon(it);
-            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 6, r.Y + 5, 16, 16)); } catch { } }
+            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 6, r.Y + 5, 16, 16)); } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:538 " + ex.Message); } }
             using (var f = new Font("Microsoft YaHei UI", 9F))
             using (var fs = new Font("Microsoft YaHei UI", 8F))
             {
@@ -567,7 +567,7 @@ namespace DeskBox.UI
             if (_selection.Contains(it.Id)) Palette.FillRounded(g, Color.FromArgb(46, Palette.Accent), r, 5);
             else if (_hoverId == it.Id) Palette.FillRounded(g, Palette.Hover, r, 5);
             var icon = GetIcon(it);
-            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 7, r.Y + 6, 20, 20)); } catch { } }
+            if (icon != null) { try { g.DrawIcon(icon, new Rectangle(r.X + 7, r.Y + 6, 20, 20)); } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:570 " + ex.Message); } }
             int nameW = Math.Max(260, r.Width * 34 / 100);
             string type = it.Kind == "dir" ? "文件夹" : string.IsNullOrEmpty(it.Ext) ? "文件" : it.Ext.TrimStart('.').ToUpperInvariant();
             using (var f = new Font("Microsoft YaHei UI", 8.7F))
@@ -597,7 +597,7 @@ namespace DeskBox.UI
             if (icon != null)
             {
                 int size = Math.Min(48, Math.Min(dest.Width, dest.Height));
-                try { g.DrawIcon(icon, new Rectangle(dest.X + (dest.Width - size) / 2, dest.Y + (dest.Height - size) / 2, size, size)); return; } catch { }
+                try { g.DrawIcon(icon, new Rectangle(dest.X + (dest.Width - size) / 2, dest.Y + (dest.Height - size) / 2, size, size)); return; } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:600 " + ex.Message); }
             }
             Palette.FillRounded(g, Palette.PanelAlt, dest, 8);
         }
@@ -606,7 +606,7 @@ namespace DeskBox.UI
         {
             if (_thumbnails == null || _thumbnails.IsDisposed) return;
             try { _thumbnails.Request(it.Path, size, it.Kind == "dir", it.Mtime); }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:609 " + ex.Message); }
         }
 
         /// <summary>后台线程回调：就绪后安全地触发 UI 刷新（窗体已释放时静默忽略）。</summary>
@@ -621,16 +621,16 @@ namespace DeskBox.UI
                     Invalidate();
                 }));
             }
-            catch (ObjectDisposedException) { }
-            catch (InvalidOperationException) { }
-            catch { }
+            catch (ObjectDisposedException ex) { AppLog.Write("warn", "silent", "IconBoard.cs " + ex.Message); }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "IconBoard.cs " + ex.Message); }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:626 " + ex.Message); }
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
-                if (_thumbnails != null) { try { _thumbnails.Ready -= OnThumbnailReady; } catch { } _thumbnails = null; }
+                if (_thumbnails != null) { try { _thumbnails.Ready -= OnThumbnailReady; } catch (Exception ex) { AppLog.Write("warn", "silent", "IconBoard.cs:633 " + ex.Message); } _thumbnails = null; }
                 InvalidateIcons();
             }
             base.Dispose(disposing);

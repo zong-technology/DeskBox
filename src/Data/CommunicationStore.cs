@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -25,7 +25,7 @@ namespace DeskBox.Data
             {
                 token.ThrowIfCancellationRequested();
                 try { if (WaitHandle.WaitAny(new WaitHandle[] { gate, token.WaitHandle }) != 0) token.ThrowIfCancellationRequested(); }
-                catch (AbandonedMutexException) { }
+                catch (AbandonedMutexException ex) { AppLog.Write("warn", "silent", "CommunicationStore.cs " + ex.Message); }
                 try { token.ThrowIfCancellationRequested(); return action(path); }
                 finally { gate.ReleaseMutex(); }
             }

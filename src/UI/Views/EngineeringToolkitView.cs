@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -230,7 +230,7 @@ namespace DeskBox.UI.Views
             {
                 string text;
                 try { text = work(); } catch (Exception ex) { text = "诊断失败：" + ex.Message; }
-                try { if (!IsDisposed) BeginInvoke(new Action(delegate { output.Text = text; Store.Log("info", "network", text.Replace("\r\n", " · ")); })); } catch { }
+                try { if (!IsDisposed) BeginInvoke(new Action(delegate { output.Text = text; Store.Log("info", "network", text.Replace("\r\n", " · ")); })); } catch (Exception ex) { AppLog.Write("warn", "silent", "EngineeringToolkitView.cs:233 " + ex.Message); }
             });
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -97,7 +97,7 @@ namespace DeskBox.UI.Views
                     attachmentPhoto.Image = preview;
                     FitAttachments();
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "IncidentsView.Media.cs " + ex.Message); }
                 catch (Exception)
                 {
                     if (currentPreview != request || IsDisposed) return;

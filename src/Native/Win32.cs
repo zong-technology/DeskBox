@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -282,7 +282,7 @@ namespace DeskBox.Native
                     @"Microsoft\Windows\Themes\TranscodedWallpaper");
                 if (System.IO.File.Exists(t)) return t;
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "Win32.cs:285 " + ex.Message); }
             return null;
         }
     }

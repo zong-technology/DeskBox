@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -34,7 +34,7 @@ namespace DeskBox.Ai
                 finally {if(File.Exists(temporary))File.Delete(temporary);}
                 previous=_lifetime;_lifetime=new CancellationTokenSource();_mode=mode;
             }
-            try {previous.Cancel();} catch(AggregateException) { } // Every registered request is notified even if a disposed transport throws.
+            try {previous.Cancel();} catch (AggregateException ex) { AppLog.Write("warn", "silent", "AiEnvironment.cs " + ex.Message); } // Every registered request is notified even if a disposed transport throws.
             var changed=Changed;if(changed!=null)changed();
         }
         public static bool Loopback(Uri uri)

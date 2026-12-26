@@ -435,7 +435,7 @@ namespace DeskBox.Fs
             {
                 if (_store != null) _store.Log("error", "library", message);
             }
-            catch { }
+            catch (Exception logError) { AppLog.Write("warn", "silent", "FileLibrary.cs:438 " + logError.Message); }
         }
 
         private static string CleanPath(string path)

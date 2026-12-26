@@ -90,13 +90,18 @@ namespace DeskBox.Ai
         {
             bool same = _project == null ? project == null : _project.SameScope(project);
             _project = project;
-            if (same) return;
+            if (same && HasCurrentSession()) return;
             Cancel();
             ClearPendingFiles();
             AllowedFiles.Clear();
             AllowedRoots.Clear();
             Status = "";
             SelectProjectSession();
+        }
+
+        private bool HasCurrentSession()
+        {
+            lock (_lock) return _current != null && (_current.ProjectId ?? "") == ProjectId && _sessions.Contains(_current);
         }
 
         private void SelectProjectSession()
@@ -106,10 +111,19 @@ namespace DeskBox.Ai
             else Raise();
         }
 
+        internal const string AttachmentProjectRequired = "请先绑定项目，再选择并发送附件。";
+
+        private bool RequireAttachmentProject()
+        {
+            if (_project != null) return true;
+            SetStatusSafe(AttachmentProjectRequired);
+            return false;
+        }
+
         public bool AttachPath(string path)
         {
-            if (Busy || _current == null || string.IsNullOrWhiteSpace(path)) return false;
-            if (_project != null && !_project.CanAccessPath(path)) return false;
+            if (Busy || !HasCurrentSession() || string.IsNullOrWhiteSpace(path)) return false;
+            if (!RequireAttachmentProject() || !_project.CanAccessPath(path)) return false;
             bool directory = Directory.Exists(path);
             var paths = directory ? AllowedRoots : AllowedFiles;
             if (!directory && (PendingFiles.Length >= 8 || !File.Exists(path))) return false;
@@ -203,7 +217,8 @@ namespace DeskBox.Ai
             if(Busy)throw new InvalidOperationException("请先停止当前对话，再切换 AI 环境。");
             if(environment==AiEnvironment.Mode)return;
             Save();environment=AiEnvironment.Mode;ClearPendingFiles();AllowedFiles.Clear();AllowedRoots.Clear();
-            lock(_lock)_sessions.Clear();Load();SelectProjectSession();
+            lock (_lock) _sessions.Clear();
+            Load();
         }
 
         public ChatService(Store store, ProviderStore providers)
@@ -213,8 +228,6 @@ namespace DeskBox.Ai
             taskStore = new AgentTaskStore();
             runtime = new AgentRuntime(taskStore);
             Load();
-            if (_sessions.Count == 0) NewSession();
-            else { _current = _sessions.OrderByDescending(s => s.UpdatedAt).First(); }
         }
 
         public void SetProviders(ProviderStore providers) { _providers = providers; }
@@ -347,15 +360,25 @@ namespace DeskBox.Ai
 
         // ---------- 发送 / 流式 ----------
 
+        private bool CanStartTurn()
+        {
+            if (Busy || !HasCurrentSession()) return false;
+            var session = _current;
+            RefreshPermissions();
+            // Permission callbacks may switch the active session. Check before consuming the draft.
+            return !Busy && session == _current && HasCurrentSession();
+        }
+
         public void Send(string text) { Send(text, AgentIntent.Automatic, false); }
 
         public bool Send(string text, AgentIntent intent, bool analyzeAttachments = false)
         {
-            if (_current == null || Busy) return false;
+            if (!CanStartTurn()) return false;
             string input = (text ?? "").Trim();
-            bool localCommand = input.StartsWith("工具 ", StringComparison.Ordinal) || AgentRuntime.IsFileNameSearch(input);
+            bool localCommand = AgentRuntime.IsExplicitLocalCommand(input);
             var attachments = !localCommand && (intent == AgentIntent.Analysis || intent == AgentIntent.Automatic)
                 ? PendingFiles : new string[0];
+            if ((attachments.Length > 0 || analyzeAttachments) && !RequireAttachmentProject()) return false;
             if (input.Length == 0 && attachments.Length == 0) return false;
             if (input.Length == 0) input = "读取所选附件";
 
@@ -370,17 +393,16 @@ namespace DeskBox.Ai
             _current.Messages.Add(userMsg);
             _current.Touch();
             Save();
-            Raise();
-
             RunCompletion(userMsg, attachments);
             return true;
         }
 
         public void Regenerate()
         {
-            if (_current == null || Busy) return;
+            if (!CanStartTurn()) return;
             var input = _current.Messages.LastOrDefault(m => m.Role == "user");
             if (input == null) return;
+            if (input.AttachmentCount > 0 && !RequireAttachmentProject()) return;
             var attachments = input.AttachmentCount == 0 ? new string[0] : PendingFiles;
             if (input.AttachmentCount != 0 && attachments.Length == 0)
             {
@@ -391,7 +413,6 @@ namespace DeskBox.Ai
             var lastAssistant = _current.Messages.LastOrDefault(m => m.Role == "assistant");
             if (lastAssistant != null) _current.Messages.Remove(lastAssistant);
             Save();
-            Raise();
             RunCompletion(input, attachments);
         }
 
@@ -469,6 +490,7 @@ namespace DeskBox.Ai
                 SetStatusSafe("文件授权已更新 · " + (enabled ? roots.Count + " 个目录" : "访问已关闭"));
             }
             _savedRoots = roots.ToList(); _lastFileAccess = enabled; _permissionsLoaded = true;
+            if (changed) Raise();
         }
         private static bool Under(string path, string root) { return ProjectContext.Under(path, root); }
 
@@ -476,7 +498,7 @@ namespace DeskBox.Ai
         {
             RefreshPermissions();
             var roots = _savedRoots.Concat(AllowedRoots ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase);
-            if (project == null) return roots.ToList();
+            if (project == null) return new List<string>(); // 未绑定默认拒绝文件根
             return roots.Select(root => Under(project.Root, root) ? project.Root : root)
                 .Where(project.CanAccessPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
@@ -510,7 +532,6 @@ namespace DeskBox.Ai
 
         private void RunCompletion(ChatMessage source, string[] attachments)
         {
-            RefreshPermissions();
             var session = _current;
             var project = _project;
             var requestCts = new CancellationTokenSource();
@@ -636,6 +657,7 @@ namespace DeskBox.Ai
             var ctx = new ToolContext
             {
                 Store = _store, Project = project, Cancellation = token, FileAccessEnabled = FileAccessEnabled,
+                RequireProjectForFiles = true,
                 Ai = AiService.Instance, Workflows = Workflows, Projects = Projects, Sync = Sync, Cloud = Cloud,
                 Files = Files, Navigate = Navigate, TiaRead = TiaRead == null ? (Func<string, string>)null : name => TiaRead(project, name), RefreshApp = RefreshApp, UiInvoke = UiInvoke,
                 Confirm = text => true // AgentRuntime already requested approval for protected tools.
@@ -644,7 +666,7 @@ namespace DeskBox.Ai
             {
                 token.ThrowIfCancellationRequested();
                 ctx.AllowedRoots = EffectiveRoots(project);
-                ctx.AllowedFiles = AllowedFiles.Where(path => project == null || project.CanAccessPath(path)).ToList();
+                ctx.AllowedFiles = project == null ? new List<string>() : AllowedFiles.Where(project.CanAccessPath).ToList();
                 token.ThrowIfCancellationRequested();
             };
             ctx.RefreshAuthorization();
@@ -664,7 +686,7 @@ namespace DeskBox.Ai
             return (result.McpOutcomeUnknown == true ? "⚠ " : result.Ok ? "✅ " : "❌ ") + text;
         }
 
-        private void SetStatusSafe(string s) { try { SetStatus(s); } catch { } }
+        private void SetStatusSafe(string s) { try { SetStatus(s); } catch (Exception ex) { AppLog.Write("warn", "silent", "ChatService.cs:667 " + ex.Message); } }
 
         internal AiProvider ResolveProvider(ChatSession session)
         {
@@ -685,8 +707,10 @@ namespace DeskBox.Ai
 
         private List<AiMessage> BuildContext(ChatSession session, ProjectContext project, AgentIntent intent)
         {
+            if (session == null || (session.ProjectId ?? "") != (project == null ? "" : project.Id))
+                throw new InvalidOperationException("会话与项目范围不一致，请重新选择会话。");
             var allowedRoots = EffectiveRoots(project);
-            var allowedFiles = AllowedFiles.Where(path => project == null || project.CanAccessPath(path)).ToArray();
+            var allowedFiles = project == null ? new string[0] : AllowedFiles.Where(project.CanAccessPath).ToArray();
             var list = new List<AiMessage>();
             var sys = "你是 DeskBox 的桌面助手 AI&SI，也是制药设备行业的自动化与计算机化系统工程助手。回答简洁、准确、可执行。"
                     + "用户主要从事自动化、DCS、Siemens PLC、系统工程和制药设备验证。"
@@ -715,7 +739,11 @@ namespace DeskBox.Ai
             sys += "\r\n你已连接DeskBox真实应用数据。查询任务先用task.list，项目用project.list，现场事件用incident.list，应用状态用app.context；不要未经调用就声称无法获取软件数据。修改前先读取当前ID和版本校验值，使用对应工具并报告真实执行结果。不要把文件权限开关与软件内部任务/项目读取混为一谈。";
             sys += "\r\n授权以本轮系统消息为准；历史对话中的旧授权状态不代表当前权限。可调用工具验证当前授权，不要未经工具就声称权限未更新。";
             if (allowedFiles.Length > 0) sys += "\r\n用户本次明确选择可读取的文件（不授权其同目录其他文件）：\r\n" + string.Join("\r\n", allowedFiles);
-            if (FileAccessEnabled != null && !FileAccessEnabled())
+            if (project == null)
+            {
+                sys += "\r\n当前未绑定项目，文件工具无法读取资料。" + AttachmentProjectRequired;
+            }
+            else if (FileAccessEnabled != null && !FileAccessEnabled())
             {
                 sys += "\r\n当前 AI 文件访问开关已关闭，所有文件工具都会拒绝访问。请按最新权限说明回答，不要依据旧对话里的授权信息。";
             }
@@ -820,6 +848,7 @@ namespace DeskBox.Ai
                 }
             }
             catch (Exception ex) { AppLog.Write("warn", "ai", "读取对话失败: " + ex.Message); }
+            SelectProjectSession();
         }
     }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -247,8 +247,8 @@ namespace DeskBox.Data
                 if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("工作流回执不使用重解析路径。");
             }
-            catch (FileNotFoundException) { }
-            catch (DirectoryNotFoundException) { }
+            catch (FileNotFoundException ex) { AppLog.Write("warn", "silent", "ProjectWorkflowRunStore.cs " + ex.Message); }
+            catch (DirectoryNotFoundException ex) { AppLog.Write("warn", "silent", "ProjectWorkflowRunStore.cs " + ex.Message); }
         }
     }
 }

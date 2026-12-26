@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
@@ -53,7 +53,7 @@ namespace DeskBox.UI.Views
                     }
                     store.SaveValidation(project.Id, values, start.Text.Trim(), end.Text.Trim(), notes.Text, root.Text.Trim()); DialogResult = DialogResult.OK; Close();
                 }
-                catch (Exception ex) { MessageBox.Show(this, ex.Message, "无法保存", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+                catch (Exception ex) { MessageBox.Show(this, global::DeskBox.AppLog.Redact(ex.Message), "无法保存", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             };
             Controls.Add(split); Controls.Add(fields); Controls.Add(footer); CancelButton = cancel;
         }

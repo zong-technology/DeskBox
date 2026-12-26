@@ -305,7 +305,7 @@ public static class TiaEngineerAcceptance
 #endif
             Console.WriteLine("PASS " + passed + " DeskBox TIA checks. Synthetic inputs; no TIA Portal or PLC connection used.");
         }
-        finally { try { Directory.Delete(temp, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(temp, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 #if NETFRAMEWORK || TIA_WINFORMS
     private static void TestV20SessionOwnership(string folder)

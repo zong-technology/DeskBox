@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Runtime.InteropServices;
 
 namespace DeskBox.Native
@@ -37,7 +37,7 @@ namespace DeskBox.Native
                             // Mark the Windows key as used so releasing it does not open Start over DeskBox.
                             var input=new[]{new Input{type=1,payload=new InputPayload{keyboard=new KeyboardInput{vk=0x11}}},new Input{type=1,payload=new InputPayload{keyboard=new KeyboardInput{vk=0x11,flags=2}}}};
                             SendInput((uint)input.Length,input,Marshal.SizeOf(typeof(Input)));
-                            try{_trigger();}catch{}
+                            try{_trigger();}catch (Exception ex) { AppLog.Write("warn", "silent", "WinFShortcut.cs " + ex.Message); }
                         }
                         if(action!=0)return new IntPtr(1);
                     }

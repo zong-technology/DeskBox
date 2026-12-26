@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -81,7 +81,7 @@ namespace DeskBox.UI
             if (openedProject == ProjectId && openedEnvironment == AiEnvironment.Mode) return;
             if (!IsHandleCreated || IsDisposed) return;
             try { BeginInvoke(new Action(Close)); }
-            catch (InvalidOperationException) { }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "AgentTasksForm.cs " + ex.Message); }
         }
 
         private bool IsStopping(AgentTask item)
@@ -94,7 +94,7 @@ namespace DeskBox.UI
             if (!IsHandleCreated || IsDisposed) return;
             if (!InvokeRequired) { UpdateCurrentRun(); return; }
             try { BeginInvoke(new Action(UpdateCurrentRun)); }
-            catch (InvalidOperationException) { }
+            catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "AgentTasksForm.cs " + ex.Message); }
         }
 
         private void UpdateCurrentRun()

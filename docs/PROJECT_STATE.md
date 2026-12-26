@@ -2,6 +2,26 @@
 
 ## 开始开发前
 
+2026-12-26 候选 B 收尾，基线为 Recovery `900076410c65c41a239c45f76cb0d4f81a5c2d2a`。核对经典与工程工作区路由后删除旧项目舱，保留[项目中心入口与返回路径](UI-HANDOFF/USER-FLOWS.md#从经典模式进入项目中心)。删除后全量 240 个 C# 源文件，Mono mcs 和 Roslyn 均退出 0，隔离服务 6 组共 309 项通过。两份受影响的 UI 验收程序编译通过，Windows 原生交互及 DPI 待验。未提交、推送、合并或打包。
+
+2026-12-26 候选 B 在 Recovery `900076410c65c41a239c45f76cb0d4f81a5c2d2a` 上完成 L4 工作区修复。241 个源码文件按 C# 5 全量交叉编译，Mono mcs 与 Roslyn 均退出 0。隔离服务 6 组共 309 项通过，覆盖双进程写入、旧项目兼容、全局会话、未绑定附件及日志脱敏。未提交、未推送、未打包。Windows 原生交互和 DPI 待测。[修复与测试记录](../CODEX-FIX-B.md)
+
+2026-12-26 顶栏与主导航批次沿用 Recovery `900076410c65c41a239c45f76cb0d4f81a5c2d2a` 上的未提交工作区。修复列表重排后项目误选及首次进入设置时的滚动异常。Linux Mono 交叉编译通过，17 个警告。Xvfb 控件 106 项、NOVA 60 项、工程上下文及项目工作流与报告 135 项通过。六组项目中心截图差异限于顶栏和左栏。Windows 原生输入及 DPI 矩阵待测，未打包。[日志、对照图及范围](recovery-evidence/shell/README.md)
+
+2026-12-26 在 `agent/codex/p0-d2-batch1` 工作区完成 NOVA 面板、任务回执和状态卡核对。基线与远端 Recovery 均为 `900076410c65c41a239c45f76cb0d4f81a5c2d2a`，包含工作区原有未提交修改。Linux Mono 交叉编译通过，17 个警告。隔离服务测试通过 243 项，Xvfb 控件检查通过 60 项。未运行原生 Windows、真实 DPI 矩阵或生产服务，未打包。[验收与截图](recovery-evidence/nova/README.md)
+
+项目中心（基于 `900076410c65c41a239c45f76cb0d4f81a5c2d2a` 的未提交工作区）修复首屏漏行、展开详情时滚动条异常、按钮文字未刷新和浅色风险提示。Linux Mono 6.8 使用 .NET Framework 4.8 引用程序集编译通过（17 个警告）。隔离合成资料运行 `v5-context-accept` 无参数 80 项、`v5-project-workflow-accept` 25 项、`v5-work-report-accept` 30 项均通过。Xvfb 临时副本以 96 DPI 替代 Mono 缺少的 DeviceDpi，按键直接调用控件事件，29 项通过，含 Cyber、Daylight 三档窗口（1024×768、1280×800、1600×900）及经典列表检查。日志与截图在本机 `dist/ui-qa-project-center/`。未运行原生 Windows 操作及缩放矩阵，未打包。[操作与边界](UI-HANDOFF/USER-FLOWS.md#项目中心筛选与归档)
+
+基于 900076410c65c41a239c45f76cb0d4f81a5c2d2a 的未提交工作区更新 Cyber 主题。Linux Mono 使用 .NET Framework 4.8 引用程序集交叉编译通过（17 个警告）。临时 Xvfb 控件测试通过四主题卡片、选中导航绘制及回切 Cyber，自定义强调色保持，Cyber 卡片四种文字色最低对比度 6.72∶1。git diff --check 通过。未打包，原生 Windows 各窗口及 DPI 档位、项目选择和 NOVA AI 交互未验收。
+
+基于 900076410c65c41a239c45f76cb0d4f81a5c2d2a 的未提交工作区，Linux Mono 6.8.0.105 使用 .NET Framework 4.8 引用程序集编译，隔离合成数据运行 `v5-context-accept.exe`（无参数）。初测 15 项通过后 PLC 草稿读取失败。处理 JSON 字符串外围空白后，41 项通过后发现 Mono 回写时间戳损失 8 个 tick。测试改用可精确恢复的初始时间，保留严格相等检查，新增草稿内部空白用例。连续 4 次均为 `V5 context: PASS 72 / FAIL 0`，退出码 0。未运行原生 Windows UI 和 DPI 验收。
+
+P0-D2 第 4 步（9000764 工作区）已补齐旧工程 ID。Linux Mono 4.8 引用程序集编译通过，隔离迁移 7 项通过，另测 16 个并发加载只生成一份回滚副本。v5-context-accept 通过 15 项后在 PLC 草稿读取失败，原始 9000764 同处失败（通过 5 项）。git diff --check 通过，未运行原生 Windows。
+
+P0-D2 第 3 步（9000764 工作区）已检查创建、当前项目保存与广播顺序，git diff --check 通过。已补充 v5-context-accept 用例，Linux 缺少 C# 编译器，待 Windows 运行与重启复测。
+
+新建项目修复（基于 9000764 的工作区）已通过目录比较、重入和同步状态的源码检查及 `git diff --check`。Linux 环境缺少 C# 编译器，待 Windows 编译与交互验证。
+
 先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [R3.1 基线](#recovery-r31)
 
 | 项目 | 已核实状态 |

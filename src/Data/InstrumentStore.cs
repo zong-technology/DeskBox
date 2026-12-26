@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -39,7 +39,7 @@ namespace DeskBox.Data
             {
                 token.ThrowIfCancellationRequested();
                 try { if (WaitHandle.WaitAny(new WaitHandle[] { mutex, token.WaitHandle }) != 0) token.ThrowIfCancellationRequested(); }
-                catch (AbandonedMutexException) { }
+                catch (AbandonedMutexException ex) { AppLog.Write("warn", "silent", "InstrumentStore.cs " + ex.Message); }
                 try { token.ThrowIfCancellationRequested(); return action(path); }
                 finally { mutex.ReleaseMutex(); }
             }

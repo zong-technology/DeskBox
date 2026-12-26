@@ -123,7 +123,7 @@ namespace DeskBox.UI.Views
                 t.Tick += delegate { t.Stop(); t.Dispose(); _toast.Visible = false; };
                 t.Start();
             }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "SettingsCenterView.cs:126 " + ex.Message); }
         }
 
         private void Switch(int index)
@@ -996,10 +996,10 @@ namespace DeskBox.UI.Views
                             if (ts < cutoff) { keep = false; removed++; }
                         }
                     }
-                    catch { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "SettingsCenterView.cs:999 " + ex.Message); }
                     if (keep) kept.Add(line);
                 }
-                File.WriteAllLines(file, kept.ToArray());
+                Json.SaveTextAtomic(file, string.Join("\r\n", kept) + (kept.Count > 0 ? "\r\n" : ""));
                 _store.Log("info", "settings", "清理日志：移除 " + removed + " 条，保留 " + kept.Count + " 条");
                 Toast("已清理 " + removed + " 条日志");
             }
@@ -1029,6 +1029,7 @@ namespace DeskBox.UI.Views
                     "DeskBox 备份", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Toast("备份完成");
             }
+            catch (Exception ex) { _store.Log("error", "backup", "备份失败：" + ex.Message); Toast("备份失败：" + ex.Message, false); }
             finally { _backupWork = false; }
         }
 
@@ -1060,6 +1061,7 @@ namespace DeskBox.UI.Views
                 MessageBox.Show(this, "恢复已安排。请从托盘退出 DeskBox 后重新启动。\n\n下次启动会先创建恢复前安全快照，再应用所选备份。", "DeskBox 恢复", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 Toast("已安排恢复");
             }
+            catch (Exception ex) { _store.Log("error", "backup", "恢复安排失败：" + ex.Message); Toast("恢复失败：" + ex.Message, false); }
             finally { _backupWork = false; }
         }
 

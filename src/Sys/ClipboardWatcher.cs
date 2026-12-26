@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.IO;
@@ -104,7 +104,7 @@ namespace DeskBox.Sys
                 {
                     int err = Marshal.GetLastWin32Error();
                     DeskBox.Core.AppLog.Write("warn", "clipboard", "AddClipboardFormatListener 失败: " + err);
-                    try { w.DestroyHandle(); } catch { }
+                    try { w.DestroyHandle(); } catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:107 " + ex.Message); }
                     return;
                 }
 
@@ -159,7 +159,7 @@ namespace DeskBox.Sys
                 if (timer != null)
                 {
                     try { timer.Stop(); }
-                    catch { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:162 " + ex.Message); }
                 }
             }
         }
@@ -196,7 +196,7 @@ namespace DeskBox.Sys
             if (timer != null)
             {
                 try { timer.Stop(); }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:199 " + ex.Message); }
             }
             if (!_running || _paused)
             {
@@ -454,7 +454,7 @@ namespace DeskBox.Sys
         {
             string dir = null;
             try { if (_store != null) dir = Store.DataDir; }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:457 " + ex.Message); }
             if (string.IsNullOrEmpty(dir)) dir = AppPaths.DataDir;
             return Path.Combine(dir, "clipboard.json");
         }
@@ -504,7 +504,7 @@ namespace DeskBox.Sys
         {
             uint seq = 0;
             try { seq = GetClipboardSequenceNumber(); }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:507 " + ex.Message); }
             _suppressSeq = seq;
             _hasSuppress = seq != 0;
         }
@@ -515,7 +515,7 @@ namespace DeskBox.Sys
             if (!_hasSuppress) return false;
             uint seq = 0;
             try { seq = GetClipboardSequenceNumber(); }
-            catch { }
+            catch (Exception ex) { AppLog.Write("warn", "silent", "ClipboardWatcher.cs:518 " + ex.Message); }
             if (seq != 0 && seq == _suppressSeq) return true;
             _hasSuppress = false;
             return false;

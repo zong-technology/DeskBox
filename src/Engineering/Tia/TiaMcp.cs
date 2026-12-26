@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -112,13 +112,13 @@ namespace DeskBox.Engineering.Tia
                 {
                     if (!process.HasExited)
                     {
-                        try { process.Kill(); } catch (InvalidOperationException) { }
+                        try { process.Kill(); } catch (InvalidOperationException ex) { AppLog.Write("warn", "silent", "TiaMcp.cs " + ex.Message); }
                     }
                 }
             }
             catch (Exception e)
             {
-                status = e.GetType().Name + " · " + e.Message;
+                status = e.GetType().Name + " · " + global::DeskBox.AppLog.Redact(e.Message);
                 throw;
             }
             finally

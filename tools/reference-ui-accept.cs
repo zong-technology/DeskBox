@@ -36,7 +36,7 @@ public class ReferenceUiAccept
         using(var sync=new LocalSyncCoordinator(store,projects))using(var cloud=new CloudSyncAgent(sync))
         {
             sync.SaveIncident(new IncidentDto{Id="INC1",ProjectId=projects.Items[0].Id,Equipment="PT-101",Description="压力反馈偏移，联锁需复核",Severity="S1",Status="investigating",Owner="测试工程师",Cause="校准偏差"},0);cloud.SetAccountUrl("https://deskbox-sync.arthur98.workers.dev");
-            Func<string,UserControl> legacy=id=>{switch(id){case "ai":var view=new ChatView(store);view.SetServices(chat,providers);return view;case "automation":return new AutomationView(store,workflows);case "search":return new SearchView(store,index,library,new FileHistory(store));case "history":return new RecordsView(store);case "desktop":var desktop=new UserControl();var board=new IconBoard(store){Dock=DockStyle.Fill};board.SetData(Directory.GetFiles(projects.Current.Root).Select(path=>new DesktopItem{Id=path,Path=path,Name=Path.GetFileName(path),Ext=Path.GetExtension(path)}).ToList());desktop.Controls.Add(board);return desktop;case "tasks":return new TasksView(store);case "incidents":return new IncidentsView(store,sync,projects);case "weather":return new WeatherView(store);case "engineering":return new EngineeringToolkitView(store);case "mobile":return new MobileSyncView(store,sync,cloud);case "projects":return new WorkspaceView(store,projects);default:return new UserControl();}};
+            Func<string,UserControl> legacy=id=>{switch(id){case "ai":var view=new ChatView(store);view.SetServices(chat,providers);return view;case "automation":return new AutomationView(store,workflows);case "search":return new SearchView(store,index,library,new FileHistory(store));case "history":return new RecordsView(store);case "desktop":var desktop=new UserControl();var board=new IconBoard(store){Dock=DockStyle.Fill};board.SetData(Directory.GetFiles(projects.Current.Root).Select(path=>new DesktopItem{Id=path,Path=path,Name=Path.GetFileName(path),Ext=Path.GetExtension(path)}).ToList());desktop.Controls.Add(board);return desktop;case "tasks":return new TasksView(store);case "incidents":return new IncidentsView(store,sync,projects);case "weather":return new WeatherView(store);case "engineering":return new EngineeringToolkitView(store);case "mobile":return new MobileSyncView(store,sync,cloud);default:return new UserControl();}};
             using(var host=new Form{ClientSize=new Size(1920,1080),StartPosition=FormStartPosition.Manual,Location=new Point(0,0)})using(var workspace=new ReferenceWorkspace(store,projects,sync,cloud,chat,providers,workflows,library,legacy))
             {
                 host.Controls.Add(workspace);host.Show();Pump(200);var folder=Path.Combine(Environment.CurrentDirectory,"shots","ui-062-review");Directory.CreateDirectory(folder);
@@ -49,8 +49,19 @@ public class ReferenceUiAccept
                     }
                     contact.Save(Path.Combine(folder,"all-12-pages.png"));
                 }
-                host.ClientSize=new Size(1280,800);workspace.Navigate("projects");Pump(200);Check("1280宽度保持内容区域",workspace.Width==1280&&workspace.Height==800);
-                var projectQuery=Inputs(workspace).First(i=>i.Visible&&i.Placeholder.StartsWith("搜索项目"));projectQuery.Text="SH-2026-02";Pump(80);Check("项目卡片按真实编号筛选",Buttons(workspace).Count(b=>b.Visible&&b.Text=="查看项目")==1);projectQuery.Text="";
+                host.ClientSize=new Size(1280,800);
+                workspace.Navigate("home");
+                workspace.ShowLegacy("projects", view => { throw new InvalidOperationException("项目中心不应创建旧窗口"); });
+                Pump(200);
+                var projectQuery = Find(workspace, "portfolio-search") as DarkInput;
+                var projectList = Find(workspace, "portfolio-list") as DarkList;
+                Check("旧入口跳转到项目中心", workspace.CurrentPage == "projects" && projectQuery != null && projectList != null);
+                Check("1280宽度保持内容区域",workspace.Width==1280&&workspace.Height==800);
+                projectQuery.Text = "SH-2026-02";
+                Pump(80);
+                Check("项目卡片按真实编号筛选", projectList.RowCount == 1 && projectList.SelectedRow != null &&
+                    ((EngineerWorkspace)projectList.SelectedRow.Tag).Number == "SH-2026-02");
+                projectQuery.Text = "";
                 var global=(DarkInput)typeof(ReferenceWorkspace).GetField("_globalSearch",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(workspace);global.Text="IO";typeof(Control).GetMethod("OnKeyDown",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(global.Inner,new object[]{new KeyEventArgs(Keys.Enter)});Pump(80);
                 var services=(Dictionary<string,ViewBase>)typeof(ReferenceWorkspace).GetField("_serviceViews",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(workspace);var searchList=(DarkList)typeof(SearchView).GetField("_list",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(services["search"]);Check("顶栏搜索进入真实文件检索",workspace.CurrentPage=="search"&&searchList.RowCount==1);
                 workspace.Navigate("tasks");var taskView=FindType<TasksView>(workspace);var taskList=(DarkList)typeof(TasksView).GetField("_list",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(taskView);taskList.SelectIndex(0);var selectedTask=store.Tasks.First(t=>t.Id==(string)taskList.SelectedRow.Tag);var notes=(DarkInput)typeof(TasksView).GetField("_detailNotes",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(taskView);notes.Text="详情栏保存验收";typeof(Control).GetMethod("OnClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(Buttons(taskView).First(b=>b.Text=="保存详情"),new object[]{EventArgs.Empty});Check("任务详情栏保存真实备注",selectedTask.Notes=="详情栏保存验收");taskList.SelectIndex(0);selectedTask.Notes="另一端的新内容";notes.Text="旧编辑覆盖";typeof(Control).GetMethod("OnClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(Buttons(taskView).First(b=>b.Text=="保存详情"),new object[]{EventArgs.Empty});Check("任务详情拒绝覆盖同步的新内容",selectedTask.Notes=="另一端的新内容");

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -35,7 +35,7 @@ namespace DeskBox.Core
                     Directory.CreateDirectory(c);
                     if (IsWritable(c)) { Resolved = c; return c; }
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "DataPaths.cs:38 " + ex.Message); }
             }
             Resolved = legacy;
             return legacy;
@@ -89,7 +89,7 @@ namespace DeskBox.Core
                             var dest = Path.Combine(destCache, Path.GetFileName(file));
                             if (!File.Exists(dest)) File.Copy(file, dest, false);
                         }
-                        catch { }
+                        catch (Exception ex) { AppLog.Write("warn", "silent", "DataPaths.cs:92 " + ex.Message); }
                     }
                 }
                 AppLog.Write("info", "system", "数据目录迁移完成：" + legacy + " → " + Resolved);

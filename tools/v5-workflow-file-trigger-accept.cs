@@ -121,7 +121,7 @@ internal static class V5WorkflowFileTriggerAcceptance
         finally
         {
             if (engine != null) engine.StopScheduler();
-            try { Directory.Delete(root, true); } catch (IOException) { }
+            try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ }
         }
     }
 

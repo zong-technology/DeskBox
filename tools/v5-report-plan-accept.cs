@@ -59,7 +59,7 @@ internal static class V5ReportPlanAcceptance
             Console.WriteLine("V5 report scheduling: PASS " + passed + " / FAIL 1");
             return 1;
         }
-        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 
     private static ProjectContext Add(WorkspaceStore projects, string path)

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -269,7 +269,7 @@ namespace DeskBox.Automation
                         LastError = null;
                     }
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException ex) { AppLog.Write("warn", "silent", "WorkflowFileTriggers.cs " + ex.Message); }
                 catch (Exception error) { LastError = "监听中 · 最近预演失败 · " + error.Message; }
                 finally
                 {

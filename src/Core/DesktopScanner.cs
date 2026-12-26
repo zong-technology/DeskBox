@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -96,7 +96,7 @@ namespace DeskBox
                         if (!isDirectory) size = ((FileInfo)fsi).Length;
                         modified = new DateTimeOffset(fsi.LastWriteTimeUtc).ToUnixTimeMilliseconds();
                     }
-                    catch { }
+                    catch (Exception ex) { AppLog.Write("warn", "silent", "DesktopScanner.cs:99 " + ex.Message); }
 
                     result.Add(new DesktopItem
                     {

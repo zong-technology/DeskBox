@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -59,7 +59,9 @@ namespace DeskBox.Engineering
             s.OverallProgress = ValidationProgress.Overall(project) ?? 0;
             s.ProgressNotApplicable = !ValidationProgress.Overall(project).HasValue;
 
-            var tasks = _store.Tasks.Where(t => string.IsNullOrEmpty(t.Project) || t.Project == project.Id || string.Equals(t.Project, project.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+            // 历史名称引用仅在名称唯一时归属；空项目任务不再计入每个项目。
+            bool uniqueName = _workspaces.Items.Count(p => string.Equals(p.Name, project.Name, StringComparison.OrdinalIgnoreCase)) == 1;
+            var tasks = _store.Tasks.Where(t => t.Project == project.Id || (uniqueName && string.Equals(t.Project, project.Name, StringComparison.OrdinalIgnoreCase))).ToList();
             s.OpenTasks = tasks.Count(t => !t.Done);
             s.OverdueTasks = tasks.Count(t => !t.Done && IsOverdue(t.Due));
             s.BlockedTasks = tasks.Count(t => !t.Done && ((t.Notes ?? "").IndexOf("阻塞", StringComparison.OrdinalIgnoreCase) >= 0 || (t.Title ?? "").IndexOf("BLOCK", StringComparison.OrdinalIgnoreCase) >= 0));
@@ -110,10 +112,10 @@ namespace DeskBox.Engineering
                 var dir = pending.Pop();
                 try
                 {
-                    foreach (var file in Directory.GetFiles(dir)) { seen++; try { if (File.GetLastWriteTime(file) >= cutoff) count++; } catch { } if (seen >= limit) break; }
-                    foreach (var child in Directory.GetDirectories(dir)) { try { if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child); } catch { } }
+                    foreach (var file in Directory.GetFiles(dir)) { seen++; try { if (File.GetLastWriteTime(file) >= cutoff) count++; } catch (Exception ex) { AppLog.Write("warn", "silent", "ProjectControlService.cs:115 " + ex.Message); } if (seen >= limit) break; }
+                    foreach (var child in Directory.GetDirectories(dir)) { try { if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child); } catch (Exception ex) { AppLog.Write("warn", "silent", "ProjectControlService.cs:116 " + ex.Message); } }
                 }
-                catch { }
+                catch (Exception ex) { AppLog.Write("warn", "silent", "ProjectControlService.cs:118 " + ex.Message); }
             }
             return count;
         }

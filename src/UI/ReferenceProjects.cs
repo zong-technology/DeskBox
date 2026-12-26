@@ -25,9 +25,61 @@ namespace DeskBox.UI
         {
             if(_factory==null||bounds.Width<=0||bounds.Height<=0)return;float scale=Math.Max(bounds.Width/(float)_factory.Width,bounds.Height/(float)_factory.Height);float width=bounds.Width/scale,height=bounds.Height/scale;graphics.DrawImage(_factory,bounds,new RectangleF((_factory.Width-width)/2,(_factory.Height-height)/2,width,height),GraphicsUnit.Pixel);using(var brush=new SolidBrush(Color.FromArgb(alpha,3,16,26)))graphics.FillRectangle(brush,bounds);
         }
-        private void AddProject()
+        private bool _addingProject;
+
+        private async void AddProject()
         {
-            using(var chooser=new FolderBrowserDialog{Description="关联真实工程项目目录"})if(chooser.ShowDialog(this)==DialogResult.OK){var name=Prompt.Input(this,"新建工程项目","项目名称",Path.GetFileName(chooser.SelectedPath),_p);if(!string.IsNullOrWhiteSpace(name)){var p=_projects.Add(name,chooser.SelectedPath,"PLC");_projects.SetCurrent(p.Id);DataChanged();}}
+            if (_addingProject) return;
+            _addingProject = true;
+            const string title = "新建工程项目";
+            string failure = "创建项目失败";
+            try
+            {
+                string root;
+                using (var chooser = new FolderBrowserDialog { Description = "关联真实工程项目目录" })
+                {
+                    if (chooser.ShowDialog(this) != DialogResult.OK) return;
+                    if (string.IsNullOrWhiteSpace(chooser.SelectedPath)) return;
+                    root = Path.GetFullPath(chooser.SelectedPath);
+                }
+                if (_projects.Items.Any(p => p.MatchesRoot(root)))
+                {
+                    MessageBox.Show(this, "该目录已关联项目，请选择其他目录。", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                var name = Path.GetFileName(root);
+                while (true)
+                {
+                    name = Prompt.Input(this, title, "项目名称", name, _p);
+                    if (string.IsNullOrWhiteSpace(name)) return;
+                    name = name.Trim();
+                    if (!_projects.Items.Any(p => string.Equals((p.Name ?? "").Trim(), name, StringComparison.OrdinalIgnoreCase))) break;
+                    MessageBox.Show(this, "项目名称已存在，请换一个名称。", title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                var kind = Prompt.Input(this, title, "项目类型", "其他", _p);
+                if (string.IsNullOrWhiteSpace(kind)) return;
+                var choice = MessageBox.Show(this,
+                    "创建后立即执行账号云同步吗？\n是：同步账号下所有待同步数据。\n否：先保存到本地，仍沿用现有自动同步设置。",
+                    title, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (choice == DialogResult.Cancel) return;
+
+                failure = "新建项目";
+                _projects.Add(name, root, kind.Trim());
+                if (choice != DialogResult.Yes) return;
+
+                failure = "项目已保存，但云同步失败";
+                var previousSync = _cloud.LastSyncedAt;
+                await _cloud.SyncNow();
+                if (!IsDisposed && (_cloud.LastSyncedAt == previousSync ||
+                    !(_cloud.Status ?? "").StartsWith("CLOUD ONLINE", StringComparison.Ordinal)))
+                    MessageBox.Show(this, "项目已保存到本地。请在移动同步页检查同步状态。\n" + _cloud.Status,
+                        title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed) MessageBox.Show(this, failure + "：" + global::DeskBox.AppLog.Redact(ex.Message), title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally { _addingProject = false; }
         }
         private DarkList _projectFiles;
         private void RefreshProjectFiles(){var p=CurrentProject();var rows=new List<ListRow>();if(p!=null)try{rows=Directory.EnumerateFileSystemEntries(p.Root).Where(_projects.Context.CanAccessPath).Take(300).Select(path=>new{Path=path,Info=new FileInfo(path),Dir=Directory.Exists(path)}).Select(x=>new ListRow{Cells=new[]{Path.GetFileName(x.Path),x.Dir?"文件夹":x.Info.Extension.ToUpperInvariant(),x.Dir?"—":(x.Info.Length/1024d).ToString("0.#")+" KB",File.GetLastWriteTime(x.Path).ToString("yyyy-MM-dd HH:mm")},Tag=x.Path}).ToList();}catch(Exception ex){_status.Text="读取项目目录失败："+ex.Message;}if(_projectFiles!=null)_projectFiles.SetRows(rows);}

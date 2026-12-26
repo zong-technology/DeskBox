@@ -56,7 +56,7 @@ internal static class V5FaultCaseAcceptance
             Console.WriteLine("V5 fault case library: PASS " + passed + " / FAIL 1");
             return 1;
         }
-        finally { try { Directory.Delete(root, true); } catch (IOException) { } }
+        finally { try { Directory.Delete(root, true); } catch (IOException) {  /* tools acceptance script: best-effort cleanup/probe, ignore */ } }
     }
 
     private static IncidentDto Add(LocalSyncCoordinator local, ProjectContext project, string id, string description, string status, string cause)
