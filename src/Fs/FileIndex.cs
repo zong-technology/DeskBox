@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using DeskBox.Core;
+using DeskBox.Engineering;
 
 namespace DeskBox.Fs
 {
@@ -83,6 +84,7 @@ namespace DeskBox.Fs
             bool changed = false;
             lock (_lock)
             {
+                Json.Save(AppPaths.File("search-roots.json"), new SearchRootsConfig { Roots = nr, Excludes = ne });
                 changed = !SameList(_roots, nr) || !SameList(_excludes, ne);
                 _roots = nr;
                 _excludes = ne;
@@ -104,7 +106,6 @@ namespace DeskBox.Fs
                 }
             }
 
-            SaveConfig(nr, ne);
             if (changed) RaiseChanged();
         }
 
@@ -334,7 +335,7 @@ namespace DeskBox.Fs
             starts.Sort(cmp);
             contains.Sort(cmp);
 
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seen = new HashSet<string>(ProjectContext.PathComparer);
             AddSuggestions(starts, result, seen, max);
             AddSuggestions(contains, result, seen, max);
             return result;
@@ -356,7 +357,7 @@ namespace DeskBox.Fs
             }
 
             List<FileEntry> built = new List<FileEntry>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seen = new HashSet<string>(ProjectContext.PathComparer);
             int skipped = 0;
             bool truncated = false;
             string fatal = "";
@@ -420,23 +421,30 @@ namespace DeskBox.Fs
                 }
                 else
                 {
-                    _indexing = false;
                     _state = "idle";
                     _message = "索引配置在扫描期间发生变化，本次结果已丢弃，请重新建立索引";
                     _skipped = skipped;
                 }
-                _indexing = false;
             }
 
-            if (!stale)
+            string warning = "";
+            try
             {
-                bool tooLarge = SaveIndex(built, roots, excludes);
-                if (tooLarge)
+                if (!stale && fatal.Length == 0 && SaveIndex(built, roots, excludes))
+                    warning = "；索引文件超过 50MB，未写入磁盘";
+            }
+            catch (Exception ex)
+            {
+                warning = "；索引保存失败，仅在内存可用，请检查目录权限后重建";
+                DeskBox.Core.AppLog.Write("error", "fs.index", "保存 index.json 失败: " + ex.Message);
+            }
+            finally
+            {
+                lock (_lock)
                 {
-                    lock (_lock)
-                    {
-                        _message = _message + "；索引文件超过 50MB，未写入磁盘";
-                    }
+                    _indexing = false;
+                    if (_configVersion == version) _message += warning;
+                    else { _state = "idle"; _message = "索引配置已更新，请重建索引"; }
                 }
             }
 
@@ -742,21 +750,6 @@ namespace DeskBox.Fs
         // 配置
         // -----------------------------------------------------------------
 
-        private void SaveConfig(List<string> roots, List<string> excludes)
-        {
-            try
-            {
-                SearchRootsConfig cfg = new SearchRootsConfig();
-                cfg.Roots = new List<string>(roots);
-                cfg.Excludes = new List<string>(excludes);
-                Json.Save(AppPaths.File("search-roots.json"), cfg);
-            }
-            catch (Exception ex)
-            {
-                DeskBox.Core.AppLog.Write("error", "fs.index", "保存 search-roots.json 失败: " + ex.Message);
-            }
-        }
-
         private static List<string> DefaultRoots()
         {
             List<string> list = new List<string>();
@@ -800,7 +793,7 @@ namespace DeskBox.Fs
         {
             List<string> list = new List<string>();
             if (roots == null) return list;
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seen = new HashSet<string>(ProjectContext.PathComparer);
             for (int i = 0; i < roots.Count; i++)
             {
                 string p = NormalizeRoot(roots[i]);
@@ -815,29 +808,21 @@ namespace DeskBox.Fs
             if (string.IsNullOrWhiteSpace(root)) return "";
             string p = root.Trim().Trim('"');
             if (p.Length == 0) return "";
-            try { p = Path.GetFullPath(p); }
+            try { return ProjectContext.NormalizePath(p); }
             catch { return ""; }
-
-            string rootPart = Path.GetPathRoot(p) ?? "";
-            while (p.Length > rootPart.Length &&
-                   (p[p.Length - 1] == Path.DirectorySeparatorChar ||
-                    p[p.Length - 1] == Path.AltDirectorySeparatorChar))
-            {
-                p = p.Substring(0, p.Length - 1);
-            }
-            return p;
         }
 
         private static List<string> NormalizeExcludes(List<string> excludes)
         {
             List<string> list = new List<string>();
             if (excludes == null) return list;
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seen = new HashSet<string>(ProjectContext.PathComparer);
             for (int i = 0; i < excludes.Count; i++)
             {
                 string x = (excludes[i] ?? "").Trim().Trim('"');
                 if (x.Length == 0) continue;
-                x = x.Replace('/', '\\').TrimEnd('\\');
+                x = x.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+                x = Path.IsPathRooted(x) ? NormalizeRoot(x) : x.TrimEnd(Path.DirectorySeparatorChar);
                 if (x.Length == 0 || !seen.Add(x)) continue;
                 list.Add(x);
             }
@@ -850,7 +835,7 @@ namespace DeskBox.Fs
             if (a.Count != b.Count) return false;
             for (int i = 0; i < a.Count; i++)
             {
-                if (!string.Equals(a[i], b[i], StringComparison.OrdinalIgnoreCase)) return false;
+                if (!string.Equals(a[i], b[i], ProjectContext.PathComparison)) return false;
             }
             return true;
         }
@@ -865,41 +850,32 @@ namespace DeskBox.Fs
             for (int i = 0; i < excludes.Count; i++)
             {
                 string ex = excludes[i];
-                if (ex.IndexOf('\\') < 0)
+                if (ex.IndexOf(Path.DirectorySeparatorChar) < 0)
                 {
-                    if (string.Equals(name, ex, StringComparison.OrdinalIgnoreCase)) return true;
+                    if (string.Equals(name, ex, ProjectContext.PathComparison)) return true;
                     continue;
                 }
 
                 if (Path.IsPathRooted(ex))
                 {
-                    if (IsUnder(fullPath, ex)) return true;
+                    if (ProjectContext.Under(fullPath, ex)) return true;
                 }
                 else
                 {
-                    string probe = "\\" + (fullPath ?? "").TrimEnd('\\') + "\\";
-                    string needle = "\\" + ex.Trim('\\') + "\\";
-                    if (probe.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+                    var separator = Path.DirectorySeparatorChar;
+                    string probe = separator + (fullPath ?? "").TrimEnd(separator) + separator;
+                    string needle = separator + ex.Trim(separator) + separator;
+                    if (probe.IndexOf(needle, ProjectContext.PathComparison) >= 0) return true;
                 }
             }
             return false;
-        }
-
-        private static bool IsUnder(string path, string root)
-        {
-            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
-            if (string.Equals(path, root, StringComparison.OrdinalIgnoreCase)) return true;
-            string prefix = root.TrimEnd('\\');
-            if (prefix.Length == 0) return false;
-            prefix += "\\";
-            return path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool MatchesAnyRoot(string path, List<string> roots)
         {
             for (int i = 0; i < roots.Count; i++)
             {
-                if (IsUnder(path, roots[i])) return true;
+                if (ProjectContext.Under(path, roots[i])) return true;
             }
             return false;
         }
@@ -910,7 +886,7 @@ namespace DeskBox.Fs
             if (roots == null) return best;
             for (int i = 0; i < roots.Count; i++)
             {
-                if (IsUnder(path, roots[i]) && roots[i].Length > best.Length) best = roots[i];
+                if (ProjectContext.Under(path, roots[i]) && roots[i].Length > best.Length) best = roots[i];
             }
             return best;
         }
@@ -933,12 +909,17 @@ namespace DeskBox.Fs
                 if (!SameList(disk.Roots, _roots) || !SameList(disk.Excludes, _excludes)) return false;
 
                 List<FileEntry> loaded = new List<FileEntry>();
-                HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                HashSet<string> seen = new HashSet<string>(ProjectContext.PathComparer);
                 for (int i = 0; i < disk.Entries.Count && loaded.Count < MaxEntryCount; i++)
                 {
                     SearchIndexRow row = disk.Entries[i];
                     if (row == null || string.IsNullOrEmpty(row.P)) continue;
+                    if (!Path.IsPathRooted(row.P)) continue;
+                    row.P = ProjectContext.NormalizePath(row.P);
                     if (!seen.Add(row.P)) continue;
+                    string root = row.R >= 0 && row.R < _roots.Count && ProjectContext.Under(row.P, _roots[row.R])
+                        ? _roots[row.R] : PickRoot(row.P, _roots);
+                    if (root.Length == 0 || IsExcluded(row.P, Path.GetFileName(row.P), _excludes)) continue;
 
                     FileEntry e = new FileEntry();
                     e.Path = row.P;
@@ -947,8 +928,7 @@ namespace DeskBox.Fs
                     e.Size = row.S < 0 ? 0 : row.S;
                     e.Mtime = row.T;
                     e.Ext = e.IsDir ? "" : (Path.GetExtension(e.Name) ?? "").ToLowerInvariant();
-                    if (row.R >= 0 && row.R < _roots.Count) e.Root = _roots[row.R];
-                    else e.Root = PickRoot(e.Path, _roots);
+                    e.Root = root;
                     loaded.Add(e);
                 }
 
@@ -970,48 +950,34 @@ namespace DeskBox.Fs
         /// <summary>写索引文件。返回 true 表示因超过 50MB 而跳过。</summary>
         private bool SaveIndex(List<FileEntry> entries, List<string> roots, List<string> excludes)
         {
-            try
+            SearchIndexFile disk = new SearchIndexFile();
+            disk.Version = 1;
+            disk.SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            disk.Roots = new List<string>(roots);
+            disk.Excludes = new List<string>(excludes);
+            disk.Entries = new List<SearchIndexRow>(entries.Count);
+
+            Dictionary<string, int> rootIndex = new Dictionary<string, int>(ProjectContext.PathComparer);
+            for (int i = 0; i < roots.Count; i++) rootIndex[roots[i]] = i;
+
+            for (int i = 0; i < entries.Count; i++)
             {
-                SearchIndexFile disk = new SearchIndexFile();
-                disk.Version = 1;
-                disk.SavedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                disk.Roots = new List<string>(roots);
-                disk.Excludes = new List<string>(excludes);
-                disk.Entries = new List<SearchIndexRow>(entries.Count);
-
-                Dictionary<string, int> rootIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                for (int i = 0; i < roots.Count; i++) rootIndex[roots[i]] = i;
-
-                for (int i = 0; i < entries.Count; i++)
-                {
-                    FileEntry e = entries[i];
-                    SearchIndexRow row = new SearchIndexRow();
-                    row.P = e.Path;
-                    row.S = e.Size;
-                    row.T = e.Mtime;
-                    row.D = e.IsDir ? 1 : 0;
-                    int ri;
-                    row.R = (!string.IsNullOrEmpty(e.Root) && rootIndex.TryGetValue(e.Root, out ri)) ? ri : -1;
-                    disk.Entries.Add(row);
-                }
-
-                string json = Json.ToJson(disk);
-                if (Encoding.UTF8.GetByteCount(json) > MaxIndexFileBytes) return true;
-
-                string path = AppPaths.File("index.json");
-                string dir = Path.GetDirectoryName(path);
-                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                string tmp = path + ".tmp";
-                File.WriteAllText(tmp, json, new UTF8Encoding(false));
-                if (File.Exists(path)) File.Delete(path);
-                File.Move(tmp, path);
-                return false;
+                FileEntry e = entries[i];
+                SearchIndexRow row = new SearchIndexRow();
+                row.P = e.Path;
+                row.S = e.Size;
+                row.T = e.Mtime;
+                row.D = e.IsDir ? 1 : 0;
+                int ri;
+                row.R = (!string.IsNullOrEmpty(e.Root) && rootIndex.TryGetValue(e.Root, out ri)) ? ri : -1;
+                disk.Entries.Add(row);
             }
-            catch (Exception ex)
-            {
-                DeskBox.Core.AppLog.Write("error", "fs.index", "保存 index.json 失败: " + ex.Message);
-                return false;
-            }
+
+            string json = Json.ToJson(disk);
+            if (Encoding.UTF8.GetByteCount(json) > MaxIndexFileBytes) return true;
+
+            Json.SaveTextAtomic(AppPaths.File("index.json"), json);
+            return false;
         }
 
         private void RaiseChanged()

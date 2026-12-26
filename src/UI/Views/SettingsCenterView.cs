@@ -588,6 +588,17 @@ namespace DeskBox.UI.Views
             Toast("填写后点「保存」创建");
         }
 
+        private bool SaveProviderChange(Action change)
+        {
+            try { change(); return true; }
+            catch (Exception)
+            {
+                if (_editing != null) _editing = _providers.Get(_editing.Id);
+                Toast("服务商配置保存失败，请检查数据目录和当前用户的密钥保护后重试。", false);
+                return false;
+            }
+        }
+
         private void SaveEditing()
         {
             if (_providers == null) { Toast("AI 服务未初始化", false); return; }
@@ -619,25 +630,25 @@ namespace DeskBox.UI.Views
                     Enabled = _fEnabled.Checked,
                     IsDefault = _fDefault.Checked
                 };
-                _providers.Add(np);
+                if (!SaveProviderChange(() => _providers.Add(np))) return;
                 _store.Log("info", "settings", "新增 AI 服务商：" + name);
             }
             else
             {
-                _editing.Name = name;
-                _editing.Protocol = _fProtocol.SelectedIndex == 1 ? "openai-responses" : _fProtocol.SelectedIndex == 2 ? "custom" : "openai";
-                _editing.BaseUrl = baseUrl;
-                if (!keepOldKey) _editing.ApiKey = keyText;
-                _editing.Model = (_fModel.Text ?? "").Trim();
-                _editing.TimeoutMs = timeout;
-                _editing.MaxRetries = retry;
-                _editing.ExtraHeaders = _fHeaders.Text ?? "";
-                _editing.Enabled = _fEnabled.Checked;
-                _providers.Update(_editing);
-                if (_fDefault.Checked) _providers.SetDefault(_editing.Id);
+                var update = _editing.Clone();
+                update.Name = name;
+                update.Protocol = _fProtocol.SelectedIndex == 1 ? "openai-responses" : _fProtocol.SelectedIndex == 2 ? "custom" : "openai";
+                update.BaseUrl = baseUrl;
+                if (!keepOldKey) update.ApiKey = keyText;
+                update.Model = (_fModel.Text ?? "").Trim();
+                update.TimeoutMs = timeout;
+                update.MaxRetries = retry;
+                update.ExtraHeaders = _fHeaders.Text ?? "";
+                update.Enabled = _fEnabled.Checked;
+                update.IsDefault = _fDefault.Checked;
+                if (!SaveProviderChange(() => _providers.Update(update, !keepOldKey))) return;
                 _store.Log("info", "settings", "修改 AI 服务商：" + name);
             }
-            _providers.Save();
             ReloadProviderList();
             RaiseProviders();
             Toast("服务商已保存（Key 已加密）");
@@ -651,8 +662,7 @@ namespace DeskBox.UI.Views
             var pr = _providers.Get((string)row.Tag);
             if (pr == null) return;
             if (!Prompt.Confirm(this, "删除服务商", "删除「" + pr.Name + "」？\n\n该服务商的配置与加密 Key 将一并删除，此操作不可撤销。", Palette)) return;
-            _providers.Remove(pr.Id);
-            _providers.Save();
+            if (!SaveProviderChange(() => _providers.Remove(pr.Id))) return;
             _store.Log("info", "settings", "删除 AI 服务商：" + pr.Name);
             ReloadProviderList();
             RaiseProviders();
@@ -664,8 +674,7 @@ namespace DeskBox.UI.Views
             if (_providers == null) return;
             var row = _provList.SelectedRow;
             if (row == null) { Toast("先选中一个服务商", false); return; }
-            _providers.SetDefault((string)row.Tag);
-            _providers.Save();
+            if (!SaveProviderChange(() => _providers.SetDefault((string)row.Tag))) return;
             ReloadProviderList();
             RaiseProviders();
             Toast("已设为默认");

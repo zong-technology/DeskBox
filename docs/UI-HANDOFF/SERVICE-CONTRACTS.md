@@ -4,6 +4,9 @@
 
 | 服务入口 | 输入 | 输出与错误 |
 | --- | --- | --- |
+| `Json.Save / SaveTextAtomic`、`ProviderStore` | 同目录临时文件，刷盘后替换或只新建 | 失败向调用方抛出，保留原目标。服务商增删改失败还原配置列表，迁移发布成功后才删除源文件。单文件操作。 |
+| `ToolRegistry.IsAllowed`、`ChatService.Load` | 项目快照、文件开关与授权文件或目录 | 文件工具要求绑定，按平台比较路径，拒绝嵌套项目和已变更的项目边界。缺少 ID 的项目历史不参与会话选择。旧全局记录缺失项目字段且含消息时沿用本地受限标志。 |
+| `WorkflowEngine.Run / RunV2` | 全局工作流与预演标志 | 单项操作失败计入结果。回执追加失败单独设置 `ReceiptState=failed` 并提示，已执行的动作不会自动重试。 |
 | `AgentRuntime.IsExplicitLocalCommand`、`ModelRestriction` | 去掉首尾空白的输入，或当前会话服务商、有效模型、项目、受限资料标记和 AI 环境 | NOVA 草稿、发送与运行时共用本机命令判断。驾驶舱按会话模型和权限显示配置状态，未发起连通性探测。`ChatService.RefreshPermissions` 在授权变化后发布 Changed |
 | `WorkspaceStore` 写操作 | 项目 ID 或新建目录 | 同一锁内重读列表和选择，按 ID 修改原行。保留扩展字段、旧键和未显示行。已有 ID 重复时拒绝加载及写入。新增已落盘但选择失败时明确报告部分成功。 |
 | `WorkspaceStore.TogglePin / SetArchived` | 项目 ID，归档操作另传目标布尔值 | 本机项目列表新增 `Archived`，旧数据默认 false。归档与恢复均清除置顶。拒绝置顶已归档项目。保存失败回滚标记并抛错。保留工程权限、目录和移动端协议。 |

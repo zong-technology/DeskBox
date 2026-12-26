@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using DeskBox.Ai;
 using DeskBox.Core;
+using DeskBox.Engineering;
 
 namespace DeskBox.UI
 {
@@ -14,7 +15,7 @@ namespace DeskBox.UI
     /// </summary>
     public static class TrustedRoots
     {
-        private static string Normalize(string value) { value = value.Trim(); if (value.Length == 2 && value[1] == ':') value += "\\"; var full = Path.GetFullPath(value); return full.Length > Path.GetPathRoot(full).Length ? full.TrimEnd('\\', '/') : full; }
+        private static string Normalize(string value) { value = value.Trim(); if (value.Length == 2 && value[1] == ':') value += "\\"; return ProjectContext.NormalizePath(value); }
         private static string FilePath { get { return Path.Combine(AppPaths.DataDir, "trusted-roots"+DeskBox.Ai.AiEnvironment.Suffix+".json"); } }
 
         public static List<string> Load()
@@ -23,7 +24,7 @@ namespace DeskBox.UI
             {
                 var list = Json.Load<List<string>>(FilePath, null);
                 if (list == null) return new List<string>();
-                return list.Where(s => !string.IsNullOrWhiteSpace(s)).Select(Normalize).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                return list.Where(s => !string.IsNullOrWhiteSpace(s)).Select(Normalize).Distinct(ProjectContext.PathComparer).ToList();
             }
             catch (Exception ex)
             {
@@ -39,16 +40,9 @@ namespace DeskBox.UI
                 var clean = (roots ?? new List<string>())
                     .Where(s => !string.IsNullOrWhiteSpace(s))
                     .Select(Normalize)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Distinct(ProjectContext.PathComparer)
                     .ToList();
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                var temporary = FilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    File.WriteAllText(temporary, Json.ToJson(clean), new System.Text.UTF8Encoding(false));
-                    if (File.Exists(FilePath)) File.Replace(temporary, FilePath, null); else File.Move(temporary, FilePath);
-                }
-                finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                Json.SaveAtomic(FilePath, clean);
             }
             catch (Exception ex) { AppLog.Write("error", "system", "保存授权目录失败: " + ex.Message); throw new IOException("授权保存失败，权限未更新：" + ex.Message, ex); }
         }
@@ -58,14 +52,14 @@ namespace DeskBox.UI
             if (string.IsNullOrWhiteSpace(root)) return;
             var list = Load();
             root = Normalize(root);
-            if (!list.Any(r => string.Equals(r, root, StringComparison.OrdinalIgnoreCase))) list.Add(root);
+            if (!list.Any(r => string.Equals(r, root, ProjectContext.PathComparison))) list.Add(root);
             Save(list);
         }
 
         public static void Remove(string root)
         {
             var list = Load();
-            list.RemoveAll(r => string.Equals(r, Normalize(root), StringComparison.OrdinalIgnoreCase));
+            list.RemoveAll(r => string.Equals(r, Normalize(root), ProjectContext.PathComparison));
             Save(list);
         }
     }

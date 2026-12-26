@@ -162,7 +162,7 @@ namespace DeskBox.Automation
             {
                 Id = string.IsNullOrEmpty(runId) ? ("r_" + Guid.NewGuid().ToString("N").Substring(0, 10)) : runId,
                 WorkflowId = wf == null ? "" : wf.Id,
-                WorkflowName = wf == null ? "" : wf.Name,
+                WorkflowName = wf == null ? "" : AppLog.Redact(wf.Name),
                 Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
                 DryRun = dryRun,
                 NodeRecords = new List<NodeRecord>()
@@ -272,8 +272,11 @@ namespace DeskBox.Automation
                     rec.Attempts = attempts;
                     rec.ElapsedMs = sw.ElapsedMilliseconds;
                     rec.Ok = ok;
-                    rec.Error = lastEx == null ? "" : Shorten(project == null ? lastEx.Message : lastEx.Message.Replace(project.Root, "."), 200);
-                    if (string.IsNullOrEmpty(rec.OutputSummary)) rec.OutputSummary = Shorten(output, 400);
+                    rec.Error = lastEx == null ? "" : Shorten(AppLog.Redact(project == null ? lastEx.Message : lastEx.Message.Replace(project.Root, ".")), 200);
+                    rec.InputSummary = AppLog.Redact(rec.InputSummary);
+                    rec.OutputSummary = AppLog.Redact(rec.OutputSummary);
+                    if (string.IsNullOrEmpty(rec.OutputSummary) && !string.IsNullOrEmpty(output))
+                        rec.OutputSummary = "输出 " + output.Length + " 字符";
                     run.NodeRecords.Add(rec);
                     run.Steps.Add(rec.Describe());
 
@@ -321,7 +324,7 @@ namespace DeskBox.Automation
             catch (Exception ex)
             {
                 run.Ok = false;
-                run.Message = "执行异常：" + ex.Message;
+                run.Message = "执行异常：" + AppLog.Redact(ex.Message);
             }
             finally
             {
@@ -425,7 +428,7 @@ namespace DeskBox.Automation
                     var needle = ctx.Render(node.Get("value", ""));
                     var hay = ctx.LastOutput ?? "";
                     bool hit = needle.Length > 0 && hay.IndexOf(needle, StringComparison.OrdinalIgnoreCase) >= 0;
-                    rec.InputSummary = "查找：" + Shorten(needle, 80) + "（在上一节点输出中）";
+                    rec.InputSummary = "在上一节点输出中查找 " + needle.Length + " 字符";
                     rec.OutputSummary = hit ? "命中" : "未命中";
                     output = ctx.LastOutput;
                     return hit;
@@ -472,7 +475,7 @@ namespace DeskBox.Automation
                         throw new InvalidOperationException("默认 AI 服务商已禁用");
 
                     var ans = AskAi(_providers.DefaultProvider, kind, node, input, ct);
-                    rec.OutputSummary = Shorten(ans, 400);
+                    rec.OutputSummary = "模型输出 " + ans.Length + " 字符";
                     output = ans;
                     return true;
                 }
@@ -547,7 +550,7 @@ namespace DeskBox.Automation
                     if (string.IsNullOrWhiteSpace(title)) throw new InvalidOperationException("任务标题为空");
                     if (dryRun)
                     {
-                        rec.OutputSummary = "[预演] 将创建任务：" + title;
+                        rec.OutputSummary = "[预演] 将创建任务";
                         return true;
                     }
                     var t = new TaskItem
@@ -561,19 +564,19 @@ namespace DeskBox.Automation
                     };
                     _store.Tasks.Add(t);
                     _store.SaveTasksOnly();
-                    rec.OutputSummary = "已创建任务：" + title;
-                    try { _store.Log("info", "task", "工作流创建任务：" + title); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:565 " + ex.Message); }
+                    rec.OutputSummary = "已创建任务 " + t.Id;
+                    try { _store.Log("info", "task", "工作流创建任务 " + t.Id); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:565 " + ex.Message); }
                     return true;
                 }
                 case "notify":
                 {
                     var text = ctx.Render(node.Get("text", "{{prev}}"));
-                    rec.OutputSummary = Shorten(text, 200);
+                    rec.OutputSummary = (dryRun ? "[预演] " : "") + "通知 " + text.Length + " 字符";
                     if (!dryRun)
                     {
                         var h = Notify;
                         if (h != null) { try { h(wf == null ? "自动化" : wf.Name, text); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:575 " + ex.Message); } }
-                        try { if (_store != null) _store.Log("info", "automation", "工作流通知：" + Shorten(text, 120)); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:576 " + ex.Message); }
+                        try { if (_store != null) _store.Log("info", "automation", rec.OutputSummary); } catch (Exception ex) { AppLog.Write("warn", "silent", "WorkflowRunner.cs:576 " + ex.Message); }
                     }
                     output = text;
                     return true;
@@ -635,7 +638,7 @@ namespace DeskBox.Automation
             };
             var client = new AiClient(provider);
             var r = client.Chat(req, ct);
-            if (!r.Ok) throw new InvalidOperationException("AI 调用失败[" + r.ErrorKind + "]：" + Shorten(r.Error, 160));
+            if (!r.Ok) throw new InvalidOperationException("AI 调用失败[" + r.ErrorKind + "]");
             return r.Content ?? "";
         }
 

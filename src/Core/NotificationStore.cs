@@ -146,11 +146,11 @@ namespace DeskBox
             };
             lock (_lock)
             {
-                _items.Insert(0, item);
-                if (_items.Count > 500) _items.RemoveRange(500, _items.Count - 500);
-                SaveLocked();
+                var next = new[] { item }.Concat(_items).Take(500).ToList();
+                Json.Save(FilePath, next);
+                _items = next;
             }
-            if (_store != null) _store.Log(item.Kind == "error" ? "error" : "info", "notification", item.Title + "：" + item.Message);
+            if (_store != null) _store.Log(item.Kind == "error" ? "error" : "info", "notification", "发布通知 " + item.Id);
             var p = Published;
             if (p != null) p(Clone(item));
             RaiseChanged();

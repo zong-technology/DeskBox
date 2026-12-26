@@ -17,7 +17,9 @@ public class DocumentSkillsAccept
     public static int Main()
     {
         var dir = Path.Combine(Path.GetTempPath(), "deskbox-documents-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); Store.DataDir = dir; AppPaths.DataDir = dir;
-        var store = new Store(); store.Init(); var context = new ToolContext { Store = store, AllowedRoots = new List<string> { dir }, Confirm = text => true };
+        var projects = new DeskBox.Engineering.WorkspaceStore();
+        projects.Add("Test", dir, "PLC");
+        var store = new Store(); store.Init(); var context = new ToolContext { Project = projects.Context, Store = store, AllowedRoots = new List<string> { dir }, Confirm = text => true };
         C("文档技能已注册", new[] { "doc.read", "doc.search", "doc.create" }.All(x => ToolRegistry.Instance.Get(x) != null));
         var support = DocumentSkills.Run(new Dictionary<string, string> { { "op", "support" } }); C("真实解析运行时就绪", support.Ok && support.Text.Contains("true"), support.Error);
         foreach (var ext in new[] { ".docx", ".xlsx", ".pdf", ".txt", ".md" })
@@ -33,8 +35,8 @@ public class DocumentSkillsAccept
         string longDoc = Path.Combine(dir, "long.docx"); Tool("doc.create", context, "path", longDoc, "content", new string('长', 2000) + "尾部证据");
         var first = Tool("doc.read", context, "path", longDoc, "maxChars", "100"); var tail = Tool("doc.read", context, "path", longDoc, "offset", "1900", "maxChars", "1000"); C("长文档明确截断且可继续读取", first.Output.Contains("NextOffset=100") && tail.Output.Contains("尾部证据"));
         string textPath = Path.Combine(dir, "中文工程证据.txt"); var denied = Tool("doc.create", context, "path", textPath, "content", "overwrite"); C("不覆盖旧文档", !denied.Ok && File.ReadAllText(textPath).Contains("温度联锁"));
-        var noConfirm = new ToolContext { AllowedRoots = new List<string> { dir } }; var output = Path.Combine(dir, "must-not-exist.docx"); C("无确认不得写文档", !Tool("doc.create", noConfirm, "path", output, "content", "x").Ok && !File.Exists(output));
-        var exact = new ToolContext { AllowedFiles = new List<string> { textPath } }; C("单文件授权可读取所选文件", Tool("doc.read", exact, "path", textPath).Ok); C("单文件授权不扩大到同目录其他文件", !Tool("doc.read", exact, "path", longDoc).Ok);
+        var noConfirm = new ToolContext { Project = projects.Context, AllowedRoots = new List<string> { dir } }; var output = Path.Combine(dir, "must-not-exist.docx"); C("无确认不得写文档", !Tool("doc.create", noConfirm, "path", output, "content", "x").Ok && !File.Exists(output));
+        var exact = new ToolContext { Project = projects.Context, AllowedFiles = new List<string> { textPath } }; C("单文件授权可读取所选文件", Tool("doc.read", exact, "path", textPath).Ok); C("单文件授权不扩大到同目录其他文件", !Tool("doc.read", exact, "path", longDoc).Ok);
         var exactSearch = Tool("doc.search", exact, "root", textPath, "keyword", "温度联锁"); C("单文件授权可以只搜索该文件正文", exactSearch.Ok && exactSearch.Output.Contains("温度联锁"));
         string multiple = Path.Combine(dir, "multiple.xlsx");
         using (var zip = ZipFile.Open(multiple, ZipArchiveMode.Create))

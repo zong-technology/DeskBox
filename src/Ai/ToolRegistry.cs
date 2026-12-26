@@ -17,7 +17,6 @@ namespace DeskBox.Ai
         public System.Threading.CancellationToken Cancellation;
         public Action RefreshAuthorization;
         public Func<bool> FileAccessEnabled;
-        internal bool RequireProjectForFiles;
         public Func<string, bool> Confirm;      // 高危操作二次确认（UI 注入）
         public AiService Ai;
         public Automation.WorkflowEngine Workflows;
@@ -144,24 +143,21 @@ namespace DeskBox.Ai
             {
                 if (ctx != null && ctx.RefreshAuthorization != null) ctx.RefreshAuthorization();
                 if (ctx != null && ctx.Cancellation.IsCancellationRequested) { error = "文件任务已取消或授权发生变化"; return false; }
-                if (ctx != null && ctx.RequireProjectForFiles && ctx.Project == null)
+                if (ctx == null || ctx.Project == null || string.IsNullOrWhiteSpace(ctx.Project.Id))
                 { error = ChatService.AttachmentProjectRequired; return false; }
-                if (ctx != null && ctx.FileAccessEnabled != null && !ctx.FileAccessEnabled()) { error = "AI 文件访问已关闭，请在设置 → 文件与隐私中启用"; return false; }
+                if (ctx.FileAccessEnabled != null && !ctx.FileAccessEnabled()) { error = "AI 文件访问已关闭，请在设置 → 文件与隐私中启用"; return false; }
                 var full = Path.GetFullPath(path);
-                if (ctx != null && ctx.Project != null && !ctx.Project.CanAccessPath(full))
+                if (ctx.Projects != null && !ctx.Project.SameScope(ctx.Projects.ContextFor(ctx.Project.Id)))
+                { error = "工程资料权限已变化，请重新选择项目"; return false; }
+                if (!ctx.Project.CanAccessPath(full))
                 {
-                    error = "路径超出当前工程资料边界";
+                    error = "路径超出当前工程资料授权边界";
                     return false;
                 }
                 AiEnvironment.RequireLocalPath(full);
-                var component = full;
-                while (!string.IsNullOrEmpty(component))
-                {
-                    if ((File.Exists(component) || Directory.Exists(component)) && (File.GetAttributes(component) & FileAttributes.ReparsePoint) != 0) { error = "AI 不访问符号链接或重解析路径：" + component; return false; }
-                    component = Path.GetDirectoryName(component);
-                }
-                if (ctx != null && ctx.AllowedFiles != null && ctx.AllowedFiles.Any(x => string.Equals(Path.GetFullPath(x), full, StringComparison.OrdinalIgnoreCase))) return true;
-                if (ctx == null || ctx.AllowedRoots == null || ctx.AllowedRoots.Count == 0)
+                if (ctx.AllowedFiles != null && !Directory.Exists(full) &&
+                    ctx.AllowedFiles.Any(x => string.Equals(Path.GetFullPath(x), full, ProjectContext.PathComparison))) return true;
+                if (ctx.AllowedRoots == null || ctx.AllowedRoots.Count == 0)
                 {
                     error = "未配置授权目录，已拒绝访问（请在设置 → 文件与隐私 中添加授权目录）";
                     return false;
@@ -258,7 +254,7 @@ namespace DeskBox.Ai
                 if (string.IsNullOrEmpty(path)) return ToolResult.Fail("缺少 path");
                 string err;
                 if (!IsAllowed(ctx, path, out err)) return ToolResult.Fail(err);
-                var ai = ctx.Ai ?? AiService.Instance;
+                var ai = new LocalAiProvider();
                 var ans = ai.Ask(new AiRequest { Kind = "summarize", Paths = new List<string> { path } });
                 if (!ans.Ok) return ToolResult.Fail(ans.Error);
                 var sb = new StringBuilder();
@@ -295,8 +291,7 @@ namespace DeskBox.Ai
                     if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                     string backup="";
                     if(File.Exists(path)){var folder=Path.Combine(AppPaths.BackupDir,"ai-edits",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);backup=Path.Combine(folder,Path.GetFileName(path));File.Copy(path,backup,false);}
-                    var temporary=path+".deskbox-"+Guid.NewGuid().ToString("N")+".tmp";
-                    try{File.WriteAllText(temporary,content??"",new UTF8Encoding(false));if(File.Exists(path))File.Replace(temporary,path,null);else File.Move(temporary,path);}finally{if(File.Exists(temporary))File.Delete(temporary);}
+                    Json.SaveTextAtomic(path, content);
                     if (ctx.Store != null) ctx.Store.Log("info", "backup", "AI 写入文件：" + path);
                     return ToolResult.Success("已写入 " + path+(backup.Length==0?"":"\n原件备份："+backup));
                 }
@@ -333,7 +328,7 @@ namespace DeskBox.Ai
                 };
                 ctx.Store.Tasks.Add(t);
                 try{ctx.Store.SaveTasksOnly();}catch{ctx.Store.Tasks.Remove(t);throw;}
-                ctx.Store.Log("info", "task", "AI 创建任务：" + t.Title);
+                ctx.Store.Log("info", "task", "AI 创建任务 " + t.Id);
                 if(ctx.RefreshApp!=null)ctx.RefreshApp();
                 return ToolResult.Success(DeskBox.Core.Json.ToJson(new{saved=true,sync="已保存到电脑，等待手机同步",Task=t,Expected=ApplicationTool.TaskStamp(t)}));
             }

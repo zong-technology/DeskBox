@@ -177,14 +177,7 @@ namespace DeskBox.Engineering.Tia
             string directory = Folder(task);
             Directory.CreateDirectory(directory);
             string path = PlcEngineering.FullLocalPath(Path.Combine(directory, name));
-            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                File.WriteAllText(temp, value, Utf8);
-                if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
-            }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            Json.SaveTextAtomic(path, value, Utf8);
             return path;
         }
 

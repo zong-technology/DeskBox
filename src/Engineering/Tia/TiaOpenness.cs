@@ -78,7 +78,7 @@ namespace DeskBox.Engineering.Tia
             var dir = Path.Combine(root, id);
             Directory.CreateDirectory(dir);
             token.ThrowIfCancellationRequested();
-            File.WriteAllText(Path.Combine(dir, RequestFile), Json.ToJson(job), Utf8);
+            Json.SaveTextAtomic(Path.Combine(dir, RequestFile), Json.ToJson(job), Utf8);
             var resultPath = Path.Combine(dir, ResponseFile);
             try
             {
@@ -94,7 +94,7 @@ namespace DeskBox.Engineering.Tia
                     if (!first.SequenceEqual(second)) throw new IOException("源工程在复制期间发生变化。请关闭 TIA 中的源工程后重试。");
                     if (job.ExpectedSource.Length != 0 && job.ExpectedSource != PlcEngineering.Hash(string.Join("\n", first)))
                         throw new IOException("工程已变化，请重新读取并审批。");
-                    File.WriteAllLines(Path.Combine(dir, "source-sha256.txt"), first, Utf8);
+                    Json.SaveTextAtomic(Path.Combine(dir, "source-sha256.txt"), string.Concat(first.Select(line => line + Environment.NewLine)), Utf8);
                     if (!first.SequenceEqual(CopyTree(baseline, Path.Combine(dir, CopyFolder), token)))
                         throw new IOException("工作副本与原始快照不一致。");
                 }
@@ -108,7 +108,7 @@ namespace DeskBox.Engineering.Tia
             }
             catch (Exception ex)
             {
-                File.WriteAllText(Path.Combine(dir, "failed.txt"), DateTime.UtcNow.ToString("O") + "\r\n" + ex.Message, Utf8);
+                Json.SaveTextAtomic(Path.Combine(dir, "failed.txt"), DateTime.UtcNow.ToString("O") + "\r\n" + ex.Message, Utf8);
                 string checkpoint = Path.Combine(dir, WriteCheckpoint);
                 if (!(ex is OperationCanceledException) && File.Exists(checkpoint))
                     throw new IOException(ex.Message + Environment.NewLine + "恢复回执 · " + checkpoint, ex);
@@ -196,9 +196,9 @@ namespace DeskBox.Engineering.Tia
                 if (result.WriteStarted && result.CompileState == "未运行" && job != null)
                     result.Diagnostics.Add(new PlcDiagnostic { Severity = "Error", Source = job.Block + ".scl", Message = e.Message });
             }
-            File.WriteAllText(Path.Combine(directory, ResponseFile), Json.ToJson(result), Utf8);
+            Json.SaveTextAtomic(Path.Combine(directory, ResponseFile), Json.ToJson(result), Utf8);
             if (result.Copy.Length != 0)
-                File.WriteAllText(Path.Combine(directory, "engineering-report.md"), "# TIA V20 Openness\n\n" + result.OpennessVersion +
+                Json.SaveTextAtomic(Path.Combine(directory, "engineering-report.md"), "# TIA V20 Openness\n\n" + result.OpennessVersion +
                     "\n\n原工程 SHA-256 · " + result.SourceHash + "\n工作副本 · " + result.Copy + "\n\n" + result.Report +
                     (result.Error.Length == 0 ? "" : "\n\n失败 · " + result.Error), Utf8);
             return result.Error.Length == 0 ? 0 : 1;
@@ -346,7 +346,7 @@ namespace DeskBox.Engineering.Tia
                 if (!CopyTree(snapshot, staging, token).SequenceEqual(expected) || !CopyTree(staging, null, token).SequenceEqual(expected))
                     throw new IOException("恢复副本与原始快照不一致。");
                 token.ThrowIfCancellationRequested();
-                File.WriteAllText(receipt, DateTime.UtcNow.ToString("O") + "\r\n快照 SHA-256 " + job.SourceHash +
+                Json.SaveTextAtomic(receipt, DateTime.UtcNow.ToString("O") + "\r\n快照 SHA-256 " + job.SourceHash +
                     "\r\n恢复工程 " + project, Utf8);
                 Directory.Move(staging, target);
                 return project;
@@ -623,12 +623,12 @@ namespace DeskBox.Engineering.Tia
                         throw new InvalidOperationException("存在同名工程对象，无法新增该块。");
                     var approvedSource = job.Operation == "scale" ? PlcEngineering.AnalogScale(job.Block) : job.Source;
                     var source = Path.Combine(directory, job.Block + ".scl");
-                    File.WriteAllText(source, approvedSource, Encoding.ASCII);
-                    File.WriteAllText(Path.Combine(directory, "approved-source-diff.txt"), SclEditing.Diff("", approvedSource), Utf8);
+                    Json.SaveTextAtomic(source, approvedSource, Encoding.ASCII);
+                    Json.SaveTextAtomic(Path.Combine(directory, "approved-source-diff.txt"), SclEditing.Diff("", approvedSource), Utf8);
                     var sources = Prop(Prop(cpu, "ExternalSourceGroup"), "ExternalSources");
                     var checkpoint = new TiaResult { Copy = file, SourceHash = result.SourceHash, WriteStarted = true,
                         Error = "已开始离线副本写入，操作尚无完整回执。", OpennessVersion = result.OpennessVersion };
-                    File.WriteAllText(Path.Combine(directory, WriteCheckpoint), Json.ToJson(checkpoint), Utf8);
+                    Json.SaveTextAtomic(Path.Combine(directory, WriteCheckpoint), Json.ToJson(checkpoint), Utf8);
                     result.WriteStarted = true;
                     var external = Call(sources, "CreateFromFile", "DeskBox-" + Path.GetFileName(directory) + ".scl", source);
                     Call(external, "GenerateBlocksFromSource");
@@ -652,7 +652,7 @@ namespace DeskBox.Engineering.Tia
                     string kind = job.Operation == "scale" ? "FB" : job.BlockKind;
                     var written = VerifyNewBlock(before, after, job.Cpu, job.Block, kind);
                     result.Report += Environment.NewLine + PlcEngineering.Diff(before, after);
-                    File.WriteAllText(Path.Combine(directory, "diff.txt"), result.Report, Utf8);
+                    Json.SaveTextAtomic(Path.Combine(directory, "diff.txt"), result.Report, Utf8);
                     Call(project, "Save"); result.Saved = true;
                     Call(project, "Close"); project = null;
                     project = Call(projects, "Open", new FileInfo(file));

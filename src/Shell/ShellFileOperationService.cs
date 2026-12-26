@@ -76,7 +76,7 @@ namespace DeskBox.Shell
         {
             if (!Exists(path)) return Fail("对象不存在：" + path);
             if (string.IsNullOrWhiteSpace(newName)) return Fail("名称不能为空");
-            if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return Fail("名称包含非法字符");
+            if (!Core.AppPaths.IsFileName(newName.Trim())) return Fail("名称包含非法字符");
             var target = Path.Combine(Path.GetDirectoryName(path), newName.Trim());
             if (Exists(target)) return Fail("同名对象已存在：" + target);
             try
@@ -93,7 +93,9 @@ namespace DeskBox.Shell
             if (!Directory.Exists(parent)) return Fail("目录不存在：" + parent);
             try
             {
-                var target = ResolveConflict(Path.Combine(parent, string.IsNullOrWhiteSpace(name) ? "新建文件夹" : name.Trim()));
+                var folderName = string.IsNullOrWhiteSpace(name) ? "新建文件夹" : name.Trim();
+                if (!Core.AppPaths.IsFileName(folderName)) return Fail("请输入单个文件夹名称");
+                var target = ResolveConflict(Path.Combine(parent, folderName));
                 Directory.CreateDirectory(target);
                 _undo.Push(new List<ShellUndoAction> { new ShellUndoAction { Kind = "create", Target = target } });
                 return Success("已创建文件夹", target);
@@ -107,9 +109,10 @@ namespace DeskBox.Shell
             try
             {
                 var fileName = string.IsNullOrWhiteSpace(name) ? "新建文本文档.txt" : name.Trim();
+                if (!Core.AppPaths.IsFileName(fileName)) return Fail("请输入单个文件名");
                 if (Path.GetExtension(fileName).Length == 0) fileName += ".txt";
                 var target = ResolveConflict(Path.Combine(parent, fileName));
-                File.WriteAllText(target, "", new System.Text.UTF8Encoding(false));
+                Core.Json.WriteAtomic(target, stream => { }, createOnly: true);
                 _undo.Push(new List<ShellUndoAction> { new ShellUndoAction { Kind = "create", Target = target } });
                 return Success("已创建文件", target);
             }

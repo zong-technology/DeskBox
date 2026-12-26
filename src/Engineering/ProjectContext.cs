@@ -108,6 +108,11 @@ namespace DeskBox.Engineering
 
         internal string TiaDataRoot { get { return Path.Combine(AppPaths.DataDir, "project-tia-" + Uri.EscapeDataString(Id)); } }
 
+        internal static StringComparer PathComparer
+        {
+            get { return PathComparison == StringComparison.Ordinal ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase; }
+        }
+
         internal static StringComparison PathComparison
         {
             get { return Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal; }

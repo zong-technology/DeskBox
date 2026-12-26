@@ -230,7 +230,7 @@ namespace DeskBox.UI.Views
             {
                 string text;
                 try { text = work(); } catch (Exception ex) { text = "诊断失败：" + ex.Message; }
-                try { if (!IsDisposed) BeginInvoke(new Action(delegate { output.Text = text; Store.Log("info", "network", text.Replace("\r\n", " · ")); })); } catch (Exception ex) { AppLog.Write("warn", "silent", "EngineeringToolkitView.cs:233 " + ex.Message); }
+                try { if (!IsDisposed) BeginInvoke(new Action(delegate { output.Text = text; Store.Log("info", "network", "网络诊断已结束"); })); } catch (Exception ex) { AppLog.Write("warn", "silent", "EngineeringToolkitView.cs:233 " + ex.Message); }
             });
         }
 
@@ -266,7 +266,8 @@ namespace DeskBox.UI.Views
                 using (var d = new SaveFileDialog { Filter = "Markdown (*.md)|*.md|文本 (*.txt)|*.txt", FileName = SafeName(system.Text) + "-" + type.Inner.Text.Split(' ')[0] + ".md" })
                 {
                     if (d.ShowDialog(this) != DialogResult.OK) return;
-                    File.WriteAllText(d.FileName, value, new System.Text.UTF8Encoding(false));
+                    try { Core.Json.SaveTextAtomic(d.FileName, value); }
+                    catch (Exception ex) { _status.Text = "导出失败，请检查目标目录后重试。" + ex.Message; return; }
                     Store.Log("info", "validation", "导出验证模板：" + d.FileName);
                     _status.Text = "已导出：" + d.FileName;
                 }

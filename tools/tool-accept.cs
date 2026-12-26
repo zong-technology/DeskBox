@@ -56,9 +56,11 @@ public class ToolAccept
         var store = new DeskBox.Store();
         store.Init();
 
+        var projects = new DeskBox.Engineering.WorkspaceStore();
+        projects.Add("Test", workDir, "PLC");
         var ctx = new ToolContext
         {
-            Store = store,
+            Project = projects.Context, Store = store,
             AllowedRoots = new List<string> { workDir },
             Ai = AiService.Instance,
             Workflows = null
@@ -114,10 +116,11 @@ public class ToolAccept
         Console.WriteLine("== C. 提示词包含工具清单与授权目录 ==");
         var ps = new ProviderStore();
         var chat = new ChatService(store, ps);
+        chat.SetProjectContext(projects.Context);
         chat.AllowedRoots = new List<string> { workDir };
         var session = chat.NewSession();
         var buildMethod = typeof(ChatService).GetMethod("BuildContext", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-        var msgs = (List<AiMessage>)buildMethod.Invoke(chat, new object[] { session, chat.Project });
+        var msgs = (List<AiMessage>)buildMethod.Invoke(chat, new object[] { session, chat.Project, DeskBox.AppServices.AgentIntent.Automatic });
         var system = msgs.First(m => m.Role == "system").Content;
         Check("系统提示含工具清单", system.Contains("fs.search") && system.Contains("task.create"), "len=" + system.Length);
         Check("系统提示含授权目录", system.Contains(workDir), "ok");

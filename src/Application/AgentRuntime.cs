@@ -448,24 +448,17 @@ namespace DeskBox.AppServices
                 text = text.Substring(3).Trim();
             if (string.IsNullOrWhiteSpace(text)) return ToolResult.Fail("请输入文件名关键词。");
             if (context.FileAccessEnabled != null && !context.FileAccessEnabled()) return ToolResult.Fail("AI 文件访问已关闭。");
-            if (project == null && context.AllowedRoots.Count == 0 && context.AllowedFiles.Count == 0)
-                return ToolResult.Fail("未配置 AI 服务商或可检索目录。可在设置添加服务商或授权目录。");
-            var query = new SearchQuery { Text = text, Kind = "file", Limit = 20 };
-            if (project != null) query.PathFilter = project.IncludesPath;
-            else query.PathFilter = path => context.AllowedRoots.Any(root => ProjectContext.Under(path, root)) ||
-                context.AllowedFiles.Any(file => string.Equals(file, path, StringComparison.OrdinalIgnoreCase));
+            if (project == null || string.IsNullOrWhiteSpace(project.Id))
+                return ToolResult.Fail("请先绑定项目，再检索文件。", "permission");
+            var query = new SearchQuery { Text = text, Kind = "file", Limit = 20, PathFilter = project.IncludesPath };
             var result = FileIndex.Instance.Search(query, context.Cancellation);
             var paths = result.Hits.Select(hit => hit.Entry.Path).Where(path =>
             {
                 context.Cancellation.ThrowIfCancellationRequested();
-                if (project != null)
-                {
-                    try { AiEnvironment.RequireLocalPath(path); }
-                    catch (InvalidOperationException) { return false; }
-                    return project.CanAccessPath(path) && File.Exists(path);
-                }
-                string error;
-                return ToolRegistry.IsAllowed(context, path, out error) && File.Exists(path);
+                if (context.Projects != null && !project.SameScope(context.Projects.ContextFor(project.Id))) return false;
+                try { AiEnvironment.RequireLocalPath(path); }
+                catch (InvalidOperationException) { return false; }
+                return project.CanAccessPath(path) && File.Exists(path);
             }).ToArray();
             return ToolResult.Success("本地文件名检索\r\n" +
                 (paths.Length == 0 ? "授权范围内没有匹配文件。" : string.Join("\r\n", paths)) +

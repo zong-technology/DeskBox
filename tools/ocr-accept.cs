@@ -13,7 +13,9 @@ public class OcrAccept
         var dir = Path.Combine(Path.GetTempPath(), "deskbox-ocr-test-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir); Store.DataDir = dir; AppPaths.DataDir = dir;
         var path = Path.Combine(dir, "扫描证据.pdf");
         using (var process = Process.Start(new ProcessStartInfo("python.exe", "\"" + Path.Combine(Environment.CurrentDirectory, "tools", "generate-ocr-fixture.py") + "\" \"" + path + "\"") { UseShellExecute = false, CreateNoWindow = true })) { process.WaitForExit(); if (process.ExitCode != 0) return 2; }
-        var context = new ToolContext { AllowedRoots = new List<string> { dir } };
+        var projects = new DeskBox.Engineering.WorkspaceStore();
+        projects.Add("Test", dir, "PLC");
+        var context = new ToolContext { Project = projects.Context, AllowedRoots = new List<string> { dir } };
         var args = new Dictionary<string,string> { { "path", path }, { "page", "1" } };
         var plain = ToolRegistry.Instance.Invoke("doc.read", args, context);
         var ocr = ToolRegistry.Instance.Invoke("doc.ocr", args, context);

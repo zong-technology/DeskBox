@@ -1657,8 +1657,7 @@ namespace DeskBox.UI.Views
                     string path = PlcEngineering.FullLocalPath(dialog.FileName);
                     RequireScopedFiles(new[] { path });
                     if (File.Exists(path)) throw new IOException("为保留原始资料，请使用新文件名。");
-                    using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                    using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false))) writer.Write(content);
+                    Json.SaveTextAtomic(path, content, new System.Text.UTF8Encoding(false), createOnly: true);
                     Store.Log("info", "engineering", "TIA · 已导出 " + Path.GetFileName(path) + ProjectLabel());
                 }
         }

@@ -64,7 +64,6 @@ namespace DeskBox.Ai
         private const string EntropyText = "DeskBox.Ai.ProviderStore.v3";
 
         private static readonly JavaScriptSerializer Ser = new JavaScriptSerializer { MaxJsonLength = 8 * 1024 * 1024 };
-        private static readonly UTF8Encoding Utf8NoBom = new UTF8Encoding(false);
         private readonly object _lock = new object();
         private readonly List<AiProvider> _providers = new List<AiProvider>();
 
@@ -107,30 +106,34 @@ namespace DeskBox.Ai
             if (p == null) return null;
             lock (_lock)
             {
+                var previous = SnapshotLocked();
                 var np = NormalizeForAdd(p);
                 while (_providers.Any(x => x.Id == np.Id)) np.Id = NewId();
                 if (_providers.Count == 0) np.IsDefault = true;
                 if (np.IsDefault) foreach (var x in _providers) x.IsDefault = false;
                 _providers.Add(np);
-                SaveLocked();
+                SaveLocked(previous);
                 AiLog.Write("info", "新增 AI 服务商 " + np.Name + "（Key " + MaskKey(np.ApiKey) + "）");
                 return np;
             }
         }
 
         /// <summary>按 Id 更新；ApiKey 为空表示保留原 Key（清空请用 SetApiKey）。</summary>
-        public bool Update(AiProvider p)
+        public bool Update(AiProvider p) { return Update(p, false); }
+
+        internal bool Update(AiProvider p, bool replaceKey)
         {
             if (p == null || string.IsNullOrEmpty(p.Id)) return false;
             lock (_lock)
             {
                 var cur = _providers.FirstOrDefault(x => x.Id == p.Id);
                 if (cur == null) return false;
+                var previous = SnapshotLocked();
                 if (!string.IsNullOrWhiteSpace(p.Name)) cur.Name = p.Name.Trim();
                 cur.Protocol = NormalizeProtocol(p.Protocol);
                 cur.BaseUrl = (p.BaseUrl ?? "").Trim();
                 cur.Model = (p.Model ?? "").Trim();
-                if (!string.IsNullOrEmpty(p.ApiKey)) cur.ApiKey = p.ApiKey.Trim();
+                if (replaceKey || !string.IsNullOrEmpty(p.ApiKey)) cur.ApiKey = (p.ApiKey ?? "").Trim();
                 cur.TimeoutMs = ClampTimeout(p.TimeoutMs);
                 cur.MaxRetries = ClampRetries(p.MaxRetries);
                 cur.ExtraHeaders = p.ExtraHeaders ?? "";
@@ -141,7 +144,7 @@ namespace DeskBox.Ai
                 if (!string.IsNullOrEmpty(p.LastStatus)) cur.LastStatus = p.LastStatus;
                 cur.UpdatedAt = Now();
                 if (p.IsDefault) SetDefaultLocked(cur.Id);
-                SaveLocked();
+                SaveLocked(previous);
                 AiLog.Write("info", "更新 AI 服务商 " + cur.Name + "（Key " + MaskKey(cur.ApiKey) + "）");
                 return true;
             }
@@ -155,10 +158,11 @@ namespace DeskBox.Ai
             {
                 var cur = _providers.FirstOrDefault(x => x.Id == id);
                 if (cur == null) return false;
+                var previous = SnapshotLocked();
                 bool wasDefault = cur.IsDefault;
                 _providers.Remove(cur);
                 if (wasDefault || _providers.Count > 0 && FindDefaultLocked() == null) RebalanceDefaultLocked();
-                SaveLocked();
+                SaveLocked(previous);
                 AiLog.Write("info", "删除 AI 服务商 " + cur.Name + "（" + MaskKey(cur.ApiKey) + "）");
                 return true;
             }
@@ -168,7 +172,8 @@ namespace DeskBox.Ai
         {
             lock (_lock)
             {
-                if (SetDefaultLocked(id)) SaveLocked();
+                var previous = SnapshotLocked();
+                if (SetDefaultLocked(id)) SaveLocked(previous);
             }
         }
 
@@ -179,9 +184,10 @@ namespace DeskBox.Ai
             {
                 var cur = _providers.FirstOrDefault(x => x.Id == id);
                 if (cur == null) return false;
+                var previous = SnapshotLocked();
                 cur.ApiKey = key == null ? "" : key.Trim();
                 cur.UpdatedAt = Now();
-                SaveLocked();
+                SaveLocked(previous);
                 return true;
             }
         }
@@ -321,7 +327,12 @@ namespace DeskBox.Ai
             }
         }
 
-        private void SaveLocked()
+        private List<AiProvider> SnapshotLocked()
+        {
+            return _providers.Select(provider => provider.Clone()).ToList();
+        }
+
+        private void SaveLocked(List<AiProvider> previous = null)
         {
             try
             {
@@ -330,11 +341,17 @@ namespace DeskBox.Ai
                 dto.version = FileVersion;
                 dto.providers = new List<ProviderDto>();
                 foreach (var p in _providers) dto.providers.Add(ToDto(p));
-                WriteAtomic(dataFile, Ser.Serialize(dto));
+                Json.SaveTextAtomic(dataFile, Ser.Serialize(dto));
             }
             catch (Exception ex)
             {
-                AiLog.Write("error", "保存 AI 配置失败：" + ex.Message);
+                if (previous != null)
+                {
+                    _providers.Clear();
+                    _providers.AddRange(previous);
+                }
+                AiLog.Write("error", "保存 AI 配置失败：" + ex.GetType().Name);
+                throw;
             }
         }
 
@@ -364,25 +381,6 @@ namespace DeskBox.Ai
             }
         }
 
-        private static void WriteAtomic(string path, string content)
-        {
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, content, Utf8NoBom);
-            if (File.Exists(path))
-            {
-                try { File.Replace(tmp, path, null); }
-                catch
-                {
-                    File.Delete(path);
-                    File.Move(tmp, path);
-                }
-            }
-            else
-            {
-                File.Move(tmp, path);
-            }
-        }
-
         // ---------------- 旧版 ai.json 迁移 ----------------
 
         private void MigrateLegacyLocked()
@@ -392,7 +390,7 @@ namespace DeskBox.Ai
             try { if (File.Exists(legacy + ".migrated")) File.Delete(legacy + ".migrated"); }
             catch (Exception ex) { AiLog.Write("warn", "ai.json.migrated 残留清理失败：" + ex.Message); }
             if (!File.Exists(legacy)) return;
-            bool migratedOk = true;
+            bool migratedOk = false;
             try
             {
                 var cfg = Ser.Deserialize<Dictionary<string, string>>(File.ReadAllText(legacy, Encoding.UTF8));
@@ -417,16 +415,17 @@ namespace DeskBox.Ai
                         p.UpdatedAt = Now();
                         p.TimeoutMs = 60000;
                         p.MaxRetries = 1;
+                        var previous = SnapshotLocked();
                         _providers.Add(p);
-                        SaveLocked();
+                        SaveLocked(previous);
+                        migratedOk = true;
                         AiLog.Write("info", "已迁移旧版 ai.json（Key " + MaskKey(key) + "，模型 " + model + "），密钥已加密");
                     }
                 }
             }
             catch (Exception ex)
             {
-                migratedOk = false;
-                AiLog.Write("warn", "旧版 ai.json 迁移失败（保留源文件待重试）：" + ex.Message);
+                AiLog.Write("warn", "旧版 ai.json 迁移失败（保留源文件待重试）：" + ex.GetType().Name);
             }
             finally
             {
@@ -483,12 +482,7 @@ namespace DeskBox.Ai
             d.apiKeyEnc = "";
             if (!string.IsNullOrEmpty(p.ApiKey))
             {
-                try { d.apiKeyEnc = ProtectKey(p.ApiKey); }
-                catch (Exception ex)
-                {
-                    // 加密失败时宁可丢弃密钥，也绝不写明文
-                    AiLog.Write("error", "API Key 加密失败（" + p.Name + "），未保存密钥：" + ex.Message);
-                }
+                d.apiKeyEnc = ProtectKey(p.ApiKey);
             }
             d.timeoutMs = p.TimeoutMs;
             d.maxRetries = p.MaxRetries;
@@ -576,7 +570,7 @@ namespace DeskBox.Ai
                 var e = new LogEntry();
                 e.Id = "l_" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 e.Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                e.Level = string.IsNullOrEmpty(level) ? "info" : level;
+                e.Level = string.IsNullOrEmpty(level) ? "info" : AppLog.Redact(level);
                 e.Action = "ai";
                 e.Message = global::DeskBox.AppLog.Redact(message ?? "");
                 lock (_lock)

@@ -150,19 +150,7 @@ namespace DeskBox
 
         private static void WriteAtomic(string path, string content)
         {
-            var tmp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    var bytes = new UTF8Encoding(false).GetBytes(content);
-                    stream.Write(bytes, 0, bytes.Length);
-                    stream.Flush(true);
-                }
-                if (File.Exists(path)) File.Replace(tmp, path, null);
-                else File.Move(tmp, path);
-            }
-            finally { if (File.Exists(tmp)) File.Delete(tmp); }
+            Core.Json.SaveTextAtomic(path, content);
         }
 
         // ---------- 日志 ----------
@@ -175,8 +163,8 @@ namespace DeskBox
                 {
                     Id = "l_" + Guid.NewGuid().ToString("N").Substring(0, 8),
                     Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                    Level = level,
-                    Action = action,
+                    Level = AppLog.Redact(level),
+                    Action = AppLog.Redact(action),
                     Message = AppLog.Redact(message)
                 };
                 File.AppendAllText(Path.Combine(DataDir, "logs.jsonl"), Json.Serialize(e) + "\n", new UTF8Encoding(false));
@@ -243,7 +231,7 @@ namespace DeskBox
             {
                 var dir = Store.DataDir;
                 Directory.CreateDirectory(dir);
-                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + Redact(message) + Environment.NewLine;
+                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + Redact(level) + "/" + Redact(action) + "] " + Redact(message) + Environment.NewLine;
                 File.AppendAllText(Path.Combine(dir, "deskbox.log"), line, new UTF8Encoding(false));
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine("AppLog failed: " + ex.GetType().Name); }

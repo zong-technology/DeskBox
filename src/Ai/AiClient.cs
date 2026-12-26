@@ -5,7 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Web.Script.Serialization;
 
@@ -218,7 +217,7 @@ namespace DeskBox.Ai
             });
             if (last.Ok) return;
             AiLog.Write(last.Cancelled ? "warn" : "error",
-                "AI 流式请求失败 [" + ProviderLabel() + "] " + last.ErrorKind + " - " + last.Error + "（" + sw.ElapsedMilliseconds + "ms）");
+                "AI 流式请求失败 [" + ProviderLabel() + "] " + last.ErrorKind + "（" + sw.ElapsedMilliseconds + "ms）");
         }
 
         private StreamOutcome StreamOnce(AiChatRequest req, CancellationToken ct, Action<AiStreamChunk> onChunk)
@@ -918,14 +917,7 @@ namespace DeskBox.Ai
         internal static string Sanitize(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            try
-            {
-                s = Regex.Replace(s, @"sk-[A-Za-z0-9_\-]{6,}", "sk-***");
-                s = Regex.Replace(s, @"(?i)bearer\s+[A-Za-z0-9_\-\.]{6,}", "Bearer ***");
-                s = Regex.Replace(s, "(?i)(\"(?:api[_-]?key|authorization|token)\"\\s*:\\s*\")[^\"]{6,}", "$1***");
-                s = Regex.Replace(s, @"(?i)\b(api[_-]?key|authorization|token)\b\s*[:=]\s*[^\s,;""}]{6,}", "$1: ***");
-            }
-            catch (Exception ex) { AppLog.Write("warn", "silent", "AiClient.cs:928 " + ex.Message); }
+            s = AppLog.Redact(s);
             s = s.Replace("\r", " ").Replace("\n", " ").Trim();
             if (s.Length > 300) s = s.Substring(0, 300) + "…";
             return s;
@@ -942,7 +934,7 @@ namespace DeskBox.Ai
         {
             if (r == null || r.Ok) return;
             AiLog.Write(r.Cancelled ? "warn" : "error",
-                "AI 请求失败 [" + ProviderLabel() + "] " + r.ErrorKind + " - " + r.Error + "（" + r.ElapsedMs + "ms）");
+                "AI 请求失败 [" + ProviderLabel() + "] " + r.ErrorKind + "（" + r.ElapsedMs + "ms）");
         }
 
         // ---------------- JSON 取值小工具 ----------------

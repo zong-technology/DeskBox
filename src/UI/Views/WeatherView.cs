@@ -110,12 +110,18 @@ namespace DeskBox.UI.Views
             _status.Text = list.Count == 0 ? "没有找到匹配城市（检查网络）" : "找到 " + list.Count + " 个城市，双击切换";
         }
 
+        private bool SaveCity(Action change)
+        {
+            try { change(); return true; }
+            catch (Exception ex) { _status.Text = "城市设置保存失败，请检查数据目录后重试。" + ex.Message; return false; }
+        }
+
         private void SwitchToSelectedCity()
         {
             var row = _cityList.SelectedRow;
             var city = row == null ? null : row.Tag as CityInfo;
             if (city == null) { _status.Text = "先选中一个城市"; return; }
-            _cities.SetCurrent(city);
+            if (!SaveCity(() => _cities.SetCurrent(city))) return;
             _status.Text = "已切换到 " + city.Display + "（" + city.Lat.ToString("0.##") + ", " + city.Lon.ToString("0.##") + "）";
             LoadCurrent(true);
         }
@@ -125,7 +131,7 @@ namespace DeskBox.UI.Views
             var row = _cityList.SelectedRow;
             var city = row == null ? null : row.Tag as CityInfo;
             if (city == null) { _status.Text = "先选中一个城市"; return; }
-            _cities.AddFavorite(city);
+            if (!SaveCity(() => _cities.AddFavorite(city))) return;
             _cityList.SetRows(BuildCityRows());
             _status.Text = "已加入常用：" + city.Display;
         }
@@ -135,7 +141,7 @@ namespace DeskBox.UI.Views
             var row = _cityList.SelectedRow;
             var city = row == null ? null : row.Tag as CityInfo;
             if (city == null) { _status.Text = "先选中一个城市"; return; }
-            _cities.RemoveFavorite(city.Key);
+            if (!SaveCity(() => _cities.RemoveFavorite(city.Key))) return;
             _cityList.SetRows(BuildCityRows());
             _status.Text = "已移除常用：" + city.Display;
         }

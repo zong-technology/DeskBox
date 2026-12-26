@@ -1702,10 +1702,14 @@ namespace DeskBox.UI
             var project = _projectScope;
             if (_index == null || project == null || !project.CanAccessPath(project.Root) || !Directory.Exists(project.Root)) return;
             var roots = _index.Roots;
-            if (roots.Any(root => string.Equals(root, project.Root, StringComparison.OrdinalIgnoreCase))) return;
+            if (roots.Any(root => string.Equals(root, project.Root, ProjectContext.PathComparison))) return;
             roots.Add(project.Root);
-            _index.Configure(roots, _index.Excludes);
-            _index.Rebuild();
+            try
+            {
+                _index.Configure(roots, _index.Excludes);
+                _index.Rebuild();
+            }
+            catch (Exception ex) { AppLog.Write("error", "fs.index", "项目索引配置保存失败 · " + ex.GetType().Name); }
         }
 
         private void OnIndexUpdated()

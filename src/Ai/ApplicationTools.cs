@@ -62,7 +62,7 @@ namespace DeskBox.Ai
                 if(args.ContainsKey("due"))task.Due=Get(args,"due");if(args.ContainsKey("priority"))task.Priority=Get(args,"priority");
                 DateTime due;if(string.IsNullOrWhiteSpace(task.Title)||!new[]{"low","normal","high"}.Contains(task.Priority)||(!string.IsNullOrEmpty(task.Due)&&!DateTime.TryParseExact(task.Due,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out due)))return ToolResult.Fail("标题、优先级或截止日期无效");
                 if(args.ContainsKey("done")){bool done;if(!bool.TryParse(Get(args,"done"),out done))return ToolResult.Fail("done必须是true或false");task.Done=done;task.DoneAt=done?(task.DoneAt>0?task.DoneAt:DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()):0;}
-                ctx.Store.Tasks[index]=task;try{ctx.Store.SaveTasksOnly();}catch{ctx.Store.Tasks[index]=original;throw;}ctx.Store.Log("info","task","AI更新任务："+task.Title);Refresh(ctx);
+                ctx.Store.Tasks[index]=task;try{ctx.Store.SaveTasksOnly();}catch{ctx.Store.Tasks[index]=original;throw;}ctx.Store.Log("info","task","AI 更新任务 "+task.Id);Refresh(ctx);
                 return ToolResult.Success(Json.ToJson(new{Task=task,Expected=TaskStamp(task)}));
             }
             if(Name=="project.list")

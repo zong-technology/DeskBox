@@ -79,6 +79,8 @@ namespace DeskBox.Ai
         private readonly Store _store;
         private ProviderStore _providers;
         private readonly List<ChatSession> _sessions = new List<ChatSession>();
+        // Preserve orphan rows in their original project file. Never feed them to an unbound prompt.
+        private List<Dictionary<string, object>> unassigned = new List<Dictionary<string, object>>();
         private ChatSession _current;
         private volatile CancellationTokenSource _cts;
         private readonly object _lock = new object();
@@ -127,20 +129,20 @@ namespace DeskBox.Ai
             bool directory = Directory.Exists(path);
             var paths = directory ? AllowedRoots : AllowedFiles;
             if (!directory && (PendingFiles.Length >= 8 || !File.Exists(path))) return false;
-            if (!paths.Contains(path, StringComparer.OrdinalIgnoreCase)) paths.Add(path);
-            if (!directory && !pendingFiles.Contains(path, StringComparer.OrdinalIgnoreCase)) pendingFiles.Add(path);
+            if (!paths.Contains(path, ProjectContext.PathComparer)) paths.Add(path);
+            if (!directory && !pendingFiles.Contains(path, ProjectContext.PathComparer)) pendingFiles.Add(path);
             return true;
         }
 
         private readonly List<string> pendingFiles = new List<string>();
         public string[] PendingFiles
         {
-            get { return pendingFiles.Where(path => AllowedFiles.Contains(path, StringComparer.OrdinalIgnoreCase)).ToArray(); }
+            get { return pendingFiles.Where(path => AllowedFiles.Contains(path, ProjectContext.PathComparer)).ToArray(); }
         }
 
         public void ClearPendingFiles()
         {
-            foreach (var path in PendingFiles) AllowedFiles.RemoveAll(item => string.Equals(path, item, StringComparison.OrdinalIgnoreCase));
+            foreach (var path in PendingFiles) AllowedFiles.RemoveAll(item => string.Equals(path, item, ProjectContext.PathComparison));
             pendingFiles.Clear();
         }
 
@@ -216,7 +218,8 @@ namespace DeskBox.Ai
         {
             if(Busy)throw new InvalidOperationException("请先停止当前对话，再切换 AI 环境。");
             if(environment==AiEnvironment.Mode)return;
-            Save();environment=AiEnvironment.Mode;ClearPendingFiles();AllowedFiles.Clear();AllowedRoots.Clear();
+            if (!TrySave()) throw new IOException("对话未能保存，请检查数据目录后重试。");
+            environment=AiEnvironment.Mode;ClearPendingFiles();AllowedFiles.Clear();AllowedRoots.Clear();
             lock (_lock) _sessions.Clear();
             Load();
         }
@@ -362,6 +365,11 @@ namespace DeskBox.Ai
 
         private bool CanStartTurn()
         {
+            if (environment != AiEnvironment.Mode)
+            {
+                SetStatusSafe("对话环境尚未切换，请检查保存状态并重新切换环境。");
+                return false;
+            }
             if (Busy || !HasCurrentSession()) return false;
             var session = _current;
             RefreshPermissions();
@@ -479,10 +487,10 @@ namespace DeskBox.Ai
             if (PermissionRoots == null) return;
             var roots = PermissionRoots() ?? new List<string>();
             bool enabled = FileAccessEnabled == null || FileAccessEnabled();
-            bool changed = _permissionsLoaded && (enabled != _lastFileAccess || !roots.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).SequenceEqual(_savedRoots.OrderBy(x => x, StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase));
+            bool changed = _permissionsLoaded && (enabled != _lastFileAccess || !roots.OrderBy(x => x, ProjectContext.PathComparer).SequenceEqual(_savedRoots.OrderBy(x => x, ProjectContext.PathComparer), ProjectContext.PathComparer));
             if (changed)
             {
-                var removed = _savedRoots.Where(x => !roots.Contains(x, StringComparer.OrdinalIgnoreCase)).ToArray();
+                var removed = _savedRoots.Where(x => !roots.Contains(x, ProjectContext.PathComparer)).ToArray();
                 AllowedFiles.RemoveAll(x => removed.Any(r => Under(x, r)));
                 AllowedRoots.RemoveAll(x => removed.Any(r => Under(x, r)));
                 if (!enabled) { ClearPendingFiles(); AllowedFiles.Clear(); AllowedRoots.Clear(); }
@@ -497,10 +505,10 @@ namespace DeskBox.Ai
         private List<string> EffectiveRoots(ProjectContext project)
         {
             RefreshPermissions();
-            var roots = _savedRoots.Concat(AllowedRoots ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase);
+            var roots = _savedRoots.Concat(AllowedRoots ?? new List<string>()).Distinct(ProjectContext.PathComparer);
             if (project == null) return new List<string>(); // 未绑定默认拒绝文件根
             return roots.Select(root => Under(project.Root, root) ? project.Root : root)
-                .Where(project.CanAccessPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                .Where(project.CanAccessPath).Distinct(ProjectContext.PathComparer).ToList();
         }
         /// <summary>自动化引擎（供 workflow.run 工具使用）。</summary>
         public DeskBox.Automation.WorkflowEngine Workflows;
@@ -657,7 +665,6 @@ namespace DeskBox.Ai
             var ctx = new ToolContext
             {
                 Store = _store, Project = project, Cancellation = token, FileAccessEnabled = FileAccessEnabled,
-                RequireProjectForFiles = true,
                 Ai = AiService.Instance, Workflows = Workflows, Projects = Projects, Sync = Sync, Cloud = Cloud,
                 Files = Files, Navigate = Navigate, TiaRead = TiaRead == null ? (Func<string, string>)null : name => TiaRead(project, name), RefreshApp = RefreshApp, UiInvoke = UiInvoke,
                 Confirm = text => true // AgentRuntime already requested approval for protected tools.
@@ -804,7 +811,9 @@ namespace DeskBox.Ai
 
         // ---------- 持久化 ----------
 
-        public void Save()
+        public void Save() { TrySave(); }
+
+        private bool TrySave()
         {
             try
             {
@@ -816,33 +825,66 @@ namespace DeskBox.Ai
                         if (s.Messages.Count > 200) s.Messages = s.Messages.Skip(s.Messages.Count - 200).ToList();
                     }
                     // The files read by earlier DeskBox releases contain unbound sessions only.
-                    var scoped = trimmed.Where(session => !string.IsNullOrEmpty(session.ProjectId)).ToList();
+                    var scoped = trimmed.Where(session => !string.IsNullOrEmpty(session.ProjectId)).Cast<object>().Concat(unassigned).ToList();
                     if (scoped.Count != 0 || File.Exists(ProjectSessionsFile))
                         Json.SaveAtomic(ProjectSessionsFile, scoped, true);
                     Json.SaveAtomic(SessionsFile, trimmed.Where(session => string.IsNullOrEmpty(session.ProjectId)).ToList());
                 }
+                return true;
             }
-            catch (Exception ex) { AppLog.Write("error", "ai", "保存对话失败: " + ex.Message); }
+            catch (Exception ex)
+            {
+                AppLog.Write("error", "ai", "保存对话失败 · " + ex.GetType().Name);
+                SetStatusSafe("对话保存失败，请检查数据目录权限后重试。");
+                return false;
+            }
         }
 
         public void Load()
         {
             try
             {
-                var legacy = Json.Load(SessionsFile, new List<ChatSession>());
-                var scoped = Json.Load<List<ChatSession>>(ProjectSessionsFile, null)
-                    ?? Json.Load(ProjectSessionsFile + ".bak", new List<ChatSession>());
-                var list = scoped.Concat(legacy)
+                var legacy = Json.Load(SessionsFile, new List<Dictionary<string, object>>());
+                var scoped = Json.Load<List<Dictionary<string, object>>>(ProjectSessionsFile, null)
+                    ?? Json.Load(ProjectSessionsFile + ".bak", new List<Dictionary<string, object>>());
+                var assigned = new List<ChatSession>();
+                var orphans = new List<Dictionary<string, object>>();
+                foreach (var row in scoped)
+                {
+                    object id;
+                    if (row == null || !row.TryGetValue("ProjectId", out id) || string.IsNullOrWhiteSpace(id as string))
+                    {
+                        orphans.Add(row);
+                        continue;
+                    }
+                    var session = Json.FromJson<ChatSession>(Json.ToJson(row));
+                    if (session == null || session.ProjectId != (string)id) orphans.Add(row);
+                    else assigned.Add(session);
+                }
+                foreach (var row in legacy)
+                {
+                    if (row == null) continue;
+                    var session = Json.FromJson<ChatSession>(Json.ToJson(row));
+                    if (session == null) continue;
+                    // Earlier releases did not record project provenance. Keep the conversation
+                    // accessible locally, without treating it as cleared for an external model.
+                    object id;
+                    if ((!row.TryGetValue("ProjectId", out id) || id == null) && session.Messages != null && session.Messages.Count != 0)
+                        session.ContainsValidationData = true;
+                    assigned.Add(session);
+                }
+                var list = assigned
                     .Where(session => session != null && !string.IsNullOrEmpty(session.Id) && session.Messages != null)
                     .GroupBy(session => Tuple.Create(session.ProjectId ?? "", session.Id))
                     .Select(group => group.OrderByDescending(session => session.UpdatedAt).First()).ToList();
                 foreach(var session in list.Where(s=>s!=null && s.Messages!=null))
-                    foreach(var message in session.Messages.Where(m=>m.Streaming)){
+                    foreach(var message in session.Messages.Where(m=>m != null && m.Streaming)){
                         message.Streaming=false;message.Interrupted=message.Role=="assistant";
                         if (message.Interrupted && string.IsNullOrEmpty(message.Error)) message.Error = "上次运行中断，已保留可恢复的消息。";
                     }
                 lock (_lock)
                 {
+                    unassigned = orphans;
                     _sessions.Clear();
                     _sessions.AddRange(list.Where(s => s != null && !string.IsNullOrEmpty(s.Id) && s.Messages != null));
                 }

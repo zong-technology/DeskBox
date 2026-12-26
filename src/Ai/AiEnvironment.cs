@@ -1,7 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Net;
-using System.Text;
 using System.Threading;
 using DeskBox.Core;
 
@@ -29,9 +28,7 @@ namespace DeskBox.Ai
             lock(Gate) {
                 if(Mode==mode)return;
                 var path=Path.Combine(AppPaths.DataDir,"ai-environment.json");Directory.CreateDirectory(AppPaths.DataDir);
-                var temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";
-                try {File.WriteAllText(temporary,Json.ToJson(mode),new UTF8Encoding(false));if(File.Exists(path))File.Replace(temporary,path,null);else File.Move(temporary,path);}
-                finally {if(File.Exists(temporary))File.Delete(temporary);}
+                Json.SaveAtomic(path, mode);
                 previous=_lifetime;_lifetime=new CancellationTokenSource();_mode=mode;
             }
             try {previous.Cancel();} catch (AggregateException ex) { AppLog.Write("warn", "silent", "AiEnvironment.cs " + ex.Message); } // Every registered request is notified even if a disposed transport throws.

@@ -89,7 +89,7 @@ namespace DeskBox.Fs
                     RebuildGroupsLocked();
                 }
 
-                Save();
+                SaveFavoritesOnly();
                 if (_store != null)
                     _store.Log("info", "favorite", (added ? "收藏 " : "更新收藏 ") + p + " [" + g + "]");
             }
@@ -119,7 +119,7 @@ namespace DeskBox.Fs
                     RebuildGroupsLocked();
                 }
                 if (!removed) return;
-                Save();
+                SaveFavoritesOnly();
                 if (_store != null) _store.Log("info", "favorite", "取消收藏 " + p);
             }
             catch (Exception ex)
@@ -299,20 +299,17 @@ namespace DeskBox.Fs
 
         private void SaveFavoritesLocked()
         {
-            try { Json.Save(AppPaths.File("favorites.json"), _favorites); }
-            catch (Exception ex) { Fail("保存 favorites.json 失败", ex); }
+            Json.Save(AppPaths.File("favorites.json"), _favorites);
         }
 
         private void SaveRecentLocked()
         {
-            try { Json.Save(AppPaths.File("recent.json"), _recent); }
-            catch (Exception ex) { Fail("保存 recent.json 失败", ex); }
+            Json.Save(AppPaths.File("recent.json"), _recent);
         }
 
         private void SaveTagsLocked()
         {
-            try { Json.Save(AppPaths.File("tags.json"), _tags); }
-            catch (Exception ex) { Fail("保存 tags.json 失败", ex); }
+            Json.Save(AppPaths.File("tags.json"), _tags);
         }
 
         private void LoadAll()

@@ -56,40 +56,36 @@ namespace DeskBox.Core
             catch (Exception ex) { AppLog.Write("warn", "weather", "读取城市配置失败: " + ex.Message); }
         }
 
-        public void Save()
+        public void Save() { Publish(_favorites.ToList(), _current); }
+
+        private void Publish(List<CityInfo> favorites, CityInfo current)
         {
-            try
-            {
-                Json.Save(FilePath, new CityFile
-                {
-                    Favorites = _favorites,
-                    CurrentKey = _current != null ? _current.Key : ""
-                });
-            }
-            catch (Exception ex) { AppLog.Write("error", "weather", "保存城市配置失败: " + ex.Message); }
+            Json.Save(FilePath, new CityFile { Favorites = favorites, CurrentKey = current == null ? "" : current.Key });
+            _favorites.Clear();
+            _favorites.AddRange(favorites);
+            _current = current;
         }
 
         public void SetCurrent(CityInfo city)
         {
             if (city == null) return;
-            _current = city;
-            if (!_favorites.Any(c => c.Key == city.Key)) _favorites.Add(city);
-            Save();
+            var next = Favorites;
+            if (!next.Any(c => c.Key == city.Key)) next.Add(city);
+            Publish(next, city);
         }
 
         public void AddFavorite(CityInfo city)
         {
-            if (city == null) return;
-            if (_favorites.Any(c => c.Key == city.Key)) return;
-            _favorites.Add(city);
-            Save();
+            if (city == null || _favorites.Any(c => c.Key == city.Key)) return;
+            var next = Favorites;
+            next.Add(city);
+            Publish(next, _current);
         }
 
         public void RemoveFavorite(string key)
         {
-            _favorites.RemoveAll(c => c.Key == key);
-            if (_current != null && _current.Key == key) _current = _favorites.FirstOrDefault();
-            Save();
+            var next = _favorites.Where(c => c.Key != key).ToList();
+            Publish(next, _current != null && _current.Key == key ? next.FirstOrDefault() : _current);
         }
 
         public class CityFile

@@ -134,7 +134,7 @@ namespace DeskBox.Automation
             Runs.Insert(0, run);
             if (Runs.Count > 500) Runs = Runs.Take(500).ToList();
             Save();
-            try { Json.AppendLine(RunFile, run); } catch (Exception ex) { AppLog.Write("warn", "automation", "运行记录追加失败：" + ex.Message); }
+            AppendReceipt(run);
             var h = RunCompleted;
             if (h != null) h(run);
             return run;
@@ -245,7 +245,7 @@ namespace DeskBox.Automation
             {
                 Id = "run_" + Guid.NewGuid().ToString("N").Substring(0, 8),
                 WorkflowId = workflowId,
-                WorkflowName = wf == null ? "?" : wf.Name,
+                WorkflowName = wf == null ? "?" : AppLog.Redact(wf.Name),
                 Ts = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
                 DryRun = dryRun
             };
@@ -293,7 +293,7 @@ namespace DeskBox.Automation
 
                 // 3) 动作（单次最多 200 个文件）
                 if (files.Count > 200) { files = files.Take(200).ToList(); run.Steps.Add("已截断到 200 个文件"); }
-                int affected = 0;
+                int affected = 0, failures = 0;
                 foreach (var action in wf.Actions)
                 {
                     string type = (action.Type ?? "").ToLowerInvariant();
@@ -317,11 +317,12 @@ namespace DeskBox.Automation
                             }
                             else if (type == "backup" || type == "deletetobackup")
                             {
-                                var dir = Path.Combine(AppPaths.BackupDir, "wf_" + DateTime.Now.ToString("yyyyMMdd_HHmmss"));
+                                var dir = Path.Combine(AppPaths.BackupDir, "wf_" + run.Id);
                                 if (!dryRun)
                                 {
                                     Directory.CreateDirectory(dir);
-                                    File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
+                                    using (var input = File.OpenRead(f))
+                                        Json.WriteAtomic(Path.Combine(dir, Path.GetFileName(f)), input.CopyTo, createOnly: true);
                                     if (type == "deletetobackup") File.Delete(f);
                                 }
                                 affected++;
@@ -331,16 +332,18 @@ namespace DeskBox.Automation
                                 var find = action.Get("find", "");
                                 var repl = action.Get("replace", "");
                                 var newName = Path.GetFileNameWithoutExtension(f).Replace(find, repl) + Path.GetExtension(f);
+                                if (!AppPaths.IsFileName(newName)) throw new IOException("重命名仅允许文件名。");
                                 if (!dryRun && newName != Path.GetFileName(f))
                                 {
                                     var dst = Path.Combine(Path.GetDirectoryName(f), newName);
-                                    if (!File.Exists(dst)) File.Move(f, dst);
+                                    File.Move(f, dst);
                                 }
                                 affected++;
                             }
                         }
                         catch (Exception ex)
                         {
+                            failures++;
                             run.Steps.Add("失败：" + Path.GetFileName(f) + " - " + ex.Message);
                         }
                     }
@@ -348,9 +351,10 @@ namespace DeskBox.Automation
                 }
 
                 run.Affected = affected;
-                run.Ok = true;
+                run.Ok = failures == 0;
                 run.Message = (dryRun ? "预演完成，未改动文件。将影响 " : "执行完成，影响 ") + affected + " 个文件";
-                if (dryRun && affected == 0) run.Message = "预演完成：没有匹配到文件";
+                if (failures > 0) run.Message += "，失败 " + failures + " 项";
+                else if (dryRun && affected == 0) run.Message = "预演完成：没有匹配到文件";
             }
             catch (Exception ex)
             {
@@ -362,8 +366,20 @@ namespace DeskBox.Automation
             return run;
         }
 
+        private static void AppendReceipt(WorkflowRun run)
+        {
+            try { Json.AppendLine(RunFile, run); }
+            catch (Exception)
+            {
+                run.ReceiptState = "failed";
+                run.Message += "。运行记录未能保存，请检查数据目录权限。";
+            }
+        }
+
         private void Finish(Workflow wf, WorkflowRun run)
         {
+            run.Message = AppLog.Redact(run.Message);
+            run.Steps = run.Steps.Select(AppLog.Redact).ToList();
             if (wf != null)
             {
                 wf.LastRunAt = run.Ts;
@@ -372,7 +388,7 @@ namespace DeskBox.Automation
             }
             Runs.Insert(0, run);
             if (Runs.Count > 500) Runs = Runs.Take(500).ToList();
-            Json.AppendLine(RunFile, run);
+            AppendReceipt(run);
             try { _store.Log(run.Ok ? "info" : "error", "system", "工作流「" + run.WorkflowName + "」：" + run.Message); } catch (Exception ex) { AppLog.Write("warn", "automation", "工作流日志写入失败：" + ex.Message); }
             var h = RunCompleted;
             if (h != null) h(run);

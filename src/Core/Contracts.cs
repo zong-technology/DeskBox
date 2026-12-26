@@ -25,6 +25,13 @@ namespace DeskBox.Core
             Directory.CreateDirectory(PluginDir);
         }
 
+        internal static bool IsFileName(string name)
+        {
+            return !string.IsNullOrWhiteSpace(name) && name != "." && name != ".." &&
+                !name.EndsWith(".", StringComparison.Ordinal) && !name.EndsWith(" ", StringComparison.Ordinal) &&
+                name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.IndexOfAny(new[] { '/', '\\', ':' }) < 0;
+        }
+
         public static string File(string name) { return Path.Combine(DataDir, name); }
     }
 
@@ -51,43 +58,55 @@ namespace DeskBox.Core
         public static void Save<T>(string path, T value)
         {
             try { SaveAtomic(path, value); }
-            catch (Exception ex) { AppLog.Write("error", "system", "保存失败 " + path + ": " + ex.Message); }
+            catch (Exception ex)
+            {
+                AppLog.Write("error", "system", "保存失败 · " + ex.GetType().Name);
+                throw;
+            }
         }
 
         internal static void SaveAtomic<T>(string path, T value, bool keepPrevious = false, bool createOnly = false)
         {
+            SaveTextAtomic(path, Ser.Serialize(value), new UTF8Encoding(false), keepPrevious, createOnly);
+        }
+
+        public static void SaveTextAtomic(string path, string text)
+        {
+            SaveTextAtomic(path, text, new UTF8Encoding(false));
+        }
+
+        internal static void SaveTextAtomic(string path, string text, Encoding encoding, bool keepPrevious = false, bool createOnly = false)
+        {
+            WriteAtomic(path, stream =>
+            {
+                using (var writer = new StreamWriter(stream, encoding, 32768, true)) writer.Write(text ?? "");
+            }, keepPrevious, createOnly);
+        }
+
+        internal static void WriteAtomic(string path, Action<Stream> write, bool keepPrevious = false, bool createOnly = false)
+        {
+            path = Path.GetFullPath(path);
             var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            // Keep sibling temporary names independent of the destination length on legacy Windows paths.
-            var tmp = Path.Combine(dir ?? "", ".deskbox-" + Guid.NewGuid().ToString("N") + ".tmp");
+            Directory.CreateDirectory(dir);
+            var tmp = Path.Combine(dir, ".deskbox-" + Guid.NewGuid().ToString("N") + ".tmp");
+            bool created = false;
             try
             {
-                var bytes = new UTF8Encoding(false).GetBytes(Ser.Serialize(value));
                 using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
-                    stream.Write(bytes, 0, bytes.Length);
+                    created = true;
+                    write(stream);
                     stream.Flush(true);
                 }
                 if (!createOnly && File.Exists(path)) File.Replace(tmp, path, keepPrevious ? path + ".bak" : null);
                 else File.Move(tmp, path);
+                created = false;
             }
-            finally { if (File.Exists(tmp)) File.Delete(tmp); }
-        }
-
-        /// <summary>文本原子写入：tmp+Flush+Replace，避免直写截断状态文件。</summary>
-        public static void SaveTextAtomic(string path, string text)
-        {
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var tmp = Path.Combine(dir ?? "", ".deskbox-" + Guid.NewGuid().ToString("N") + ".tmp");
-            try
+            finally
             {
-                var bytes = new UTF8Encoding(false).GetBytes(text ?? "");
-                using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                { stream.Write(bytes, 0, bytes.Length); stream.Flush(true); }
-                if (File.Exists(path)) File.Replace(tmp, path, null); else File.Move(tmp, path);
+                try { if (created) File.Delete(tmp); }
+                catch (Exception ex) { AppLog.Write("warn", "system", "临时文件清理失败 · " + ex.GetType().Name); }
             }
-            finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch (Exception ex) { AppLog.Write("warn", "system", "临时文件清理失败 " + tmp + ": " + ex.Message); } }
         }
 
         public static void AppendLine<T>(string path, T value)
@@ -98,7 +117,7 @@ namespace DeskBox.Core
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 File.AppendAllText(path, Ser.Serialize(value) + "\n", new UTF8Encoding(false));
             }
-            catch (Exception ex) { AppLog.Write("error", "system", "追加失败 " + path + ": " + ex.Message); }
+            catch (Exception ex) { AppLog.Write("error", "system", "追加失败 · " + ex.GetType().Name); throw; }
         }
 
         public static List<T> ReadLines<T>(string path, int max)
@@ -367,7 +386,7 @@ namespace DeskBox.Core
         // separators. A scheme and its credential must be masked together.
         private const string Credential = @"(?:""(?:\\.|[^""\\])*""?|'(?:\\.|[^'\\])*'?|[^\s,;""'&}]+)";
         private static readonly Regex SensitiveValue = new Regex(
-            @"((?:token|api[_-]?key|password|secret|authorization)[""']?\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?(" + Credential + ")",
+            @"((?:token|api[_-]?key|password|passwd|pwd|secret|authorization|access[_-]?key|signature|sig|apiKeyEnc|private[_-]?key|cookie)[""']?\s*[:=]\s*)(?:(?:Bearer|Basic)\s+)?(" + Credential + ")",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex Authentication = new Regex(@"\b(Bearer|Basic)\s+" + Credential,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -375,14 +394,17 @@ namespace DeskBox.Core
         public static string Redact(string message)
         {
             if (string.IsNullOrEmpty(message)) return message;
-            var safe = SensitiveValue.Replace(message, match =>
+            var safe = Regex.Replace(message, @"(?im)(\b(?:set-)?cookie\s*:\s*)[^\r\n]*", "$1***");
+            safe = Regex.Replace(safe, @"(?i)(https?://)[^/\s@]+@", "$1***@");
+            safe = Regex.Replace(safe, @"(?i)([?&]key=)[^&\s#]+", "$1***");
+            safe = SensitiveValue.Replace(safe, match =>
             {
                 char first = match.Groups[2].Value[0];
                 string mask = first == '"' || first == '\'' ? first + "***" + first : "***";
                 return match.Groups[1].Value + mask;
             });
             safe = Authentication.Replace(safe, "$1 ***");
-            return Regex.Replace(safe, @"sk-[A-Za-z0-9_\-]{8,}", "sk-***");
+            return Regex.Replace(safe, @"sk-[A-Za-z0-9_\-]{6,}", "sk-***");
         }
 
         public static void Write(string level, string action, string message)
@@ -390,7 +412,7 @@ namespace DeskBox.Core
             try
             {
                 System.IO.Directory.CreateDirectory(AppPaths.DataDir);
-                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + level + "/" + action + "] " + Redact(message) +
+                var line = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " [" + Redact(level) + "/" + Redact(action) + "] " + Redact(message) +
                            Environment.NewLine;
                 System.IO.File.AppendAllText(System.IO.Path.Combine(AppPaths.DataDir, "deskbox.log"), line, new UTF8Encoding(false));
             }

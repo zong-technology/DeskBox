@@ -37,7 +37,7 @@ namespace DeskBox.UI.Views
                 ReloadData();
             };
             top.Controls.AddRange(new Control[] { _type, _level, _search, refresh, clear, _stat });
-            var export=new DarkButton("导出 CSV"){Left=900,Top=2,Width=100,Palette=Palette};export.Click+=delegate{using(var dialog=new SaveFileDialog{Filter="CSV 文件|*.csv",FileName="DeskBox工作记录-"+DateTime.Now.ToString("yyyyMMdd")+".csv"})if(dialog.ShowDialog(this)==DialogResult.OK){try{System.IO.File.WriteAllText(dialog.FileName,ExportCsv(_visibleLogs),new System.Text.UTF8Encoding(true));_stat.Text="已导出 "+_visibleLogs.Count+" 条";}catch(Exception ex){_stat.Text="导出失败："+ex.Message;}}};top.Controls.Add(export);top.AutoScroll=true;
+            var export=new DarkButton("导出 CSV"){Left=900,Top=2,Width=100,Palette=Palette};export.Click+=delegate{using(var dialog=new SaveFileDialog{Filter="CSV 文件|*.csv",FileName="DeskBox工作记录-"+DateTime.Now.ToString("yyyyMMdd")+".csv"})if(dialog.ShowDialog(this)==DialogResult.OK){try{Core.Json.SaveTextAtomic(dialog.FileName,ExportCsv(_visibleLogs),new System.Text.UTF8Encoding(true));_stat.Text="已导出 "+_visibleLogs.Count+" 条";}catch(Exception ex){_stat.Text="导出失败："+ex.Message;}}};top.Controls.Add(export);top.AutoScroll=true;
 
             _list = new DarkList { Dock = DockStyle.Fill, Palette = Palette };
             _list.SetColumns(new[] { "时间", "级别", "类型", "事件 / 结果" }, new[] { 150, 70, 100, 760 });
@@ -161,7 +161,7 @@ namespace DeskBox.UI.Views
         }
         public static string ExportCsv(IEnumerable<LogEntry> logs)
         {
-            Func<string,string> cell=value=>{value=value??"";if(value.TrimStart().Length>0&&"=+-@".Contains(value.TrimStart()[0]))value="'"+value;return "\""+value.Replace("\"","\"\"")+"\"";};
+            Func<string,string> cell=value=>{value=AppLog.Redact(value??"");if(value.TrimStart().Length>0&&"=+-@".Contains(value.TrimStart()[0]))value="'"+value;return "\""+value.Replace("\"","\"\"")+"\"";};
             return "时间,级别,事件,内容\r\n"+string.Join("\r\n",logs.Select(item=>string.Join(",",new[]{DateTimeOffset.FromUnixTimeMilliseconds(item.Ts).LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss"),item.Level,item.Action,item.Message}.Select(cell))));
         }
 

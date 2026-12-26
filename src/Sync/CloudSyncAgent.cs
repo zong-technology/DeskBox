@@ -68,9 +68,7 @@ namespace DeskBox.Sync
                 var credential = Json.FromJson<CloudCredential>(text);
                 if (credential == null || !credential.Valid("desktop")) throw new InvalidDataException();
                 var encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.ToJson(credential)), null, DataProtectionScope.CurrentUser);
-                var temporary=CredentialPath+".tmp";
-                File.WriteAllText(temporary,Json.ToJson(Convert.ToBase64String(encrypted)),new UTF8Encoding(false));
-                if(File.Exists(CredentialPath))File.Replace(temporary,CredentialPath,null);else File.Move(temporary,CredentialPath);
+                Json.SaveAtomic(CredentialPath, Convert.ToBase64String(encrypted));
                 Connected=false;
                 _credential = credential; _uploadedVersions.Clear(); AccountUrl = credential.BaseUrl; Status = "云账号已连接，将自动同步"; Raise(); return true;
             }
