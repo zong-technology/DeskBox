@@ -14,8 +14,17 @@ $oldTmp = $env:TMP
 
 function Write-Result([string]$Message) {
     $line = "$(Get-Date -Format o) $Message"
-    Add-Content -LiteralPath $summary -Value $line -Encoding UTF8
     Write-Host $line
+    Add-Content -LiteralPath $summary -Value $line -Encoding UTF8
+}
+
+function Write-LogTail([string]$Path) {
+    # Let Windows PowerShell detect the BOM (build.ps1 uses UTF-16, suite logs UTF-8).
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        Get-Content -LiteralPath $Path -Tail 12 | ForEach-Object {
+            Write-Result "[$([IO.Path]::GetFileName($Path))] $_"
+        }
+    }
 }
 
 function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage) {
@@ -28,7 +37,10 @@ function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage) {
     $status = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     Write-Result "$Stage exit=$status"
-    if ($status -ne 0) { throw "$Stage failed. See $log" }
+    if ($status -ne 0) {
+        Write-LogTail $log
+        throw "$Stage failed (exit=$status). See $log"
+    }
 }
 
 function Build-Candidate {
@@ -49,21 +61,26 @@ $tests = [ordered]@{
 }
 
 $exitCode = 1
+$phase = 'setup'
 Push-Location -LiteralPath $root
 try {
     Write-Result "Output=$run OS=$([Environment]::OSVersion) PS=$($PSVersionTable.PSVersion)"
     $env:DESKBOX_HOME = (New-Item -ItemType Directory -Path "$run\auto").FullName
     $env:TEMP = (New-Item -ItemType Directory -Path "$run\tmp").FullName
     $env:TMP = $env:TEMP
+    $phase = 'compiler'
     $compiler = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw "Missing $compiler" }
+    $phase = 'framework'
     $release = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
     if ($release -lt 528040) { throw '.NET Framework 4.8 or newer required' }
     Write-Result "Framework release=$release"
+    $phase = 'git'
     if ((Test-Path .git) -and (Get-Command git.exe -ErrorAction SilentlyContinue)) {
         $head = & git.exe rev-parse HEAD 2>$null
         if ($LASTEXITCODE -eq 0) { Write-Result "HEAD=$head (see inputs.sha256 for working files)" }
     }
+    $phase = 'inputs'
     $fixture = (Resolve-Path .\tools\v5-mcp-stdio-fixture.py).Path
     $inputs = @(Get-ChildItem src -Recurse -File -Filter *.cs)
     foreach ($key in $tests.Keys) { $inputs += Get-Item "tools\$key.cs" }
@@ -77,39 +94,52 @@ try {
         '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName).Hash, $_.FullName.Substring($root.Length + 1)
     } | Set-Content -LiteralPath "$run\inputs.sha256" -Encoding UTF8
 
-    Write-Result 'START build.ps1'
+    $phase = 'build.ps1'
+    Write-Result "START build.ps1 inputs=$($inputs.Count) compiler=$compiler"
     $common = @(Build-Candidate)
     $app = Get-Item -LiteralPath "$run\DeskBox.exe"
     Write-Result "PASS build SHA256=$((Get-FileHash -LiteralPath $app.FullName).Hash)"
     $failed = 0
     foreach ($name in $tests.Keys) {
         try {
+            $phase = "$name-build"
             $binary = Join-Path $run "$name.exe"
-            $options = $common + @('/target:exe', "/main:$($tests[$name])", "/out:$binary", "tools\$name.cs")
-            Invoke-Logged $compiler $options "$name-build"
+            # Framework csc starts a new input set for a late /target or /out.
+            # $common already contains all src files, so put output switches first.
+            $options = @('/target:exe', "/main:$($tests[$name])", "/out:$binary") + $common + @("tools\$name.cs")
+            Invoke-Logged $compiler $options $phase
             $parameters = @()
             $pattern = '^.+: PASS [1-9][0-9]* / FAIL 0$'
             if ($name -eq 'v5-runtime-accept') {
-                $interpreter = (Get-Command $Python -CommandType Application).Source
+                $phase = 'python-version'
+                $interpreter = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
                 if ($interpreter -like '*\Microsoft\WindowsApps\python*.exe') { throw 'Use -Python with a real Python 3 executable' }
-                Invoke-Logged $interpreter @('-c', 'import sys;print(sys.version);sys.exit(sys.version_info.major!=3)') 'python-version'
+                Write-Result "Python=$interpreter"
+                Invoke-Logged $interpreter @('-c', 'import sys;print(sys.version);sys.exit(sys.version_info.major!=3)') $phase
                 $parameters = @($interpreter, $fixture)
                 $pattern = '^PASS [1-9][0-9]* checks with loopback HTTP/SSE and a separate stdio fixture\.$'
             }
-            Invoke-Logged $binary $parameters $name
+            $phase = $name
+            Invoke-Logged $binary $parameters $phase
+            $phase = "$name-summary"
             $last = Get-Content -LiteralPath "$run\$name.log" -Encoding UTF8 -Tail 1
-            if ($last -notmatch $pattern) { throw "Missing success summary in $name.log" }
+            if (!$last -or $last -notmatch $pattern) {
+                Write-LogTail "$run\$name.log"
+                throw "Missing success summary in $name.log"
+            }
             Write-Result "PASS $name $last"
         } catch {
             $failed++
-            Write-Result "FAIL $name $_"
+            Write-Result "FAIL $name phase=$phase $_ $($_.ScriptStackTrace)"
         }
     }
+    $phase = 'suites'
     if ($failed) { throw "$failed of $($tests.Count) suites failed or blocked" }
     Write-Result 'PASS all 6 automated suites. Manual Windows checks pending.'
     $exitCode = 0
 } catch {
-    Write-Result "FAIL $_ $($_.ScriptStackTrace)"
+    Write-Result "FAIL phase=$phase $_ $($_.ScriptStackTrace)"
+    if ($phase -eq 'build.ps1') { Write-LogTail (Join-Path $run 'build.log') }
 } finally {
     $env:DESKBOX_HOME = $oldHome
     $env:TEMP = $oldTemp
