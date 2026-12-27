@@ -21,7 +21,7 @@ function Write-Result([string]$Message) {
 function Write-LogTail([string]$Path) {
     # Let Windows PowerShell detect the BOM (build.ps1 uses UTF-16, suite logs UTF-8).
     if (Test-Path -LiteralPath $Path -PathType Leaf) {
-        Get-Content -LiteralPath $Path -Tail 12 | ForEach-Object {
+        Get-Content -LiteralPath $Path -Tail 16 | ForEach-Object {
             Write-Result "[$([IO.Path]::GetFileName($Path))] $_"
         }
     }
@@ -101,6 +101,7 @@ try {
     Write-Result "PASS build SHA256=$((Get-FileHash -LiteralPath $app.FullName).Hash)"
     $failed = 0
     foreach ($name in $tests.Keys) {
+        $runtimeTemp = $null
         try {
             $phase = "$name-build"
             $binary = Join-Path $run "$name.exe"
@@ -118,9 +119,27 @@ try {
                 Invoke-Logged $interpreter @('-c', 'import sys;print(sys.version);sys.exit(sys.version_info.major!=3)') $phase
                 $parameters = @($interpreter, $fixture)
                 $pattern = '^PASS [1-9][0-9]* checks with loopback HTTP/SSE and a separate stdio fixture\.$'
+
+                # The recovery sandbox adds 198 characters through Json.WriteAtomic.
+                # Keep logs in $run but leave room for the legacy 259-character file limit.
+                $phase = 'runtime-temp'
+                $scratch = Join-Path "$root\dist" ([IO.Path]::GetRandomFileName())
+                if ($scratch.Length + 198 -ge 260) {
+                    throw "Runtime temp path too long ($($scratch.Length) chars, max 61). Use a shorter checkout path."
+                }
+                $runtimeTemp = (New-Item -ItemType Directory -Path $scratch).FullName
+                Write-Result "Runtime temp=$runtimeTemp length=$($runtimeTemp.Length)"
             }
             $phase = $name
-            Invoke-Logged $binary $parameters $phase
+            try {
+                if ($runtimeTemp) { $env:TEMP = $env:TMP = $runtimeTemp }
+                Invoke-Logged $binary $parameters $phase
+            } finally {
+                if ($runtimeTemp) {
+                    $env:TEMP = $env:TMP = Join-Path $run 'tmp'
+                    Remove-Item -LiteralPath $runtimeTemp -Recurse -Force
+                }
+            }
             $phase = "$name-summary"
             $last = Get-Content -LiteralPath "$run\$name.log" -Encoding UTF8 -Tail 1
             if (!$last -or $last -notmatch $pattern) {

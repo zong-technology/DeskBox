@@ -1,6 +1,6 @@
 # DeskBox 候选 B · Windows 原生回归
 
-[Windows 首跑](https://github.com/zong-technology/DeskBox/actions/runs/51962177194)构建了主程序，六组测试均在编译阶段失败。已将套件的 `/target`、`/main` 和 `/out` 移到所有源码之前，原生 CI 复验和人工场景待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
+[Windows 第二轮](https://github.com/zong-technology/DeskBox/actions/runs/52018208885)验证了[首跑](https://github.com/zong-technology/DeskBox/actions/runs/51962177194)的编译参数修复。六组编译成功，前五组通过，运行时组在工程任务原子写入时触发 `PathTooLongException`（`v5-runtime-accept.log` 第 66 行）。已缩短该组临时路径，原生 CI 复验和人工场景待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
 
 ## 一键构建和测试
 
@@ -17,7 +17,8 @@ $LASTEXITCODE
 
 - 从控制台复制本轮 Output 路径，位于 `dist\ui-qa-candidate-b\日期时间毫秒\`。保留 `summary.log`、`inputs.sha256`（C# 源码、测试入口、夹具和脚本）、`build.log`、每组的 `*-build.log` 和运行日志。记录 Windows 版本、框架、Python 版本、源码 HEAD（无 Git 时注明来源）、工作区变更及 DeskBox.exe SHA-256。不同轮次分开归档。
 - 退出码 0、六组都有 PASS 汇总且末尾显示全部通过才算自动通过。依次核对 v5-candidate-b、v5-context（无 UI 参数）、v5-project-workflow、v5-work-report、v5-report-plan、v5-runtime 对应的 `-accept.log`。运行时组使用本机 Python 和 stdio 夹具。按日志抄录实测数量，Windows 有额外的工程权限断言。历史 Linux 的 309 项不作本轮结果。
-- 主程序构建或前置检查失败会中止。单组失败继续其余组，最终返回 1。先在控制台或 `summary.log` 查找 `FAIL` 行的 `phase=`，再到对应日志核对首个错误及行号。编译或运行返回非零、通过汇总缺失时，脚本会摘录日志末尾最多 12 行。缺依赖、执行策略限制、空间不足或未完成记 BLOCKED，断言不符记 FAIL。修复环境后整轮重跑。不要启动旧目录下的 EXE 补测。
+- 仅运行时组使用 `dist` 下本轮独立的随机短目录作为 TEMP 和 TMP，退出时清理，日志仍在 Output 目录。检查 `summary.log` 的 `Runtime temp=` 行。若出现 `phase=runtime-temp` 且提示临时路径超过 61 个字符，请缩短仓库路径。恢复用例的原子写入还会追加 198 个字符。
+- 主程序构建或前置检查失败会中止。单组失败继续其余组，最终返回 1。先在控制台或 `summary.log` 查找 `FAIL` 行的 `phase=`，再到对应日志核对首个错误及行号。编译或运行返回非零、通过汇总缺失时，脚本会摘录日志末尾最多 16 行。缺依赖、执行策略限制、空间不足或未完成记 BLOCKED，断言不符记 FAIL。修复环境后整轮重跑。不要启动旧目录下的 EXE 补测。
 
 ## 启动及取证
 
