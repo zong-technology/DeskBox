@@ -35,18 +35,25 @@ function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage, [int
         # suite fails its own phase instead of eating the whole job budget.
         $outLog = "$log.out"; $errLog = "$log.err"
         $quoted = @($Arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' })
-        $proc = Start-Process -FilePath $File -ArgumentList $quoted -NoNewWindow -PassThru `
+        $launch = @{}
+        if ($quoted.Count) { $launch.ArgumentList = $quoted }
+        $proc = Start-Process -FilePath $File @launch -NoNewWindow -PassThru `
             -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+        # Retain the native handle before Windows PowerShell can lose the exit status.
+        $handle = $proc.Handle
         if (!$proc.WaitForExit($TimeoutSeconds * 1000)) {
             try { $proc.Kill() } catch { }
             $proc.WaitForExit()
+            $proc.Dispose()
             Get-Content -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue |
                 Out-File -LiteralPath $log -Encoding utf8 -Width 4096
             Write-Result "$Stage timeout after ${TimeoutSeconds}s"
             Write-LogTail $log
             throw "$Stage timed out after ${TimeoutSeconds}s. See $log"
         }
+        $proc.WaitForExit()
         $status = $proc.ExitCode
+        $proc.Dispose()
         Get-Content -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue |
             Out-File -LiteralPath $log -Encoding utf8 -Width 4096
         Remove-Item -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue
@@ -59,9 +66,71 @@ function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage, [int
         $ErrorActionPreference = 'Stop'
     }
     Write-Result "$Stage exit=$status"
+    if ($null -eq $status) {
+        Write-LogTail $log
+        throw "$Stage missing exit code. See $log"
+    }
     if ($status -ne 0) {
         Write-LogTail $log
         throw "$Stage failed (exit=$status). See $log"
+    }
+}
+
+function Invoke-CaptureWorker([int]$AppId, [string]$Mode) {
+    $argsLine = '-NoProfile -NonInteractive -File "{0}" {1} {2}' -f $captureScript, $AppId, $Mode
+    $worker = Start-Process "$PSHOME\powershell.exe" -ArgumentList $argsLine -WorkingDirectory $run -NoNewWindow -PassThru
+    try {
+        if (!$worker.WaitForExit(15000)) {
+            $worker.Kill()
+            if (!$worker.WaitForExit(3000)) { throw "$Mode worker failed to stop" }
+            throw "$Mode timed out after 15s"
+        }
+        $message = Get-Content -Raw -LiteralPath "$run\$Mode.log" -Encoding UTF8
+        if ($message -notlike "OK $Mode *") { throw $message }
+        $message.Trim()
+    } finally { $worker.Dispose() }
+}
+
+function Save-WindowEvidence {
+    $process = $null
+    try {
+        $env:DESKBOX_HOME = (New-Item -ItemType Directory -Path "$run\ui-home").FullName
+        $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path "$run\ui-temp").FullName
+        $process = Start-Process -FilePath $app.FullName -WorkingDirectory $run -PassThru
+        $watch = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            Start-Sleep -Milliseconds 250
+            $process.Refresh()
+            if ($process.HasExited) { throw "DeskBox exited before main window (pid=$($process.Id))" }
+            if ($watch.Elapsed.TotalSeconds -ge 45) { throw "No main window after 45s, title=$($process.MainWindowTitle)" }
+        } until ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -ceq 'DeskBox')
+        Start-Sleep -Seconds 2
+        try {
+            $shot = Invoke-CaptureWorker $process.Id PrintWindow
+        } catch {
+            Write-Result "WARN PrintWindow $_"
+            try { $shot = Invoke-CaptureWorker $process.Id CopyFromScreen }
+            catch { $shot = "ERROR CopyFromScreen $_" }
+        }
+        Write-Result "SCREENSHOT $shot"
+        try { Write-Result "UIA $(Invoke-CaptureWorker $process.Id UIA)" }
+        catch { Write-Result "UIA ERROR $_" }
+    } catch {
+        Write-Result "SCREENSHOT ERROR $_"
+        Write-Result 'UIA unavailable without main window'
+    } finally {
+        if ($process) {
+            try {
+                if (!$process.HasExited) {
+                    try { [void]$process.CloseMainWindow() }
+                    catch { Write-Result "WARN CloseMainWindow $_" }
+                    if (!$process.WaitForExit(5000)) {
+                        $process.Kill()
+                        if (!$process.WaitForExit(5000)) { throw 'DeskBox still running after Kill' }
+                    }
+                }
+            } finally { $process.Dispose() }
+        }
     }
 }
 
@@ -116,7 +185,8 @@ try {
     $fixture = (Resolve-Path .\tools\v5-mcp-stdio-fixture.py).Path
     $inputs = @(Get-ChildItem src -Recurse -File -Filter *.cs)
     foreach ($key in $tests.Keys) { $inputs += Get-Item "tools\$key.cs" }
-    $inputs += Get-Item -LiteralPath @('build.ps1', $fixture, $PSCommandPath)
+    $captureScript = Join-Path $PSScriptRoot 'capture.ps1'
+    $inputs += Get-Item -LiteralPath @('build.ps1', $fixture, $PSCommandPath, $captureScript)
     $inputs += Get-Item -LiteralPath @(
         'assets\deskbox.ico', 'assets\engineering-factory.png', 'assets\workspace-alpine.png',
         'public\assets\silverwing-avatar.png', 'skills\documents\worker.py',
@@ -191,6 +261,8 @@ try {
             Write-Result "FAIL $name phase=$phase $_ $($_.ScriptStackTrace)"
         }
     }
+    try { Save-WindowEvidence }
+    catch { Write-Warning "Window evidence cleanup/logging failed: $_" }
     $phase = 'suites'
     if ($failed) { throw "$failed of $($tests.Count) suites failed or blocked" }
     Write-Result 'PASS all 13 automated suites. Manual Windows checks pending.'

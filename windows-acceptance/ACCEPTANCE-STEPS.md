@@ -4,7 +4,7 @@
 
 ## 一键构建和测试
 
-在可还原的隔离 Windows x64 虚拟机中使用普通测试账号。准备 Windows PowerShell 5.1、.NET Framework 4.8（含 C 盘 Framework64 的 csc.exe）和已有的本机 Python 3。允许本机回环 HTTP/SSE 和子进程，断开外网，不登录云账号，不连接工业设备。用空白桌面及合成资料，确认没有其他 DeskBox 进程或历史数据。检查 D 盘和系统临时盘剩余空间。
+在可还原的隔离 Windows x64 虚拟机中使用普通测试账号。准备 Windows PowerShell 5.1、.NET Framework 4.8（含 C 盘 Framework64 的 csc.exe）和已有的本机 Python 3（预装 pymupdf、openpyxl、pypdf）。允许本机回环 HTTP/SSE 和子进程，断开外网，不登录云账号，不连接工业设备。用空白桌面及合成资料，确认没有其他 DeskBox 进程或历史数据。检查 D 盘和系统临时盘剩余空间。
 
 把**整个候选工作区**放在短路径，如 D:\DB。基线为 `900076410c65c41a239c45f76cb0d4f81a5c2d2a`，单独检出该提交缺少候选改动。确认有 `src\UI\ProjectPicker.cs`、`src\UI\WorkspaceIcon.cs` 和 `tools\v5-candidate-b-accept.cs`，且已移除 `src\UI\Views\WorkspaceView.cs`。旧补丁之外还要带上本目录。
 
@@ -16,11 +16,13 @@ $LASTEXITCODE
 ```
 
 - 从控制台复制本轮 Output 路径，位于 `dist\ui-qa-candidate-b\日期时间毫秒\`。保留 `summary.log`、`inputs.sha256`（C# 源码、测试入口、夹具和脚本）、`build.log`、每组的 `*-build.log` 和运行日志。记录 Windows 版本、框架、Python 版本、源码 HEAD（无 Git 时注明来源）、工作区变更及 DeskBox.exe SHA-256。不同轮次分开归档。
-- 退出码 0、六组都有 PASS 汇总且末尾显示全部通过才算自动通过。依次核对 v5-candidate-b、v5-context（无 UI 参数）、v5-project-workflow、v5-work-report、v5-report-plan、v5-runtime 对应的 `-accept.log`。运行时组使用本机 Python 和 stdio 夹具。按日志抄录实测数量，Windows 有额外的工程权限断言。历史 Linux 的 309 项不作本轮结果。
+- 退出码 0、脚本列出的 13 组都有 PASS 汇总且末尾显示全部通过才算自动通过。运行时组使用本机 Python 和 stdio 夹具。按日志抄录实测数量，Windows 有额外的工程权限断言。历史 Linux 的 309 项不作本轮结果。
 - 仅运行时组使用 `dist` 下本轮独立的随机短目录作为 TEMP 和 TMP，退出时清理，日志仍在 Output 目录。检查 `summary.log` 的 `Runtime temp=` 行。若出现 `phase=runtime-temp` 且提示临时路径超过 61 个字符，请缩短仓库路径。恢复用例的原子写入还会追加 198 个字符。
 - 主程序构建或前置检查失败会中止。单组失败继续其余组，最终返回 1。先在控制台或 `summary.log` 查找 `FAIL` 行的 `phase=`，再到对应日志核对首个错误及行号。编译或运行返回非零、通过汇总缺失时，脚本会摘录日志末尾最多 16 行。缺依赖、执行策略限制、空间不足或未完成记 BLOCKED，断言不符记 FAIL。修复环境后整轮重跑。不要启动旧目录下的 EXE 补测。
 
-## 启动及取证
+## 自动取证与人工启动
+
+套件循环结束后，即使有单组失败，脚本也会以独立的 ui-home 和 ui-temp 启动当轮 DeskBox.exe。等待主窗体最多 45 秒。先尝试 PrintWindow，失败时会采集整个虚拟桌面，请仅在空白隔离会话执行。另用 UI Automation 记录控件类型和名称。每次采集限时 15 秒，结束后关闭进程。检查 summary.log 的 SCREENSHOT 和 UIA 行、DeskBox.png、controls.txt 和对应日志。无交互桌面的运行器可能无法截图，分辨率和缩放不固定。请人工确认画面，取证结果独立于套件判定。
 
 将下方第一行替换为本轮 Output 绝对路径。在同一个 PowerShell 窗口执行，之后每次重启仅重复最后一行。检查数据目录可写，若出现旧项目或数据落到默认路径，立即停止并检查隔离环境。
 
