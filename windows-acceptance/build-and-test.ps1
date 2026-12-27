@@ -27,15 +27,37 @@ function Write-LogTail([string]$Path) {
     }
 }
 
-function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage) {
+function Invoke-Logged([string]$File, [string[]]$Arguments, [string]$Stage, [int]$TimeoutSeconds = 0) {
     $log = Join-Path $run "$Stage.log"
     Write-Result "START $Stage"
-    # Windows PowerShell turns redirected native stderr into ErrorRecord objects.
-    $ErrorActionPreference = 'Continue'
-    $global:LASTEXITCODE = -1
-    & $File @Arguments 2>&1 | Out-File -LiteralPath $log -Encoding utf8 -Width 4096 -ErrorAction Stop
-    $status = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
+    if ($TimeoutSeconds -gt 0) {
+        # Per-suite timeout: run detached with redirected streams so a hung
+        # suite fails its own phase instead of eating the whole job budget.
+        $outLog = "$log.out"; $errLog = "$log.err"
+        $quoted = @($Arguments | ForEach-Object { '"' + ($_ -replace '"', '\"') + '"' })
+        $proc = Start-Process -FilePath $File -ArgumentList $quoted -NoNewWindow -PassThru `
+            -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+        if (!$proc.WaitForExit($TimeoutSeconds * 1000)) {
+            try { $proc.Kill() } catch { }
+            $proc.WaitForExit()
+            Get-Content -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue |
+                Out-File -LiteralPath $log -Encoding utf8 -Width 4096
+            Write-Result "$Stage timeout after ${TimeoutSeconds}s"
+            Write-LogTail $log
+            throw "$Stage timed out after ${TimeoutSeconds}s. See $log"
+        }
+        $status = $proc.ExitCode
+        Get-Content -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue |
+            Out-File -LiteralPath $log -Encoding utf8 -Width 4096
+        Remove-Item -LiteralPath $outLog, $errLog -ErrorAction SilentlyContinue
+    } else {
+        # Windows PowerShell turns redirected native stderr into ErrorRecord objects.
+        $ErrorActionPreference = 'Continue'
+        $global:LASTEXITCODE = -1
+        & $File @Arguments 2>&1 | Out-File -LiteralPath $log -Encoding utf8 -Width 4096 -ErrorAction Stop
+        $status = $LASTEXITCODE
+        $ErrorActionPreference = 'Stop'
+    }
     Write-Result "$Stage exit=$status"
     if ($status -ne 0) {
         Write-LogTail $log
@@ -58,7 +80,17 @@ $tests = [ordered]@{
     'v5-work-report-accept'      = 'V5WorkReportAcceptance'
     'v5-report-plan-accept'      = 'V5ReportPlanAcceptance'
     'v5-runtime-accept'          = 'V5RuntimeAccept'
+    'v5-next-batch-accept'       = 'NextBatchAccept'
+    'tool-accept'                = 'ToolAccept'
+    'v5-workflow-file-trigger-accept' = 'V5WorkflowFileTriggerAcceptance'
+    'document-skills-accept'     = 'DocumentSkillsAccept'
+    'backup-restore-accept'      = 'BackupRestoreAccept'
+    'knowledge-search-accept'    = 'KnowledgeSearchAccept'
+    'workflow-accept'            = 'WfAccept'
 }
+
+# Per-suite wall-clock budget (build and run separately); job timeout stays 30m.
+$suiteTimeoutSeconds = 300
 
 $exitCode = 1
 $phase = 'setup'
@@ -108,9 +140,9 @@ try {
             # Framework csc starts a new input set for a late /target or /out.
             # $common already contains all src files, so put output switches first.
             $options = @('/target:exe', "/main:$($tests[$name])", "/out:$binary") + $common + @("tools\$name.cs")
-            Invoke-Logged $compiler $options $phase
+            Invoke-Logged $compiler $options $phase $suiteTimeoutSeconds
             $parameters = @()
-            $pattern = '^.+: PASS [1-9][0-9]* / FAIL 0$'
+            $pattern = '^.*PASS [1-9][0-9]* / FAIL 0( ====)?$'
             if ($name -eq 'v5-runtime-accept') {
                 $phase = 'python-version'
                 $interpreter = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
@@ -130,14 +162,21 @@ try {
                 $runtimeTemp = (New-Item -ItemType Directory -Path $scratch).FullName
                 Write-Result "Runtime temp=$runtimeTemp length=$($runtimeTemp.Length)"
             }
+            if ($name -in @('tool-accept', 'document-skills-accept')) {
+                $interpreter = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
+                if ($interpreter -like '*\Microsoft\WindowsApps\python*.exe') { throw 'Use -Python with a real Python 3 executable' }
+                $env:DESKBOX_DOCUMENT_PYTHON = $interpreter
+            }
             $phase = $name
             try {
                 if ($runtimeTemp) { $env:TEMP = $env:TMP = $runtimeTemp }
-                Invoke-Logged $binary $parameters $phase
+                Invoke-Logged $binary $parameters $phase $suiteTimeoutSeconds
             } finally {
                 if ($runtimeTemp) {
                     $env:TEMP = $env:TMP = Join-Path $run 'tmp'
-                    Remove-Item -LiteralPath $runtimeTemp -Recurse -Force
+                    # Cleanup failure must not fail a suite that already ran.
+                    try { Remove-Item -LiteralPath $runtimeTemp -Recurse -Force }
+                    catch { Write-Result "WARN runtime temp cleanup failed: $runtimeTemp $_" }
                 }
             }
             $phase = "$name-summary"
@@ -154,7 +193,7 @@ try {
     }
     $phase = 'suites'
     if ($failed) { throw "$failed of $($tests.Count) suites failed or blocked" }
-    Write-Result 'PASS all 6 automated suites. Manual Windows checks pending.'
+    Write-Result 'PASS all 13 automated suites. Manual Windows checks pending.'
     $exitCode = 0
 } catch {
     Write-Result "FAIL phase=$phase $_ $($_.ScriptStackTrace)"

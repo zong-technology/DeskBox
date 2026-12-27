@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/windows-acceptance.yml'
       - 'windows-acceptance/**'
+      - 'src/**'
+      - 'tools/**'
+      - 'build.ps1'
 jobs:
   windows:
     runs-on: windows-latest
@@ -15,6 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install document worker dependencies
+        run: python -m pip install pymupdf openpyxl pypdf
       - name: Run Windows acceptance script
         shell: powershell
         run: .\windows-acceptance\build-and-test.ps1 -Python python.exe
