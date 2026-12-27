@@ -2,8 +2,10 @@
 
 2026-12-27 受测源码 `0ed700f`，[Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687/job/161021737147) 结论为 `failure`。主程序和 13 组均编译成功，12 组通过。[首跑](https://github.com/zong-technology/DeskBox/actions/runs/51962177194)的编译参数问题已修复，[第二轮](https://github.com/zong-technology/DeskBox/actions/runs/52018208885)失败的 `v5-runtime-accept` 使用短临时路径后通过 103 项。
 
-- `backup-restore-accept` 先报告证据与元数据校验失败，随后在 [CheckValidationBackup](../tools/backup-restore-accept.cs#L82-L87) 读取备份中的 `.bin` 文件时抛出 `System.IO.PathTooLongException`。该组仍使用本轮输出目录下的 `tmp`。复验时核对备份路径长度、校验结果和最终汇总。
+- `backup-restore-accept` 先报告证据与元数据校验失败，随后在 [CheckValidationBackup](../tools/backup-restore-accept.cs#L82-L87) 读取备份中的 `.bin` 文件时抛出 `System.IO.PathTooLongException`。那次运行中，该组使用输出目录下的 `tmp`。复验时核对备份路径长度、校验结果和最终汇总。
 - 主窗口等待 45 秒超时，未取得截图和 UI Automation 记录。脚本因一组失败退出 1，窗口取证单独判定。人工场景和 DPI 待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
+
+**后续脚本修复待原生复验。** Linux 上 PowerShell 解析通过，Mono 抽查 5 组共 253 项通过。下列步骤适用于修复后的脚本，以上 Windows 结果仍属于 `0ed700f`。
 
 ## 一键构建和测试
 
@@ -20,12 +22,15 @@ $LASTEXITCODE
 
 - 从控制台复制本轮 Output 路径，位于 `dist\ui-qa-candidate-b\日期时间毫秒\`。保留 `summary.log`、`inputs.sha256`（C# 源码、测试入口、夹具和脚本）、`build.log`、每组的 `*-build.log` 和运行日志。记录 Windows 版本、框架、Python 版本、源码 HEAD（无 Git 时注明来源）、工作区变更及 DeskBox.exe SHA-256。不同轮次分开归档。
 - 退出码 0、脚本列出的 13 组都有 PASS 汇总且末尾显示全部通过才算自动通过。运行时组使用本机 Python 和 stdio 夹具。按日志抄录实测数量，Windows 有额外的工程权限断言。历史 Linux 的 309 项不作本轮结果。
-- 仅运行时组使用 `dist` 下本轮独立的随机短目录作为 TEMP 和 TMP，退出时清理，日志仍在 Output 目录。检查 `summary.log` 的 `Runtime temp=` 行。若出现 `phase=runtime-temp` 且提示临时路径超过 61 个字符，请缩短仓库路径。恢复用例的原子写入还会追加 198 个字符。
+- 上下文、项目工作流、报告计划、运行时和备份恢复组分别使用 `dist` 下独立的随机短目录作为 TEMP 和 TMP。每组结束即还原并清理，日志仍在 Output。核对 `summary.log` 中各组的 `temp=`、`length=` 和 `max=`。若在 `<组名>-temp` 阶段超限，缩短检出路径。备份恢复组为同秒生成的第二份恢复前快照预留 200 个字符，临时目录最长 39 个字符。按上述 Windows 运行的目录结构推算，38 字符的短目录加最长后缀共 238 字符。
 - 主程序构建或前置检查失败会中止。单组失败继续其余组，最终返回 1。先在控制台或 `summary.log` 查找 `FAIL` 行的 `phase=`，再到对应日志核对首个错误及行号。编译或运行返回非零、通过汇总缺失时，脚本会摘录日志末尾最多 16 行。缺依赖、执行策略限制、空间不足或未完成记 BLOCKED，断言不符记 FAIL。修复环境后整轮重跑。不要启动旧目录下的 EXE 补测。
 
 ## 自动取证与人工启动
 
-套件循环结束后，即使有单组失败，脚本也会以独立的 ui-home 和 ui-temp 启动当轮 DeskBox.exe。等待主窗体最多 45 秒。先尝试 PrintWindow，失败时会采集整个虚拟桌面，请仅在空白隔离会话执行。另用 UI Automation 记录控件类型和名称。每次采集限时 15 秒，结束后关闭进程。检查 summary.log 的 SCREENSHOT 和 UIA 行、DeskBox.png、controls.txt 和对应日志。无交互桌面的运行器可能无法截图，分辨率和缩放不固定。请人工确认画面，取证结果独立于套件判定。
+套件循环结束后，即使有单组失败，脚本也会检查同会话已有的 DeskBox 进程。发现已有实例时记录 PID 并停止取证，避免唤起其他版本。否则用独立的 `ui-home` 和 `ui-temp` 启动当轮 DeskBox.exe，最多等待 45 秒。仅接受该 PID 下唯一可见、标题精确为 `DeskBox` 的 WinForms 顶层窗口，允许有隐藏所有者。
+
+- 在 `summary.log` 核对会话、进程存活、句柄、退出码、是否强制结束及 SCREENSHOT、UIA 结果。在 `windows.log` 检查窗口变化、所有者、可见性、类名和标题。进程提前退出时可能还未生成窗口日志，另查 `DeskBox.stderr.log` 和 `ui-home` 下的应用日志。空 stderr 不能证明启动成功。
+- PrintWindow 失败时会尝试复制整个虚拟桌面，请仅在空白隔离会话执行。另用 UI Automation 记录控件类型和名称。每次采集限时 15 秒，结束后关闭本次进程。人工核对 `DeskBox.png`、`controls.txt` 和对应日志。无交互桌面、会话断开或其他窗口遮挡都可能影响取证，`interactive=True` 也不能保证画面有效。取证独立于套件判定。
 
 将下方第一行替换为本轮 Output 绝对路径。在同一个 PowerShell 窗口执行，之后每次重启仅重复最后一行。检查数据目录可写，若出现旧项目或数据落到默认路径，立即停止并检查隔离环境。
 

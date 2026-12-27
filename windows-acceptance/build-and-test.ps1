@@ -93,17 +93,21 @@ function Invoke-CaptureWorker([int]$AppId, [string]$Mode) {
 
 function Save-WindowEvidence {
     $process = $null
+    $forced = $false
+    $stderr = Join-Path $run 'DeskBox.stderr.log'
     try {
         $env:DESKBOX_HOME = (New-Item -ItemType Directory -Path "$run\ui-home").FullName
         $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Path "$run\ui-temp").FullName
-        $process = Start-Process -FilePath $app.FullName -WorkingDirectory $run -PassThru
-        $watch = [Diagnostics.Stopwatch]::StartNew()
-        do {
-            Start-Sleep -Milliseconds 250
-            $process.Refresh()
-            if ($process.HasExited) { throw "DeskBox exited before main window (pid=$($process.Id))" }
-            if ($watch.Elapsed.TotalSeconds -ge 45) { throw "No main window after 45s, title=$($process.MainWindowTitle)" }
-        } until ($process.MainWindowHandle -ne [IntPtr]::Zero -and $process.MainWindowTitle -ceq 'DeskBox')
+        $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
+        $existing = @(Get-Process -Name DeskBox -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session })
+        Write-Result "UI session=$session interactive=$([Environment]::UserInteractive) existingPids=$($existing.Id -join ',') home=$env:DESKBOX_HOME stderr=$stderr"
+        if ($existing.Count) { throw 'DeskBox already running in this session. Use an isolated desktop.' }
+        $process = Start-Process -FilePath $app.FullName -WorkingDirectory $run -PassThru -RedirectStandardError $stderr
+        $handle = $process.Handle
+        Write-Result "UI pid=$($process.Id) alive=$(!$process.HasExited)"
+        if ($process.HasExited) { throw 'DeskBox exited before window inspection' }
+        $window = & $captureScript -AppId $process.Id -Mode WaitForWindow -Run $run
+        Write-Result "UI pid=$($process.Id) hwnd=$window (see windows.log)"
         Start-Sleep -Seconds 2
         try {
             $shot = Invoke-CaptureWorker $process.Id PrintWindow
@@ -122,13 +126,17 @@ function Save-WindowEvidence {
         if ($process) {
             try {
                 if (!$process.HasExited) {
-                    try { [void]$process.CloseMainWindow() }
-                    catch { Write-Result "WARN CloseMainWindow $_" }
+                    try { [void][CaptureNative]::Close($process.Id) }
+                    catch { Write-Result "WARN DeskBox close $_" }
                     if (!$process.WaitForExit(5000)) {
+                        $forced = $true
                         $process.Kill()
                         if (!$process.WaitForExit(5000)) { throw 'DeskBox still running after Kill' }
                     }
                 }
+                $code = $process.ExitCode
+                if ($null -eq $code) { $code = 'unavailable' }
+                Write-Result "UI pid=$($process.Id) alive=False exit=$code forced=$forced"
             } finally { $process.Dispose() }
         }
     }
@@ -161,14 +169,24 @@ $tests = [ordered]@{
 # Per-suite wall-clock budget (build and run separately); job timeout stays 30m.
 $suiteTimeoutSeconds = 300
 
+# Modeled suffixes below TEMP, including separators. The backup suite can
+# create two pre_restore snapshots in one second (an extra "_" + 8 hex digits).
+$tempSuffixLengths = @{
+    'v5-context-accept'          = 186  # agent task atomic write
+    'v5-project-workflow-accept' = 187  # workflow run backup
+    'v5-report-plan-accept'      = 171  # weekly plan backup
+    'v5-runtime-accept'          = 198  # recovery task atomic write
+    'backup-restore-accept'      = 200  # pre_restore collision with evidence
+}
+
 $exitCode = 1
 $phase = 'setup'
 Push-Location -LiteralPath $root
 try {
     Write-Result "Output=$run OS=$([Environment]::OSVersion) PS=$($PSVersionTable.PSVersion)"
     $env:DESKBOX_HOME = (New-Item -ItemType Directory -Path "$run\auto").FullName
-    $env:TEMP = (New-Item -ItemType Directory -Path "$run\tmp").FullName
-    $env:TMP = $env:TEMP
+    $defaultTemp = (New-Item -ItemType Directory -Path "$run\tmp").FullName
+    $env:TEMP = $env:TMP = $defaultTemp
     $phase = 'compiler'
     $compiler = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     if (!(Test-Path -LiteralPath $compiler -PathType Leaf)) { throw "Missing $compiler" }
@@ -203,7 +221,7 @@ try {
     Write-Result "PASS build SHA256=$((Get-FileHash -LiteralPath $app.FullName).Hash)"
     $failed = 0
     foreach ($name in $tests.Keys) {
-        $runtimeTemp = $null
+        $suiteTemp = $null
         try {
             $phase = "$name-build"
             $binary = Join-Path $run "$name.exe"
@@ -221,32 +239,32 @@ try {
                 Invoke-Logged $interpreter @('-c', 'import sys;print(sys.version);sys.exit(sys.version_info.major!=3)') $phase
                 $parameters = @($interpreter, $fixture)
                 $pattern = '^PASS [1-9][0-9]* checks with loopback HTTP/SSE and a separate stdio fixture\.$'
-
-                # The recovery sandbox adds 198 characters through Json.WriteAtomic.
-                # Keep logs in $run but leave room for the legacy 259-character file limit.
-                $phase = 'runtime-temp'
-                $scratch = Join-Path "$root\dist" ([IO.Path]::GetRandomFileName())
-                if ($scratch.Length + 198 -ge 260) {
-                    throw "Runtime temp path too long ($($scratch.Length) chars, max 61). Use a shorter checkout path."
-                }
-                $runtimeTemp = (New-Item -ItemType Directory -Path $scratch).FullName
-                Write-Result "Runtime temp=$runtimeTemp length=$($runtimeTemp.Length)"
             }
             if ($name -in @('tool-accept', 'document-skills-accept')) {
                 $interpreter = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
                 if ($interpreter -like '*\Microsoft\WindowsApps\python*.exe') { throw 'Use -Python with a real Python 3 executable' }
                 $env:DESKBOX_DOCUMENT_PYTHON = $interpreter
             }
-            $phase = $name
             try {
-                if ($runtimeTemp) { $env:TEMP = $env:TMP = $runtimeTemp }
+                if ($tempSuffixLengths.ContainsKey($name)) {
+                    $phase = "$name-temp"
+                    $scratch = Join-Path "$root\dist" ([IO.Path]::GetRandomFileName())
+                    $maxTemp = 239 - $tempSuffixLengths[$name]
+                    if ($scratch.Length -gt $maxTemp) {
+                        throw "Suite temp path too long ($($scratch.Length) chars, max $maxTemp). Use a shorter checkout path."
+                    }
+                    $suiteTemp = (New-Item -ItemType Directory -Path $scratch).FullName
+                    $env:TEMP = $env:TMP = $suiteTemp
+                    Write-Result "$name temp=$suiteTemp length=$($suiteTemp.Length) max=$maxTemp"
+                }
+                $phase = $name
                 Invoke-Logged $binary $parameters $phase $suiteTimeoutSeconds
             } finally {
-                if ($runtimeTemp) {
-                    $env:TEMP = $env:TMP = Join-Path $run 'tmp'
+                if ($suiteTemp) {
+                    $env:TEMP = $env:TMP = $defaultTemp
                     # Cleanup failure must not fail a suite that already ran.
-                    try { Remove-Item -LiteralPath $runtimeTemp -Recurse -Force }
-                    catch { Write-Result "WARN runtime temp cleanup failed: $runtimeTemp $_" }
+                    try { Remove-Item -LiteralPath $suiteTemp -Recurse -Force }
+                    catch { Write-Result "WARN $name temp cleanup failed: $suiteTemp $_" }
                 }
             }
             $phase = "$name-summary"
