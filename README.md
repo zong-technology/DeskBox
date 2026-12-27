@@ -8,7 +8,11 @@
 
 ## Windows 下载与开发状态
 
+**2026-12-27 · P0-D2 候选 B**（`agent/codex/p0-d2-candidate-b`，受测源码 `0ed700f`）。[全息 Web 预览](docs/SILVERWING-WEB-PREVIEW.md#验证)在 Linux 构建通过。[Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687) 结论为 `failure`，主程序构建成功，13 组回归中 12 组通过，备份恢复组失败。[失败位置与复验步骤](windows-acceptance/ACCEPTANCE-STEPS.md)
+
 V5 Alpha 已在「现场工程 → 现场事件」增加照片和视频入口。可从当前项目多选或拖入原件，核对后随事件保存。手机与电脑各自保留本机影像，文字按原设置同步。[影像操作和移交](docs/V5-INCIDENT-MEDIA.md) · [当前受测版本](docs/PROJECT_STATE.md) · [双模式设计与分阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
+
+下表保留历史版本与分支。候选 B 尚未发布，旧包的验收结果仅适用于各自的源码。
 
 | 版本或分支 | 用途 |
 | --- | --- |

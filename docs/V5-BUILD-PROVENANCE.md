@@ -428,3 +428,13 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `4d905ce966ccfcdd57e55c9682d0f359af2577adb59eed50a0898a81cc5d0217` |
 | `DeskBox-Windows-Setup` 归档 | `627dfb87b11167431582ea4914b535fdc8c469b8a5292fee5cc91d63aee47822` |
 | `DeskBox-Incident-Media` 归档 | `5f0e92a154b2d2dd9f170cd612b0bdb1c850e910410e9298ce1111a28a004285` |
+
+## P0-D2 候选 B
+
+2026-12-27 受测源码 `0ed700f3632d2f084c847776155abccbd7222dea`。Linux x64 使用 Node.js 24.22.1、npm 10.9.4 和 esbuild 0.28.2 构建 Web 预览。[Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687) 构建成功，验收结论为 `failure`。[13 组回归与取证结果](../windows-acceptance/ACCEPTANCE-STEPS.md)
+
+| 文件 | 校验来源 | SHA-256 |
+| --- | --- | --- |
+| `public/hologram.bundle.js` | 本机计算，579280 字节 | `974e5dbb0715bab809c73688ea33288a5cd98d18f05a4e8e29c570b03d844b7e` |
+| `DeskBox.exe` | Windows 构建日志 | `38befcfe51444e46bd79ee0b764487fa5596703e7e9162a8a0b63c09ce5fdfe4` |
+| [`windows-acceptance-logs`](https://github.com/zong-technology/DeskBox/actions/runs/52076098687/artifacts/17962304393) | GitHub 上传记录，未下载复算 | `1ba9d704147faf3eb83c2595bca9565ac52d12ee5b3c2090c8fc64192394c0d0` |

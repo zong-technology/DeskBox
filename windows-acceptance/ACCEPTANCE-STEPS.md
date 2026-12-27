@@ -1,12 +1,15 @@
 # DeskBox 候选 B · Windows 原生回归
 
-[Windows 第二轮](https://github.com/zong-technology/DeskBox/actions/runs/52018208885)验证了[首跑](https://github.com/zong-technology/DeskBox/actions/runs/51962177194)的编译参数修复。六组编译成功，前五组通过，运行时组在工程任务原子写入时触发 `PathTooLongException`（`v5-runtime-accept.log` 第 66 行）。已缩短该组临时路径，原生 CI 复验和人工场景待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
+2026-12-27 受测源码 `0ed700f`，[Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687/job/161021737147) 结论为 `failure`。主程序和 13 组均编译成功，12 组通过。[首跑](https://github.com/zong-technology/DeskBox/actions/runs/51962177194)的编译参数问题已修复，[第二轮](https://github.com/zong-technology/DeskBox/actions/runs/52018208885)失败的 `v5-runtime-accept` 使用短临时路径后通过 103 项。
+
+- `backup-restore-accept` 先报告证据与元数据校验失败，随后在 [CheckValidationBackup](../tools/backup-restore-accept.cs#L82-L87) 读取备份中的 `.bin` 文件时抛出 `System.IO.PathTooLongException`。该组仍使用本轮输出目录下的 `tmp`。复验时核对备份路径长度、校验结果和最终汇总。
+- 主窗口等待 45 秒超时，未取得截图和 UI Automation 记录。脚本因一组失败退出 1，窗口取证单独判定。人工场景和 DPI 待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
 
 ## 一键构建和测试
 
 在可还原的隔离 Windows x64 虚拟机中使用普通测试账号。准备 Windows PowerShell 5.1、.NET Framework 4.8（含 C 盘 Framework64 的 csc.exe）和已有的本机 Python 3（预装 pymupdf、openpyxl、pypdf）。允许本机回环 HTTP/SSE 和子进程，断开外网，不登录云账号，不连接工业设备。用空白桌面及合成资料，确认没有其他 DeskBox 进程或历史数据。检查 D 盘和系统临时盘剩余空间。
 
-把**整个候选工作区**放在短路径，如 D:\DB。基线为 `900076410c65c41a239c45f76cb0d4f81a5c2d2a`，单独检出该提交缺少候选改动。确认有 `src\UI\ProjectPicker.cs`、`src\UI\WorkspaceIcon.cs` 和 `tools\v5-candidate-b-accept.cs`，且已移除 `src\UI\Views\WorkspaceView.cs`。旧补丁之外还要带上本目录。
+把**整个候选工作区**放在短路径，如 D:\DB。复现上述运行时使用 `agent/codex/p0-d2-candidate-b` 的 `0ed700f`，包含本目录与全部测试入口。验证后续修复时另记实际受测 SHA。
 
 在仓库根目录的 Windows PowerShell 执行下列命令。若 PATH 中没有可用的 python.exe，在第一行末尾追加 `-Python 'D:\Python311\python.exe'` 并替换为实际路径。脚本不安装依赖。
 

@@ -2,6 +2,15 @@
 
 ## 开始开发前
 
+### 2026-12-27 P0-D2 候选 B
+
+分支 `agent/codex/p0-d2-candidate-b`，受测源码 `0ed700f3632d2f084c847776155abccbd7222dea`，包含 `ec3b24b` 的统一服务层。[构建校验值](V5-BUILD-PROVENANCE.md#p0-d2-候选-b)
+
+- Linux x64 在仓库根目录执行 `npm ci`、`npm run build` 和 `npm test`。全息 Web 预览构建成功，10 项测试全部通过。未打包 Electron，未连接真实语音服务。
+- [Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687) 结论为 `failure`。主程序及 13 组测试均编译成功。12 组通过，`backup-restore-accept` 读取备份证据时抛出 `PathTooLongException`。主窗口等待 45 秒超时，未取得截图或 UI Automation 控件记录。
+
+### 此前工作区与基线记录
+
 2026-12-26 P0-D2 后续批次以 Recovery `9000764` 上的候选 B 工作区为起点。开工时源码清单 SHA-256 与收尾记录一致。与 GitHub `9a836c5` 比对仅多两份本地交付文件，复核时分支头 `4db309f` 只新增 Windows 验收工作流。本轮未改工作流，未提交、推送、合并、部署或打包。
 
 - 修复 JSON 保存失败上报、索引和服务商配置替换、旧配置迁移、工作流备份与回执、项目文件授权、无归属历史、路径穿越及日志和导出脱敏。见[服务约束](UI-HANDOFF/SERVICE-CONTRACTS.md)及[回归流程](UI-HANDOFF/USER-FLOWS.md#候选-b-后续保存与权限回归)。
@@ -140,6 +149,8 @@ alpha.5.7 增加项目内截图和证据归档。用户可手工截取前台窗�
 [技术债](V5-TECHNICAL-DEBT.md) · [项目接口](INTERFACE_SPEC.md)
 
 ## 下一阶段与本文件维护
+
+候选 B 待缩短备份恢复组的临时路径并在 Windows 复验全部 13 组。另查主窗口取证超时，按[人工清单](../windows-acceptance/ACCEPTANCE-STEPS.md)核对交互和 DPI。
 
 alpha.6 后续优先完善通用工作流的项目范围和持久化回执，再接入文件事件与工程资料整理。项目工作空间和移动同步按独立运行与故障恢复验收。截图 OCR 和 Word 草稿自动嵌图仍待开发。R3.1 已验证便携包独立启动。多显示器混合 DPI、2K/4K 和 200% 缩放待目标环境复验。每轮记录受测源码、验收后的文档提交及工作流的对应关系。
 
