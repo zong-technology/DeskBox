@@ -386,3 +386,393 @@ namespace DeskBox
         private static void TryDelete(string path) { try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) { AppLog.Write("warn", "backup", "清理文件失败 " + path + ": " + ex.Message); } }
     }
 }
+
+namespace DeskBox
+{
+    /// <summary>E365 wiring: NAS backup + project sync behind one real entry.
+    /// Reuses NasBackupService/ProjectSyncService cores as-is (no new ExtN);
+    /// adds unified project-binding validation, unbound default-deny,
+    /// delete-not-propagated, and redacted unified receipts.</summary>
+    public class SyncReceipt
+    {
+        public bool Ok; public string State = ""; public string Summary = "";
+    }
+    public static class ProjectSyncEntry
+    {
+        private static readonly DeskBox.Engineering.ProjectSyncService SyncCore =
+            new DeskBox.Engineering.ProjectSyncService();
+        private static SyncReceipt Receipt(bool ok, string state, string summary)
+        {
+            var safe = AppLog.Redact(summary ?? "");
+            AppLog.Write("ProjectSyncEntry", state, safe);
+            return new SyncReceipt { Ok = ok, State = state, Summary = safe };
+        }
+        private static bool Bound(string boundProjectId)
+        {
+            return !string.IsNullOrWhiteSpace(boundProjectId);
+        }
+        public static SyncReceipt RunNasBackup(string boundProjectId, NasBackupConfig cfg)
+        {
+            if (!Bound(boundProjectId))
+                return Receipt(false, "denied", "unbound_default_deny");
+            var r = NasBackupService.Run(cfg, System.Threading.CancellationToken.None, null);
+            return Receipt(r.Ok, r.Ok ? "succeeded" : "failed",
+                "copied=" + r.Copied + " skipped=" + r.Skipped + " " + r.Message);
+        }
+        public static SyncReceipt SyncItem(string boundProjectId, string idem,
+            string item, int version, int current)
+        {
+            if (!Bound(boundProjectId))
+                return Receipt(false, "denied", "unbound_default_deny");
+            try
+            {
+                var state = SyncCore.Sync(true, idem, item, version, current);
+                var conflict = SyncCore.Conflicts.Contains(item);
+                return Receipt(true, conflict ? "conflict_both_kept" : state, item);
+            }
+            catch (Exception ex) { return Receipt(false, "failed", ex.Message); }
+        }
+        public static SyncReceipt DeleteItem(string boundProjectId, string key)
+        {
+            if (!Bound(boundProjectId))
+                return Receipt(false, "denied", "unbound_default_deny");
+            return Receipt(true, SyncCore.Delete(key), key);
+        }
+    }
+}
+
+namespace DeskBox
+{
+    using System.Collections.Generic;
+    using DeskBox.Engineering;
+
+    // E368 wiring: industrial/TIA/validation/tag cores behind one entry.
+    // Cores reused as-is; unified binding check, online read-only write
+    // interception, unified redacted receipt. No new ExtN module.
+    public static class EngineeringEntry
+    {
+        private static SyncReceipt Receipt(bool ok, string state, string summary)
+        {
+            var safe = AppLog.Redact(summary ?? "");
+            AppLog.Write("EngineeringEntry", state, safe);
+            return new SyncReceipt { Ok = ok, State = state, Summary = safe };
+        }
+        private static bool Bound(string id) { return !string.IsNullOrWhiteSpace(id); }
+        private static SyncReceipt Denied() { return Receipt(false, "denied", "unbound_default_deny"); }
+
+        public static SyncReceipt DiagnoseProfibus(string boundProjectId, List<ProfibusStation> stations)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var errors = ProfibusDiagnostics.Validate(stations);
+            return Receipt(errors.Count == 0, errors.Count == 0 ? "ok" : "issues",
+                           "profibus:" + string.Join(",", errors));
+        }
+        public static SyncReceipt AnalyzeTia(string boundProjectId, List<TiaVariable> vars,
+                                             List<string> used, Dictionary<string, string> assignments)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var issues = TiaEngineeringService.Analyze(vars, used, assignments);
+            return Receipt(issues.Count == 0, issues.Count == 0 ? "ok" : "issues",
+                           "tia:" + string.Join(",", issues));
+        }
+        public static SyncReceipt ValidationGaps(string boundProjectId, ValidationTraceService trace)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var gaps = trace.Uncovered();
+            return Receipt(gaps.Count == 0, gaps.Count == 0 ? "ok" : "gaps",
+                           "validation_gaps:" + string.Join(",", gaps));
+        }
+        public static SyncReceipt TagConflicts(string boundProjectId, List<UnifiedTag> tags)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var conflicts = UnifiedTagService.FindConflicts(tags);
+            return Receipt(conflicts.Count == 0, conflicts.Count == 0 ? "ok" : "conflict",
+                           "tag_conflicts:" + string.Join(",", conflicts));
+        }
+        public static SyncReceipt TryOnlineWrite(string boundProjectId, UnifiedTag tag, string isolationMarker)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            // Online read-only: write intercepted without authorized isolation.
+            if (!UnifiedTagService.TryWrite(tag, isolationMarker))
+                return Receipt(false, "write_blocked_readonly", tag.Source + ":" + tag.Address);
+            return Receipt(true, "write_allowed_isolated", tag.Source + ":" + tag.Address);
+        }
+    }
+}
+
+namespace DeskBox {
+  using System.Collections.Generic;
+  using DeskBox.Engineering;
+  // E371 wiring: cockpit/smart-desktop/field-ops/automation cores, same entry.
+  public static class WorkspaceEntry {
+    private static readonly SmartDesktopService _smart = new SmartDesktopService();
+    private static readonly FieldOpsService _field = new FieldOpsService();
+    private static readonly AutomationFlowService _flow = new AutomationFlowService();
+    private static SyncReceipt Receipt(string state, string summary) {
+      var safe = AppLog.Redact(summary);
+      AppLog.Write("WorkspaceEntry", state, safe);
+      return new SyncReceipt { Ok = state != "denied", State = state, Summary = safe };
+    }
+    private static bool Bound(string boundProjectId) {
+      return !string.IsNullOrWhiteSpace(boundProjectId);
+    }
+    public static SyncReceipt CockpitSummary(string boundProjectId, IEnumerable<string> entries) {
+      if (!Bound(boundProjectId)) return Receipt("denied", "unbound_default_deny");
+      if (!CockpitService.NoDuplicateEntries(entries))
+        return Receipt("duplicate_entry", "duplicate cockpit entry blocked");
+      var counts = CockpitService.Aggregate(entries);
+      return Receipt("ok", "cockpit kinds=" + counts.Count);
+    }
+    public static SyncReceipt SmartSearch(string boundProjectId, string project, List<string> files) {
+      if (!Bound(boundProjectId)) return Receipt("denied", "unbound_default_deny");
+      try {
+        var hits = _smart.Search(boundProjectId, project, files);
+        return Receipt("ok", "smart hits=" + hits.Count);
+      } catch (System.UnauthorizedAccessException) {
+        return Receipt("denied", "unbound_default_deny");
+      }
+    }
+    public static SyncReceipt FieldCase(string boundProjectId, string symptom, string cause, string action) {
+      if (!Bound(boundProjectId)) return Receipt("denied", "unbound_default_deny");
+      _field.AddCase(symptom, cause, action);
+      var hits = _field.SearchCase(symptom);
+      return Receipt("ok", "field cases=" + hits.Count);
+    }
+    public static SyncReceipt FlowStep(string boundProjectId, string project, string step) {
+      if (!Bound(boundProjectId)) return Receipt("denied", "unbound_default_deny");
+      try { _flow.CreateFlow(boundProjectId, project); }
+      catch (System.UnauthorizedAccessException) { return Receipt("denied", "unbound_default_deny"); }
+      if (!_flow.ReadOnlyStep(step)) return Receipt("write_blocked_readonly", "non-readonly step blocked");
+      return Receipt("ok", "readonly step accepted");
+    }
+  }
+}
+
+namespace DeskBox {
+  using System.Collections.Generic;
+  using DeskBox.Engineering;
+  // E395 wiring: IndustrialDiag/NasRestore/Cockpit unified services behind
+  // one cross entry; binding/readonly/conflict/delete-not-propagated and
+  // redacted unified receipts reused, cores not reimplemented. No new ExtN.
+  public static class OperationsEntry {
+    private static SyncReceipt Receipt(string state, string summary) {
+      var safe = AppLog.Redact(summary ?? "");
+      AppLog.Write("OperationsEntry", state, safe);
+      return new SyncReceipt { Ok = state != "denied" && state != "readonly_blocked",
+                               State = state, Summary = safe };
+    }
+    private static bool Bound(string id) { return !string.IsNullOrWhiteSpace(id); }
+    private static SyncReceipt Denied() { return Receipt("denied", "unbound_default_deny"); }
+
+    public static SyncReceipt DiagWrite(string boundProjectId, string marker) {
+      if (!Bound(boundProjectId)) return Denied();
+      try { return Receipt(IndustrialDiagService.Write(true, marker), "diag write " + marker); }
+      catch (System.UnauthorizedAccessException) { return Denied(); }
+    }
+    public static SyncReceipt DiagQuality(string boundProjectId, int quality, int a, int b) {
+      if (!Bound(boundProjectId)) return Denied();
+      var conflicts = IndustrialDiagService.Conflicts(a, b);
+      return Receipt(conflicts > 0 ? "conflict" : "ok",
+                     "quality=" + IndustrialDiagService.Quality(quality) + " conflicts=" + conflicts);
+    }
+    public static SyncReceipt NasRestore(string boundProjectId, int localCount, int nasCount) {
+      if (!Bound(boundProjectId)) return Denied();
+      try {
+        var state = NasRestoreService.Restore(true);
+        return Receipt(state, "diff=" + NasRestoreService.DiffCount(localCount, nasCount));
+      } catch (System.UnauthorizedAccessException) { return Denied(); }
+    }
+    public static SyncReceipt NasDelete(string boundProjectId, string key) {
+      if (!Bound(boundProjectId)) return Denied();
+      return Receipt(NasRestoreService.Delete(key), key);
+    }
+    public static SyncReceipt CockpitBatches(string boundProjectId, IEnumerable<string> entries,
+                                             int total, int size, double value, double factor) {
+      if (!Bound(boundProjectId)) return Denied();
+      if (!CockpitService.NoDup(entries))
+        return Receipt("duplicate_entry", "duplicate cockpit entry blocked");
+      return Receipt("ok", "batches=" + CockpitService.Batches(total, size) +
+                           " scaled=" + CockpitService.Scale(value, factor));
+    }
+  }
+}
+
+namespace DeskBox {
+  using System.Collections.Generic;
+  using DeskBox.Engineering;
+  // E398 wiring: Toolbox/Compliance unified services behind one cross
+  // entry; binding/readonly/conflict/delete-not-propagated and redacted
+  // unified receipts reused, cores not reimplemented. No new ExtN.
+  public static class QualityEntry {
+    private static readonly ProjectSyncService _sync = new ProjectSyncService();
+    private static SyncReceipt Receipt(string state, string summary) {
+      var safe = AppLog.Redact(summary ?? "");
+      AppLog.Write("QualityEntry", state, safe);
+      return new SyncReceipt { Ok = state != "denied" && state != "readonly_blocked",
+                               State = state, Summary = safe };
+    }
+    private static bool Bound(string id) { return !string.IsNullOrWhiteSpace(id); }
+    private static SyncReceipt Denied() { return Receipt("denied", "unbound_default_deny"); }
+
+    public static SyncReceipt ToolboxUse(string boundProjectId, string tool, string marker) {
+      if (!Bound(boundProjectId)) return Denied();
+      if (marker == null || !marker.StartsWith("isolated:"))
+        return Receipt("readonly_blocked", "toolbox write blocked " + tool);
+      try { return Receipt("ok", ToolboxService.Use(true, tool)); }
+      catch (System.UnauthorizedAccessException) { return Denied(); }
+    }
+    public static SyncReceipt ToolboxScaleCrc(string boundProjectId, double v,
+        double inMin, double inMax, double outMin, double outMax, byte[] data) {
+      if (!Bound(boundProjectId)) return Denied();
+      var scaled = ToolboxService.Scale(v, inMin, inMax, outMin, outMax);
+      return Receipt("ok", "scaled=" + scaled + " crc=" + ToolboxService.Crc16(data));
+    }
+    public static SyncReceipt ComplianceCheck(string boundProjectId, string project,
+        IEnumerable<string> required, IEnumerable<string> covered, string payload) {
+      if (!Bound(boundProjectId)) return Denied();
+      string report;
+      try { report = ComplianceService.Report(boundProjectId, project); }
+      catch (System.UnauthorizedAccessException) { return Denied(); }
+      var gaps = ComplianceService.Gaps(required, covered);
+      var fp = ComplianceService.Fingerprint(payload ?? "");
+      var verified = ComplianceService.Verify(payload ?? "", fp);
+      return Receipt(gaps.Count > 0 ? "conflict" : "ok",
+                     report + " gaps=" + gaps.Count + " verified=" + verified);
+    }
+    public static SyncReceipt QualityDelete(string boundProjectId, string key) {
+      if (!Bound(boundProjectId)) return Denied();
+      return Receipt(_sync.Delete(key), key);
+    }
+  }
+}
+
+namespace DeskBox
+{
+    using System.Collections.Generic;
+    using DeskBox.Engineering;
+
+    // E401 wiring: ProjectCloudBindingService (last unwired unified service;
+    // ProjectControlService already wired in EngineerHomeView) behind a real
+    // entry. Reuses binding/conflict/delete cores; unbound default-deny,
+    // redacted unified receipt. No new ExtN.
+    public static class BindingEntry
+    {
+        private static readonly ProjectCloudBindingService _bind = new ProjectCloudBindingService();
+        private static readonly ProjectSyncService _sync = new ProjectSyncService();
+        private static SyncReceipt Receipt(string state, string summary)
+        {
+            var safe = AppLog.Redact(summary ?? "");
+            AppLog.Write("BindingEntry", state, safe);
+            return new SyncReceipt { Ok = state != "denied" && state != "readonly_blocked",
+                                     State = state, Summary = safe };
+        }
+        private static bool Bound(string id) { return !string.IsNullOrWhiteSpace(id); }
+        private static SyncReceipt Denied() { return Receipt("denied", "unbound_default_deny"); }
+
+        public static SyncReceipt PairBind(string boundProjectId, string localId)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            _bind.Pair(); _bind.Bind();
+            return Receipt("bound", "cloud_id=" + _bind.CreateOnce(localId) + " state=" + _bind.State);
+        }
+        public static SyncReceipt CreateOnce(string boundProjectId, string localId)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var id = _bind.CreateOnce(localId);
+            var resolved = _bind.ResolveOld(localId);
+            return Receipt(id == resolved ? "ok" : "conflict", "cloud_id=" + id);
+        }
+        public static SyncReceipt SyncBound(string boundProjectId, string key, string value,
+            int version, int remoteVersion, string marker)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            if (marker == null || !marker.StartsWith("isolated:"))
+                return Receipt("readonly_blocked", "binding sync blocked " + key);
+            if (_bind.Conflict(version, remoteVersion))
+                return Receipt("conflict", key + " conflict_both_kept");
+            try { return Receipt("ok", _bind.Sync(key, value, version)); }
+            catch (System.UnauthorizedAccessException) { return Denied(); }
+        }
+        public static SyncReceipt Revoke(string boundProjectId)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            _bind.Revoke();
+            return Receipt("revoked", "state=" + _bind.State);
+        }
+        public static SyncReceipt BindingDelete(string boundProjectId, string key)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            return Receipt(_sync.Delete(key), key);
+        }
+    }
+}
+
+namespace DeskBox
+{
+    using System.Collections.Generic;
+    using DeskBox.Engineering;
+
+    // E404 wiring: existing entries truly chained (Binding/ProjectSync,
+    // Quality/Operations, Workspace/Operations). Cores and entry receipts
+    // reused as-is; no reimplementation, no new ExtN.
+    public static class PipelineEntry
+    {
+        private static SyncReceipt Receipt(string state, string summary)
+        {
+            var safe = AppLog.Redact(summary ?? "");
+            AppLog.Write("PipelineEntry", state, safe);
+            return new SyncReceipt { Ok = state != "denied" && state != "readonly_blocked",
+                                     State = state, Summary = safe };
+        }
+        private static bool Bound(string id) { return !string.IsNullOrWhiteSpace(id); }
+        private static SyncReceipt Denied() { return Receipt("denied", "unbound_default_deny"); }
+
+        public static SyncReceipt BindSyncDelete(string boundProjectId, string localId,
+            string key, string value, int version, int remoteVersion, string marker)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var bind = BindingEntry.PairBind(boundProjectId, localId);
+            if (!bind.Ok) return Receipt(bind.State, bind.Summary);
+            var sync = BindingEntry.SyncBound(boundProjectId, key, value, version, remoteVersion, marker);
+            if (sync.State == "readonly_blocked" || sync.State == "conflict")
+                return Receipt(sync.State, sync.Summary);
+            var del = BindingEntry.BindingDelete(boundProjectId, key);
+            return Receipt(del.State, bind.Summary + " " + sync.Summary + " " + del.Summary);
+        }
+
+        public static SyncReceipt QualityOps(string boundProjectId, string tool, string marker,
+            string project, IEnumerable<string> required, IEnumerable<string> covered,
+            string payload, int quality, int a, int b)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var use = QualityEntry.ToolboxUse(boundProjectId, tool, marker);
+            if (use.State == "readonly_blocked") return Receipt(use.State, use.Summary);
+            var comp = QualityEntry.ComplianceCheck(boundProjectId, project, required, covered, payload);
+            var diag = OperationsEntry.DiagQuality(boundProjectId, quality, a, b);
+            var state = comp.State == "conflict" || diag.State == "conflict" ? "conflict" : "ok";
+            return Receipt(state, use.Summary + " " + comp.Summary + " " + diag.Summary);
+        }
+
+        public static SyncReceipt WorkspaceCockpit(string boundProjectId,
+            IEnumerable<string> entries, int total, int size, double value, double factor,
+            string project, List<string> files)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var summary = WorkspaceEntry.CockpitSummary(boundProjectId, entries);
+            if (summary.State == "duplicate_entry") return Receipt(summary.State, summary.Summary);
+            var batches = OperationsEntry.CockpitBatches(boundProjectId, entries, total, size, value, factor);
+            var search = WorkspaceEntry.SmartSearch(boundProjectId, project, files);
+            return Receipt(search.State, summary.Summary + " " + batches.Summary + " " + search.Summary);
+        }
+
+        public static SyncReceipt RestoreDelete(string boundProjectId, int localCount,
+            int nasCount, string key)
+        {
+            if (!Bound(boundProjectId)) return Denied();
+            var restore = OperationsEntry.NasRestore(boundProjectId, localCount, nasCount);
+            var del = OperationsEntry.NasDelete(boundProjectId, key);
+            var qdel = QualityEntry.QualityDelete(boundProjectId, key);
+            return Receipt(qdel.State, restore.Summary + " " + del.Summary + " " + qdel.Summary);
+        }
+    }
+}
