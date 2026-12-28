@@ -1,6 +1,59 @@
 # DeskBox 当前项目状态
 
-## 开始开发前
+## 2026-12-28 · Windows 安装候选 CI 衔接
+
+基线 `457519e`。本轮文档与 [installer workflow](../.github/workflows/windows-installer.yml) 分开交接。打包前核对本次验收的 HEAD、最终汇总和程序哈希。上传前复核冒烟范围、安装器清单和原验收程序哈希，另存各阶段结果。原 13 组脚本和独立验收工作流未改。[产物核对方法](LOCAL-RELEASE.md#windows-安装候选与冒烟)
+
+- Linux 重新编译 Mono / Roslyn 均 0 错误。13 组 472、工程数据 132、OPC UA 156，合计 760 项通过。另有 PowerShell 模拟流程 19 + 13 个场景通过。证据见交接目录 `evidence/deskbox-win-ci/`。
+- BLOCKED 等待工作流代推审批和 Windows 运行。尚无本轮安装包、原生安装与卸载、签名、DPI 或人工验收结果。原生运行 `52080358993` 只对应 `698267c`。
+
+## 2026-12-28 · OPC UA 单点短订阅
+
+本地分支 `codex/deskbox-installer` 在文档头 `c15c546` 上接入[通信资料短订阅](OPC-UA-READ.md#短订阅)。选中已入册点位，每次确认后匿名明文监视一个 Value，最多 5 次 Publish 响应（含保活）。可取消，无后台重连。仅变更源码、专项与文档，未更新下方便携包、安装器或工作流。
+
+- Linux、C# 5、.NET Framework 4.8 引用程序集。261 份主程序源文件，Mono 6.8 与 Roslyn 4.8 均 0 错误，警告分别 17 和 5。原 13 组 472、工程数据 132、OPC UA 156，共 760 项通过、0 失败，原 V2 额外组不在本次范围。
+- [专项](../tools/opcua-accept.cs)协议与服务 118 项（两套编译器计一次）、Xvfb 25 项、原 python-opcua 读与浏览 6 项、独立 [open62541 测试服务](../tools/opcua-subscription-server.c)互通与清理 7 项。TCP 仅回环，使用合成节点。完整提交与证据索引见交接目录 `report5-deskbox-opcua-next.md`。
+- BLOCKED 包括签名、加密、证书信任链、持续订阅、真实 PLC 和原生 Windows 复验。意外断网只能保证本地停止，服务器可能等到寿命到期才释放。未连接生产设备。
+
+## 2026-12-28 · P0 本地交接
+
+**DeskBox 已产出 Windows 便携候选，`DeskBox-Setup.exe` 待 Windows CI。** `DeskBox-5.0.0-recovery.r3.1-Portable.zip` 的[归档与程序哈希](V5-BUILD-PROVENANCE.md#p0-安装候选与便携包)对应 `6d34707`。清单为 `SetupIncluded=false`、`NativeAndInstallerVerified=false`。未签名。
+
+| 证据等级 | 交接记录 `report3-deskbox-installer.md` 的适用范围 |
+| --- | --- |
+| 代码与本地实测 | Linux 交叉编译，13 组 472 项 + 工程数据 132 项 + OPC UA 73 项 = 677 通过、0 失败。73 项含 TCP 回环 57（两套编译器计一次）、Xvfb 10、独立服务器 6。解压程序仅在 Mono 检查非 UI 入口 |
+| 模拟 | 合成节点和资料。PowerShell 模拟安装器、注册表、进程与窗口，13 个冒烟场景另计 |
+| 历史失败 | 旧 V2 核心组 65 过、1 项内存采样失败，本次未重跑，排除在 677 项外 |
+| CI | `698267c` 的 Windows 13 组据交接记录通过，见下方候选 B。`875dd28` 及本轮增量无对应 Windows 运行。actionlint 和脚本解析仅在本地通过 |
+| 原生 Windows | BLOCKED，缺本轮 Inno 编译、新装、重装、主窗取证、卸载保留数据及便携版两次启动证据 |
+| 实机 | BLOCKED，人工交互、真实 DPI、多屏、旧版升级回退和授权工业设备互通待验。未连接生产设备 |
+
+### 待推队列与下一步
+
+- `codex/deskbox-installer` 无远端。普通队列从 `698267c` 接续，锁定 `875dd28`（OPC UA 匿名只读）→ `affa875`（打包与冒烟）。文档补丁可接在代码头。
+- workflow 单列。交接头 `6d34707` 仅新增 `.github/workflows/windows-installer.yml`。审批排队期间先核对代码和文档，未推送或发起审批。
+- 下一步获授权后在同一提交跑 Windows 13 组，用同一 EXE 构建安装器并核验 `smoke.json`、截图与 `SHA256SUMS.txt`。另按人工清单复验项目中心和缩放。Aveia（原 ECO）为可选调用方，和 Aveia Cloud 的现场联动仍需独立取证。
+
+本次文档核验以 `git diff --cached --check`、本地引用和包内清单为准，未重跑上述产品回归。
+
+## 分阶段记录
+
+以下各批的工作区、未提交状态与测试结论仅适用于当时版本。
+
+### 2026-12-27 Windows 安装候选
+
+基于 `875dd28` 复用 [Inno 脚本](../packaging/DeskBox.iss)、[本地发行脚本](../tools/release-windows.ps1) 和[按 PID 取证](../windows-acceptance/capture.ps1)。新增固定文件名候选、独立安装冒烟回执和预构建程序的便携封装。[构建与隔离要求](LOCAL-RELEASE.md#windows-安装候选与冒烟)
+
+Linux 上 260 份应用源码用 Mono 6.8 与 Roslyn 4.8 编译均为 0 错误，分别有 17、5 条警告。原 13 组 472 项、工程数据 132 项、OPC UA 73 项通过。PowerShell 7 校验了候选打包和异常分支，使用模拟的安装器与 Windows 接口。安装器编译、Windows 实装、签名、实机 DPI 和人工验收均待验证。旧版 Windows 记录仅对应各自的受测提交。
+
+### 2026-12-27 OPC UA 只读增量
+
+以候选 B `698267c` 为基线，在独立分支 `codex/deskbox-opcua` 实现[单次授权诊断](OPC-UA-READ.md)。通信资料页复用项目台账，手工输入端点，确认后匿名连接，读取选中节点或浏览下一级并断开。结果仅回填内存快照，不新增生产依赖。签名、加密、证书、订阅及实机验收仍阻塞。
+
+- Linux 上 260 份应用源文件按 C# 5 和 .NET Framework 4.8 编译。Mono mcs 6.8 与 Roslyn 4.8 均为 0 错误，分别有 17 与 5 条警告。
+- [真实回环 TCP 专项](../tools/opcua-accept.cs)通过协议及服务 57 项（两套编译器各通过，计一次）、Mono/Xvfb WinForms 10 项。另用隔离的 python-opcua 0.98.13 服务端交叉验证 6 项。合成数据仅在本机测试。
+- 工程数据 132 项、原候选 13 组 472 项通过。文档组首次使用系统 Python 缺少 PyMuPDF，切换回原文档验收环境后同一程序 26 项通过。额外的 V2 核心组与基线均为 65 通过、1 失败，Linux 内存采样为 0 B。未改变旧测试。
+- 本增量没有原生 Windows、真实 PLC 或受信任通信验收，基线的 Windows 结果不能代替本次验证。
 
 ### 2026-12-27 P0-D2 候选 B
 
@@ -9,7 +62,7 @@
 - Linux x64 在仓库根目录执行 `npm ci`、`npm run build` 和 `npm test`。全息 Web 预览构建成功，10 项测试全部通过。未打包 Electron，未连接真实语音服务。
 - [Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687) 结论为 `failure`。主程序及 13 组测试均编译成功。12 组通过，`backup-restore-accept` 读取备份证据时抛出 `PathTooLongException`。主窗口等待 45 秒超时，未取得截图或 UI Automation 控件记录。
 
-后续仅调整[Windows 验收脚本和说明](../windows-acceptance/ACCEPTANCE-STEPS.md)。5 组按路径深度切换独立临时目录，取证按 PID 枚举窗口并记录启动、退出及标准错误。Linux PowerShell 7.4.20 解析两份脚本均为 0 错误，Mono 6.8 抽查上下文 80、项目工作流 25、报告计划 27、运行时 103、备份恢复 18，共 253 项通过。38 字符临时目录下实测同秒恢复前快照中的证据路径为 238 字符。尚未在原生 Windows 复跑，未取得新截图或控件记录。
+后续仅调整[Windows 验收脚本和说明](../windows-acceptance/ACCEPTANCE-STEPS.md)。5 组按路径深度切换独立临时目录，取证按 PID 枚举窗口并记录启动、退出及标准错误。Linux PowerShell 7.4.20 解析两份脚本均为 0 错误，Mono 6.8 抽查上下文 80、项目工作流 25、报告计划 27、运行时 103、备份恢复 18，共 253 项通过。38 字符临时目录下实测同秒恢复前快照中的证据路径为 238 字符。据交接记录，修复提交 `698267c` 在[Windows 运行 52080358993](https://github.com/zong-technology/DeskBox/actions/runs/52080358993)中已通过 13/13 组。本次未独立复核该运行的截图或控件记录，人工与 DPI 仍待验。
 
 ### 此前工作区与基线记录
 
@@ -41,7 +94,7 @@ P0-D2 第 3 步（9000764 工作区）已检查创建、当前项目保存与广
 
 新建项目修复（基于 9000764 的工作区）已通过目录比较、重入和同步状态的源码检查及 `git diff --check`。Linux 环境缺少 C# 编译器，待 Windows 编译与交互验证。
 
-先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [最新 Alpha 操作与下载](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [R3.1 基线](#recovery-r31)
+先按仓库指令核对当前分支、工作区与远端。当前产品恢复分支为 `codex/deskbox-v5-recovery`，从 `codex/deskbox-v5-p0` 的 `7758d5d` 建立。R3.1 后继续 Alpha 核心功能，优先处理当前恢复清单的业务缺口。下表保留恢复前的 Windows 基准。R3.1 后的 Alpha 测试包沿用版本号，按受测源码与 SHA-256 区分。 [仓库指令](../AGENTS.md) · [历史 Alpha 操作与归档](RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [R3.1 基线](#recovery-r31)
 
 | 项目 | 已核实状态 |
 | --- | --- |
@@ -132,11 +185,11 @@ alpha.5.6 将知识检索扩展为可续查批次，每批最多100份支持文�
 
 alpha.5.7 增加项目内截图和证据归档。用户可手工截取前台窗口、单屏或所有屏幕，选择区域、标注、复制并关联已有测试执行或现场事件。PNG 原图及副本沿用验证证据的哈希和恢复机制。Windows 实测已覆盖快捷键、实际像素、裁剪、遮挡、剪贴板、台账故障回退和事件反查。 [操作、接口及验收](V5-ALPHA5-SCREEN-EVIDENCE.md)
 
-## DeskBox 专属规范与 ECO 准备
+## DeskBox 与 Aveia 接入准备（历史名称 ECO）
 
-已基于分支 `codex/deskbox-v5-p0` 的 `51d7a81` 核对 WinForms、项目上下文、文件检索、任务、Agent Runtime、MCP、工作流和移动同步。DeskBox 保留独立运行和完整人工入口。项目及文件查询、执行、状态和回执已有可复用的内部服务。ECO 的可选接入入口、调用者权限、对外能力目录和事件契约仍待实现。先随实际用例验证最小授权只读范围，继续按既定顺序开发 alpha.5。
+已基于分支 `codex/deskbox-v5-p0` 的 `51d7a81` 核对 WinForms、项目上下文、文件检索、任务、Agent Runtime、MCP、工作流和移动同步。DeskBox 保留独立运行和完整人工入口。项目及文件查询、执行、状态和回执已有可复用的内部服务。Aveia 的可选接入入口、调用者权限、对外能力目录和事件契约仍待实现。先随实际用例验证最小授权只读范围，继续按既定顺序开发 alpha.5。
 
-本轮 Linux .NET Framework 4.8 交叉构建通过，0 错误、5 项既有警告。使用合成文件、进程内模拟调用方、回环 HTTP/SSE 和独立 stdio 夹具复跑，工程上下文 32 项、Agent／MCP 72 项、离线工程数据 48 项全部通过。覆盖项目及文件隔离、取消、授权撤销、Schema 变化和回执。ECO 公开契约落地后单独进行端到端验收。
+本轮 Linux .NET Framework 4.8 交叉构建通过，0 错误、5 项既有警告。使用合成文件、进程内模拟调用方、回环 HTTP/SSE 和独立 stdio 夹具复跑，工程上下文 32 项、Agent／MCP 72 项、离线工程数据 48 项全部通过。覆盖项目及文件隔离、取消、授权撤销、Schema 变化和回执。Aveia 公开契约落地后单独进行端到端验收。
 
 [专属规范](DESKBOX_SPEC.md) · [接口现状、缺口和接入顺序](INTERFACE_SPEC.md#eco-接入准备评估) · [技术决策](DECISIONS.md) · [工程上下文测试](../tools/v5-context-accept.cs) · [Agent／MCP 测试](../tools/v5-runtime-accept.cs) · [工程数据测试](../tools/v5-engineering-data-accept.cs)
 
@@ -146,14 +199,14 @@ alpha.5.7 增加项目内截图和证据归档。用户可手工截取前台窗�
 
 - 持证并获授权的 TIA Portal V20、真实 DeltaV 版本样本、外部商业模型效果、iPhone 真机、200% DPI、2K／4K 及多屏需要相应环境。
 - alpha.4 提供验证辅助与基于本机身份的人工审核。正式电子签名、受监管审计追踪及部署合规验证未验收。RTM 当前状态与独立历史记录的呈现范围、企业模板限制及 CAPA/Punch 的关联边界见技术债。
-- Windows 包为未签名候选。GitHub Actions 保存构建和运行证据，`V5-BUILD-PROVENANCE.md` 记录其与源码及文档的对应。
+- 本轮 Windows 便携包为未签名候选。历史 GitHub Actions 保存各版构建和运行证据，`V5-BUILD-PROVENANCE.md` 记录其与源码及文档的对应。
 
 [技术债](V5-TECHNICAL-DEBT.md) · [项目接口](INTERFACE_SPEC.md)
 
 ## 下一阶段与本文件维护
 
-候选 B 待在 Windows 复验全部 13 组，核对备份证据校验、主窗口枚举日志、截图与控件记录，按[人工清单](../windows-acceptance/ACCEPTANCE-STEPS.md)核对交互和 DPI。
+在包含本轮安装 workflow 的提交上重新验收全部 13 组，核对备份证据校验、主窗口枚举日志、截图与控件记录，按[人工清单](../windows-acceptance/ACCEPTANCE-STEPS.md)核对交互和 DPI。
 
-alpha.6 后续优先完善通用工作流的项目范围和持久化回执，再接入文件事件与工程资料整理。项目工作空间和移动同步按独立运行与故障恢复验收。截图 OCR 和 Word 草稿自动嵌图仍待开发。R3.1 已验证便携包独立启动。多显示器混合 DPI、2K/4K 和 200% 缩放待目标环境复验。每轮记录受测源码、验收后的文档提交及工作流的对应关系。
+alpha.6 当时的计划是完善通用工作流的项目范围和持久化回执，再接入文件事件与工程资料整理。项目工作空间和移动同步按独立运行与故障恢复验收。截图 OCR 和 Word 草稿自动嵌图仍待开发。R3.1 已验证便携包独立启动。多显示器混合 DPI、2K/4K 和 200% 缩放待目标环境复验。每轮记录受测源码、验收后的文档提交及工作流的对应关系。
 
 [路线](ROADMAP.md) · [变更记录](../CHANGELOG.md)

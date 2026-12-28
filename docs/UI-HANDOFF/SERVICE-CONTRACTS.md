@@ -65,6 +65,8 @@
 | `InstrumentService.ReadLinks / AssetsLinkedTo` | 通过当前项目、资产或来源 ID 查询。读取返回历史、来源检测结果、候选记录和恢复状态。反查返回有效关联的资产 ID。 |
 | `InstrumentService.AddLink / WithdrawLink / RestoreLinks` | 人工选择同项目真实来源。写入校验资产、项目和当前存储状态。撤回保存记录人、时间和历史，显式恢复保留原损坏文件。异步界面向全部接口传取消令牌。 |
 | `CommunicationService.Preview / Commit / Read` | 预览输入工程内表格、版本、可选工作表及编码。输出点位、逐行诊断及来源。确认返回独立版本 ID，预览过期或含阻塞项时拒绝写入。读取返回版本列表与只读恢复状态。 |
+| `CommunicationService.SubscribeOpcUa` | 仅本机进程内。单次消费 `OpcUaSubscriptionConsent`，绑定项目、版本、点位、NodeId 和端点，重查台账后连接。后台同步回调 `OpcUaUpdate`，含订阅 ID、序列号、发布时间、待发标志和 UnifiedTag 数组。空数组表示保活。取消或失败须丢弃未完成结果。[短订阅](../OPC-UA-READ.md#短订阅) |
+| `CommunicationService.ReadOpcUa / BrowseOpcUa` | 仅本机人工诊断。按当前项目、已保存版本 ID 和点位 ID 重查 OPC UA 节点，另传端点和取消令牌，可报告连接状态。返回 UnifiedTag 快照或 UaReference 数组。[协议范围](../OPC-UA-READ.md) |
 | `CommunicationService.Compare / Locate / Export / DecodeFloat / Restore` | 比较两个同项目版本 ID，按点位 ID 定位校验来源。导出只创建新文件。解码使用手工输入，恢复应用到当前项目并保留损坏原件。 [通信字段与状态](../V5-ALPHA5-COMMUNICATION.md) |
 | `HistorianService.Preview / Analyze / InspectConfiguration` | 当前项目目录内的文件、分隔符、表头、编码、显式字段和时区。输出含 SHA-256 的原始行、质量统计、诊断、实际趋势样本或 UFL 声明，均响应取消。 |
 | `HistorianService.Locate / Export` | 来源定位校验项目归属和哈希。报告原子创建，保留时间和列映射，已有文件触发错误。 [统计及错误范围](../V5-ALPHA5-HISTORIAN.md) |

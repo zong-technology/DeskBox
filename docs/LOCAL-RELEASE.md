@@ -35,6 +35,34 @@ dotnet build DeskBox.Build.csproj -c Release -o dist/sdk-windows
 
 编译期使用固定版本的 .NET Framework 参考程序集，应用运行仍需 Windows 与 .NET Framework 4.8，没有把软件迁移到 .NET 8。该路径不能执行 Windows 原生/安装验收，也不生成 Setup.exe。它适合先交付明确标注未验收的 EXE 测试包；正式安装包仍走上面的 Windows 流程。
 
+在同一份源码检出中，用 PowerShell 7 将刚构建的 Windows 程序封装成候选 ZIP。构建前记下完整提交号，传入时脚本核对 Git HEAD、程序集名和产品名。来源由构建者提供，程序哈希由脚本计算。
+
+```bash
+pwsh -NoProfile -File tools/release-windows.ps1 \
+  -PortableExecutable dist/sdk-windows/DeskBox.exe -SourceCommit "$(git rev-parse HEAD)"
+```
+
+输出在 `dist/local-release/windows-*`。在新生成的目录执行 `sha256sum -c SHA256SUMS.txt`。该模式只接收预构建程序，不能和 `-Verify` 或 `-Iscc` 混用。清单中 `Builder=prebuilt-net48`，安装包与原生验收标志均为 false。解包后在隔离 Windows 环境按[安装说明](WINDOWS-INSTALL.md)运行，测试前设置独立可写的 `DESKBOX_HOME`。
+
+## Windows 安装候选与冒烟
+
+[安装器 CI](../.github/workflows/windows-installer.yml) 在 `codex/deskbox-installer` 分支推送时触发，也声明了手动入口。它在同一台 Windows 运行器执行原 13 组，复用该次验收的程序。单独的 [候选 B 工作流](../.github/workflows/windows-acceptance.yml) 仍按原有分支和路径触发。
+
+- 成功后下载 `DeskBox-Windows-Installer`（7 天），在解压目录执行 `sha256sum -c SHA256SUMS.txt`，或用 `Get-FileHash .\DeskBox-Setup.exe -Algorithm SHA256` 与清单核对。
+- 同次运行的 `DeskBox-Windows-Installer-Evidence`（3 天）按可用性保留日志。先查 `setup-ci/stages.log` 的提交、运行号、尝试次数及失败步骤。再看 `summary.log`、Inno 日志和 `setup-smoke`。成功时对照 `smoke.json` 的 `SourceCommit`、`PayloadSHA256` 和 `SetupSHA256`，分别匹配本次提交、通过验收的程序和下载的安装器。若运行器中断或归档失败，查看 Actions 步骤日志。
+
+只在空白、可还原的 Windows x64 测试账号或 VM 中运行。使用干净检出、Windows PowerShell 5.1、.NET Framework 4.8、Inno Setup 6.5+ 和可交互桌面。该测试在当前账号写入开始菜单和卸载登记。不要在日常账号运行。
+
+```powershell
+.\build.ps1 -OutDir dist -NoPause
+.\tools\package-windows.ps1 -StageCandidate
+.\tools\setup-accept.ps1 -SetupPath .\dist\setup-candidate\DeskBox-Setup.exe -SmokeOnly -IsolatedTestAccount
+```
+
+打包沿用 `packaging/DeskBox.iss`，保留带版本号的原件。另在 `dist/setup-candidate` 写出同一安装器和只含该文件的 `SHA256SUMS.txt`。冒烟拒绝已有登记、运行实例、旧冒烟目录和校验值不匹配。静默安装及同版本重装后，从实际安装目录启动，核对 PID、可见主窗口、运行路径、程序哈希、非空白截图及正常退出。最后调用 Inno 卸载程序，检查程序及登记消失、合成数据未变。
+
+查看 `dist/setup-smoke` 的日志、`DeskBox.png` 和成功时的 `smoke.json`。如果失败，保留证据并还原测试环境。完整的旧版升级、回退、UI 矩阵和便携启动仍走原有 `-Verify` 流程。原 13 组的入口见[候选 B 验收说明](../windows-acceptance/ACCEPTANCE-STEPS.md)。
+
 ## iPhone：用 Mac 本地打包
 
 需要 Mac、完整 Xcode、首次启动时接受 Xcode 许可/安装 SDK，以及可用的 Python 3（现有模拟器脚本也使用它）。Windows 电脑不能运行本项目的 Xcode 真机编译；仅用 Windows 不能完成 iPhone 最终出包。

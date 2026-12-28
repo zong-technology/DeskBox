@@ -5,7 +5,7 @@
 - `backup-restore-accept` 先报告证据与元数据校验失败，随后在 [CheckValidationBackup](../tools/backup-restore-accept.cs#L82-L87) 读取备份中的 `.bin` 文件时抛出 `System.IO.PathTooLongException`。那次运行中，该组使用输出目录下的 `tmp`。复验时核对备份路径长度、校验结果和最终汇总。
 - 主窗口等待 45 秒超时，未取得截图和 UI Automation 记录。脚本因一组失败退出 1，窗口取证单独判定。人工场景和 DPI 待测。安装升级、整套 12 页视觉回归及发布签名另行验收。
 
-**后续脚本修复待原生复验。** Linux 上 PowerShell 解析通过，Mono 抽查 5 组共 253 项通过。下列步骤适用于修复后的脚本，以上 Windows 结果仍属于 `0ed700f`。
+**修复后复验记录。** 据交接资料，`698267c` 的[Windows 运行 52080358993](https://github.com/zong-technology/DeskBox/actions/runs/52080358993)已通过 13/13 组。此结论仅覆盖该版自动化回归。截图、人工交互、DPI 与[后续安装候选](../docs/PROJECT_STATE.md)分别核验。 Linux 上 PowerShell 解析通过，Mono 抽查 5 组共 253 项通过。下列步骤适用于修复后的脚本，以上首次备份路径失败属于 `0ed700f`。
 
 ## 一键构建和测试
 

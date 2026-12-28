@@ -4,13 +4,28 @@ param(
     [string]$OutputDir = 'dist\installer-qa',
     [ValidateSet(96,120,144,168,192)][int]$ExpectedDpi = 96,
     [string]$TiaFixtureDir = '',
-    [string]$BuiltNativeLog = ''
+    [string]$BuiltNativeLog = '',
+    [switch]$SmokeOnly,
+    [switch]$IsolatedTestAccount
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $setup = (Resolve-Path -LiteralPath $SetupPath).Path
 $source = (Resolve-Path -LiteralPath $SourceExe).Path
 if ($TiaFixtureDir) { $TiaFixtureDir = (Resolve-Path -LiteralPath $TiaFixtureDir).Path }
+if ($SmokeOnly) {
+    if ($env:OS -ne 'Windows_NT' -or -not $IsolatedTestAccount) {
+        throw 'Smoke testing requires a disposable Windows account and -IsolatedTestAccount.'
+    }
+    if (Get-Process -Name DeskBox -ErrorAction SilentlyContinue) { throw 'DeskBox is already running.' }
+    $OutputDir = 'dist\setup-smoke'
+    if (Test-Path -LiteralPath (Join-Path $root $OutputDir)) { throw 'Use a fresh workspace for the smoke test.' }
+    $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sums = Join-Path (Split-Path -Parent $setup) 'SHA256SUMS.txt'
+    if ((Get-Content -LiteralPath $sums -Raw).Trim() -cne ($setupHash + '  ' + [IO.Path]::GetFileName($setup))) {
+        throw 'Installer checksum mismatch.'
+    }
+}
 $output = [IO.Path]::GetFullPath((Join-Path $root $OutputDir))
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $target = Join-Path $output 'test install\DeskBox'
@@ -20,7 +35,7 @@ $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($source).ProductVersion
 $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C6D8C809-F8BD-4D24-AB93-7F3AC1902101}_is1'
 if (Test-Path -LiteralPath $registration) {
     $existing = (Get-ItemProperty -LiteralPath $registration).InstallLocation
-    if (-not $existing -or -not [string]::Equals([IO.Path]::GetFullPath($existing).TrimEnd('\'), $target.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
+    if ($SmokeOnly -or -not $existing -or -not [string]::Equals([IO.Path]::GetFullPath($existing).TrimEnd('\'), $target.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
         throw 'An existing DeskBox installation is registered for this Windows user. Use a disposable test user/VM; the current installation was not changed.'
     }
 }
@@ -33,19 +48,40 @@ function Check([bool]$Value, [string]$Name) {
 function Run-Setup([string]$Name, [bool]$ExpectSuccess = $true) {
     $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/TASKS=', ('/DIR="' + $target + '"'), ('/LOG="' + (Join-Path $output ($Name + '.log')) + '"'))
     $process = Start-Process -FilePath $setup -ArgumentList $arguments -PassThru
-    if (-not $process.WaitForExit(90000)) { $process.Kill(); throw ('Setup timed out: ' + $Name) }
-    if ($ExpectSuccess) { Check ($process.ExitCode -eq 0) ('Setup completed: ' + $Name) }
-    else { Check ($process.ExitCode -ne 0) ('Running application blocks setup: ' + $Name) }
+    try {
+        $handle = $process.Handle
+        if (-not $process.WaitForExit(90000)) { $process.Kill(); throw ('Setup timed out: ' + $Name) }
+        if ($null -eq $process.ExitCode) { throw 'Missing Setup exit code.' }
+        if ($ExpectSuccess) { Check ($process.ExitCode -eq 0) ('Setup completed: ' + $Name) }
+        else { Check ($process.ExitCode -ne 0) ('Running application blocks setup: ' + $Name) }
+    } finally { $process.Dispose() }
 }
 
-Run-Setup 'fresh-install'
-Check ((Get-FileHash -LiteralPath $installed).Hash -eq $expected) 'Installed payload equals the Windows build'
-Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($installed).ProductVersion -eq $version) 'Installed version identity'
-Check (Test-Path -LiteralPath (Join-Path $target 'tools\rollback-install.ps1')) 'Rollback helper is installed'
-Check (Test-Path -LiteralPath (Join-Path $target 'tools\install-document-skills.ps1')) 'Optional document helper is installed'
-Check (-not (Test-Path -LiteralPath (Join-Path $target 'data'))) 'Fresh setup does not ship user data'
-$registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C6D8C809-F8BD-4D24-AB93-7F3AC1902101}_is1'
-Check ((Get-ItemProperty -LiteralPath $registration).DisplayVersion -eq $version) 'Per-user uninstall registration'
+function Install-Candidate {
+    Run-Setup 'fresh-install'
+    Check ((Get-FileHash -LiteralPath $installed).Hash -eq $expected) 'Installed payload equals the Windows build'
+    Check ([Diagnostics.FileVersionInfo]::GetVersionInfo($installed).ProductVersion -eq $version) 'Installed version identity'
+    Check (Test-Path -LiteralPath (Join-Path $target 'tools\rollback-install.ps1')) 'Rollback helper is installed'
+    Check (Test-Path -LiteralPath (Join-Path $target 'tools\install-document-skills.ps1')) 'Optional document helper is installed'
+    Check (-not (Test-Path -LiteralPath (Join-Path $target 'data'))) 'Fresh setup does not ship user data'
+    Check ((Get-ItemProperty -LiteralPath $registration).DisplayVersion -eq $version) 'Per-user uninstall registration'
+}
+
+$uninstaller = Join-Path $target 'unins000.exe'
+function Uninstall-Candidate {
+    $arguments = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG="' + (Join-Path $output 'uninstall.log') + '"'))
+    $uninstall = Start-Process -FilePath $uninstaller -ArgumentList $arguments -PassThru
+    try {
+        $handle = $uninstall.Handle
+        $completed = $uninstall.WaitForExit(60000)
+        if (-not $completed) { $uninstall.Kill() }
+        Check $completed 'Uninstaller completes'
+        Check ($uninstall.ExitCode -eq 0) 'Uninstaller returns success'
+    } finally { $uninstall.Dispose() }
+    Check (-not (Test-Path -LiteralPath $installed)) 'Uninstall removes the program'
+    foreach ($path in $markers.Keys) { Check ((Get-FileHash -LiteralPath $path).Hash -eq $markers[$path]) ('Uninstall preserves ' + [IO.Path]::GetFileName($path)) }
+    Check (-not (Test-Path -LiteralPath $registration)) 'Uninstall removes only its registration'
+}
 
 # Launch the real installed executable with an isolated synthetic profile.
 $profile = Join-Path $output 'isolated-profile'
@@ -55,6 +91,75 @@ $state = @{ Settings = @{ TakeoverIcons=$false; AutoStart=$false; ReferenceUi=$t
 $state | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $profile 'state.json') -Encoding UTF8
 $oldHome = $env:DESKBOX_HOME
 $app = $null
+if ($SmokeOnly) {
+    # Keep the smoke receipt separate from the full release verification report.
+    $markers = @{}
+    $capture = Join-Path $root 'windows-acceptance\capture.ps1'
+    $failure = $null
+    $uninstalled = $false
+    try {
+        Install-Candidate
+        Check (Test-Path -LiteralPath $uninstaller -PathType Leaf) 'Uninstaller is present'
+        $location = (Get-ItemProperty -LiteralPath $registration).InstallLocation
+        Check ($location -and [IO.Path]::GetFullPath($location).TrimEnd('\') -eq $target) 'Registration points to the isolated installation'
+        $marker = Join-Path (New-Item -ItemType Directory -Path (Join-Path $target 'data')).FullName 'preserve.txt'
+        'synthetic user file' | Set-Content -LiteralPath $marker -Encoding ascii
+        $markers[$marker] = (Get-FileHash -LiteralPath $marker).Hash
+        Run-Setup 'same-version-reinstall'
+        Check ((Get-FileHash -LiteralPath $marker).Hash -eq $markers[$marker]) 'Reinstall preserves user data'
+        $env:DESKBOX_HOME = $profile
+        $app = Start-Process -FilePath $installed -WorkingDirectory $target -PassThru -RedirectStandardError (Join-Path $output 'DeskBox.stderr.log')
+        $handle = $app.Handle
+        $appId = $app.Id
+        $window = & $capture -AppId $appId -Mode WaitForWindow -Run $output
+        Check ($window -is [IntPtr] -and $window -ne [IntPtr]::Zero) "Visible DeskBox main window pid=$appId hwnd=$window"
+        $runningPath = $app.MainModule.FileName
+        Check ($runningPath -eq $installed) 'Running path is the installed candidate'
+        Check ((Get-FileHash -LiteralPath $runningPath).Hash -eq $expected) 'Running executable hash matches the build'
+        Start-Sleep -Seconds 2
+        $arguments = '-NoProfile -NonInteractive -File "{0}" {1} PrintWindow' -f $capture, $appId
+        $worker = Start-Process "$PSHOME\powershell.exe" -ArgumentList $arguments -WorkingDirectory $output -NoNewWindow -PassThru
+        try {
+            $handle = $worker.Handle
+            if (-not $worker.WaitForExit(15000)) { $worker.Kill(); throw 'Installed PrintWindow timed out.' }
+            Check ($worker.ExitCode -eq 0 -and (Get-Item -LiteralPath "$output\DeskBox.png").Length -gt 0) 'Captured non-uniform installed main window'
+        } finally { $worker.Dispose() }
+        Check ([CaptureNative]::Close($appId)) 'Installed window accepts a normal close request'
+        Check ($app.WaitForExit(15000) -and $app.ExitCode -eq 0) 'Installed application exits normally'
+    } catch {
+        # Preserve the first error even if the same damaged marker also fails cleanup.
+        $failure = $_
+        "$_ $($_.ScriptStackTrace)" | Set-Content -LiteralPath "$output\failure.log" -Encoding UTF8
+        throw
+    } finally {
+        $env:DESKBOX_HOME = $oldHome
+        try {
+            if ($app) {
+                if (-not $app.HasExited) { $app.Kill(); [void]$app.WaitForExit(5000) }
+                $app.Dispose()
+            }
+        } finally {
+            if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
+                try {
+                    Uninstall-Candidate
+                    $uninstalled = $true
+                } catch {
+                    if (-not $failure) { throw }
+                    Write-Warning "Additional uninstall failure: $_"
+                }
+            }
+        }
+    }
+    Check $uninstalled 'Silent uninstall completed and was verified'
+    Check ((Get-FileHash -LiteralPath $setup).Hash -eq $setupHash) 'Installer unchanged after smoke test'
+    @{ Result='PASS'; Scope='SmokeOnly'; SourceCommit=$env:GITHUB_SHA; Version=$version
+       SetupSHA256=$setupHash; PayloadSHA256=$expected; InstalledPath=$runningPath; ProcessId=$appId
+       WindowHandle=$window.ToInt64(); Checks=$checks.ToArray(); Count=$checks.Count } |
+        ConvertTo-Json | Set-Content -LiteralPath "$output\smoke.json" -Encoding UTF8
+    return
+}
+
+Install-Candidate
 $initialDisplay = $null
 $dpiMatrix = New-Object 'Collections.Generic.List[Object]'
 if (-not ('DeskBoxInstallCapture' -as [type])) {
@@ -246,12 +351,7 @@ if ($env:GITHUB_ACTIONS -eq 'true') { & (Join-Path $root 'tools\prepare-ci-displ
 & (Join-Path $root 'tools\ui-regression.ps1') -ExpectedDpi $ExpectedDpi -SourceExe $installed
 Check ($?) ('Installed-payload 12-page navigation and three-layout matrix at ' + $ExpectedDpi + ' DPI')
 
-$uninstall = Start-Process -FilePath (Join-Path $target 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru
-Check ($uninstall.WaitForExit(60000)) 'Uninstaller completes'
-Check ($uninstall.ExitCode -eq 0) 'Uninstaller returns success'
-Check (-not (Test-Path -LiteralPath $installed)) 'Uninstall removes the program'
-foreach ($path in $markers.Keys) { Check ((Get-FileHash -LiteralPath $path).Hash -eq $markers[$path]) ('Uninstall preserves ' + [IO.Path]::GetFileName($path)) }
-Check (-not (Test-Path -LiteralPath $registration)) 'Uninstall removes only its registration'
+Uninstall-Candidate
 @{ Result='PASS'; Version=$version; SourceSHA256=$expected; Checks=$checks.ToArray(); Count=$checks.Count; NativeChecks=[int]$nativeResult.Groups[1].Value; UIExpectedDpi=$ExpectedDpi; TiaScreenshotCount=$tiaScreenshotCount; Windows=$windows.Caption; WindowsBuild=$windows.BuildNumber; RealVoiceTested=$false } |
     ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $output 'install-report.json') -Encoding UTF8
 Write-Output ('PASS Windows setup / upgrade / rollback / uninstall: ' + $checks.Count + ' checks')

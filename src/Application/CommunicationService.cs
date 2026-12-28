@@ -10,10 +10,44 @@ using DeskBox.Domain;
 using DeskBox.Engineering;
 using DeskBox.Engineering.Tia;
 using DeskBox.Integration;
+using DeskBox.Integration.OpcUa;
 
 namespace DeskBox.AppServices
 {
-    /// <summary>Imports project engineering documents as versioned offline communication records.</summary>
+    // Captured from the current selection, never stored or shared with remote callers.
+    internal sealed class OpcUaSubscriptionConsent
+    {
+        internal readonly ProjectContext Project;
+        internal readonly string RevisionId, PointId, NodeId, Endpoint;
+        private int available;
+
+        internal OpcUaSubscriptionConsent(ProjectContext project, string revisionId, string pointId, string nodeId,
+            string endpoint, bool confirmed)
+        {
+            Project = project;
+            RevisionId = revisionId;
+            PointId = pointId;
+            NodeId = nodeId;
+            Endpoint = endpoint;
+            available = confirmed ? 1 : 0;
+        }
+
+        internal void Consume()
+        {
+            if (Interlocked.Exchange(ref available, 0) != 1)
+                throw new UnauthorizedAccessException("请重新确认本次 OPC UA 只读订阅授权。");
+        }
+    }
+
+    internal sealed class OpcUaUpdate
+    {
+        internal uint SubscriptionId, SequenceNumber;
+        internal DateTime? PublishUtc;
+        internal bool MoreNotifications;
+        internal UnifiedTag[] Samples;
+    }
+
+    /// <summary>Versioned project communication records and explicit one-shot OPC UA diagnostics.</summary>
     public sealed class CommunicationService
     {
         private static readonly string[] Fields = { "PointId", "Protocol", "Device", "UnitId", "Table", "Offset", "Width",
@@ -34,6 +68,64 @@ namespace DeskBox.AppServices
         {
             var id = Scope(project);
             return store.Access(id, token, path => CommunicationStore.Load(path, id));
+        }
+
+        public UnifiedTag ReadOpcUa(ProjectContext project, string revisionId, string pointId, string endpoint,
+            CancellationToken token, IProgress<UaConnectionState> progress = null)
+        {
+            return DiagnoseOpcUa(project, revisionId, pointId, endpoint, token, progress, (client, row) =>
+                UnifiedTagService.FromOpcUa(project.Id, revisionId, row.Key, row.Fields["TagId"], endpoint,
+                    client.Read(row.Fields["NodeId"], token)));
+        }
+
+        public UaReference[] BrowseOpcUa(ProjectContext project, string revisionId, string pointId, string endpoint,
+            CancellationToken token, IProgress<UaConnectionState> progress = null)
+        {
+            return DiagnoseOpcUa(project, revisionId, pointId, endpoint, token, progress,
+                (client, row) => client.Browse(row.Fields["NodeId"], token));
+        }
+
+        internal void SubscribeOpcUa(OpcUaSubscriptionConsent consent, CancellationToken token,
+            Action<OpcUaUpdate> receive, IProgress<UaConnectionState> progress = null)
+        {
+            if (consent == null) throw new UnauthorizedAccessException("缺少 OPC UA 只读订阅授权。");
+            consent.Consume();
+            if (receive == null) throw new ArgumentNullException("receive");
+            token.ThrowIfCancellationRequested();
+            DiagnoseOpcUa(consent.Project, consent.RevisionId, consent.PointId, consent.Endpoint, token, progress, (client, row) =>
+            {
+                client.Subscribe(row.Fields["NodeId"], token, message => receive(new OpcUaUpdate
+                {
+                    SubscriptionId = message.SubscriptionId, SequenceNumber = message.SequenceNumber,
+                    PublishUtc = message.PublishUtc, MoreNotifications = message.MoreNotifications,
+                    Samples = message.Values.Select(sample => UnifiedTagService.FromOpcUa(consent.Project.Id,
+                        consent.RevisionId, row.Key, row.Fields["TagId"], consent.Endpoint, sample)).ToArray()
+                }));
+                return true;
+            }, consent);
+        }
+
+        private T DiagnoseOpcUa<T>(ProjectContext project, string revisionId, string pointId, string endpoint,
+            CancellationToken token, IProgress<UaConnectionState> progress, Func<OpcUaReadClient, EngineeringRecord, T> query,
+            OpcUaSubscriptionConsent consent = null)
+        {
+            // Resolve again from the project store. Neither a preview nor Device can supply a network endpoint.
+            var catalog = Read(project, token);
+            if (catalog.Recovered) throw new InvalidOperationException("请先恢复通信台账。");
+            var revision = catalog.Revisions.SingleOrDefault(item => item.Id == revisionId);
+            var row = revision == null ? null : revision.Document.Records.SingleOrDefault(item => item.Key == pointId);
+            if (row == null || row.Kind != "OPC UA") throw new ArgumentException("请选择当前项目已入册的 OPC UA 点位。");
+            if (consent != null && consent.NodeId != row.Fields["NodeId"])
+                throw new UnauthorizedAccessException("点位地址已变更，请重新确认订阅。");
+            CommunicationAddress.CanonicalNode(row.Fields["NodeId"]);
+            using (var client = new OpcUaReadClient(endpoint, 5000, progress))
+            {
+                client.Connect(token);
+                var result = query(client, row);
+                client.Close(token);
+                token.ThrowIfCancellationRequested();
+                return result;
+            }
         }
 
         public CommunicationPreview Preview(ProjectContext project, string path, string version, CancellationToken token,
@@ -225,16 +317,16 @@ namespace DeskBox.AppServices
             {
                 row.Kind = "OPC UA";
                 RequireEmpty(values, "UnitId", "Table", "Offset", "Width", "ByteOrder");
-                values["NodeId"] = CanonicalNode(values["NodeId"]);
+                values["NodeId"] = CommunicationAddress.CanonicalNode(values["NodeId"]);
             }
             else if (protocol == "MODBUS RTU" || protocol == "MODBUS TCP")
             {
                 row.Kind = protocol == "MODBUS RTU" ? "Modbus RTU" : "Modbus TCP";
                 RequireEmpty(values, "NodeId");
-                uint unit = Number(values["UnitId"], "UnitId", protocol == "MODBUS RTU" ? 247u : 255u);
+                uint unit = CommunicationAddress.Number(values["UnitId"], "UnitId", protocol == "MODBUS RTU" ? 247u : 255u);
                 if (protocol == "MODBUS RTU" && unit == 0) throw new ArgumentException("Modbus RTU 单元号须为 1–247。");
-                uint offset = Number(values["Offset"], "Offset（零基）", 65535);
-                uint width = Number(values["Width"], "Width", 65536);
+                uint offset = CommunicationAddress.Number(values["Offset"], "Offset（零基）", 65535);
+                uint width = CommunicationAddress.Number(values["Width"], "Width", 65536);
                 if (width == 0 || offset + width > 65536) throw new ArgumentException("点位占用范围超出 0–65535。");
                 string table = values["Table"].ToLowerInvariant();
                 if (table != "holding" && table != "input" && table != "coil" && table != "discrete")
@@ -256,57 +348,6 @@ namespace DeskBox.AppServices
             }
             else throw new ArgumentException("Protocol 须为 Modbus RTU、Modbus TCP 或 OPC UA。");
             values["Protocol"] = row.Kind;
-        }
-
-        private static string CanonicalNode(string value)
-        {
-            if (value.Length < 3 || value.Any(char.IsControl)) throw new ArgumentException("NodeId 为空或含控制字符。");
-            string prefix = "ns=0;";
-            if (value.StartsWith("ns=", StringComparison.Ordinal) || value.StartsWith("nsu=", StringComparison.Ordinal))
-            {
-                int end = value.IndexOf(';');
-                if (end < 0) throw new ArgumentException("NodeId 命名空间后需要分号。");
-                if (value.StartsWith("ns=", StringComparison.Ordinal))
-                    prefix = "ns=" + Number(value.Substring(3, end - 3), "NodeId 命名空间", 65535).ToString(CultureInfo.InvariantCulture) + ";";
-                else
-                {
-                    string uri = value.Substring(4, end - 4);
-                    Uri parsed;
-                    if (!Uri.TryCreate(uri, UriKind.Absolute, out parsed) || !parsed.IsWellFormedOriginalString())
-                        throw new ArgumentException("NodeId 的 nsu 必须为绝对 URI。");
-                    prefix = "nsu=" + uri + ";";
-                }
-                value = value.Substring(end + 1);
-            }
-            if (value.Length < 3 || value[1] != '=') throw new ArgumentException("NodeId 必须有 i=、s=、g= 或 b= 标识。");
-            string identifier = value.Substring(2);
-            switch (value[0])
-            {
-                case 'i': identifier = Number(identifier, "NodeId 数值", uint.MaxValue).ToString(CultureInfo.InvariantCulture); break;
-                case 's': break;
-                case 'g':
-                    Guid guid;
-                    if (!Guid.TryParseExact(identifier, "D", out guid)) throw new ArgumentException("NodeId GUID 格式无效。");
-                    identifier = guid.ToString("D"); break;
-                case 'b':
-                    try
-                    {
-                        if (identifier.Any(char.IsWhiteSpace)) throw new FormatException();
-                        identifier = Convert.ToBase64String(Convert.FromBase64String(identifier));
-                    }
-                    catch (FormatException) { throw new ArgumentException("NodeId Base64 格式无效。"); }
-                    break;
-                default: throw new ArgumentException("不支持此 NodeId 标识。");
-            }
-            return prefix + value.Substring(0, 2) + identifier;
-        }
-
-        private static uint Number(string value, string name, uint max)
-        {
-            uint number;
-            if (value.Any(c => c < '0' || c > '9') || !uint.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out number) || number > max)
-                throw new ArgumentException(name + " 应为 0–" + max.ToString(CultureInfo.InvariantCulture) + " 的十进制整数。");
-            return number;
         }
 
         private static void RequireEmpty(Dictionary<string, string> values, params string[] fields)

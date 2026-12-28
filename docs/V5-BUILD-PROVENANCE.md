@@ -438,3 +438,14 @@ Windows 运行 `48784462134` 使用源码 `1eee70bccb2a44be93883c0caa68239df7352
 | `public/hologram.bundle.js` | 本机计算，579280 字节 | `974e5dbb0715bab809c73688ea33288a5cd98d18f05a4e8e29c570b03d844b7e` |
 | `DeskBox.exe` | Windows 构建日志 | `38befcfe51444e46bd79ee0b764487fa5596703e7e9162a8a0b63c09ce5fdfe4` |
 | [`windows-acceptance-logs`](https://github.com/zong-technology/DeskBox/actions/runs/52076098687/artifacts/17962304393) | GitHub 上传记录，未下载复算 | `1ba9d704147faf3eb83c2595bca9565ac52d12ee5b3c2090c8fc64192394c0d0` |
+
+## P0 安装候选与便携包
+
+据交接资料，候选 B 修复版 `698267c` 的[Windows 运行 52080358993](https://github.com/zong-technology/DeskBox/actions/runs/52080358993)已通过 13 组。以下文件来自后续 `875dd28` → `affa875` → `6d34707` 的本地交付。Linux Roslyn 交叉编译，包内清单记录 `6d34707178c03a6413684a35add5ce405227f436`。版本字段和文件名与旧包相同，按 SHA-256 区分。后续状态文档提交未重建该包。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `DeskBox-5.0.0-recovery.r3.1-Portable.zip` | `ac49c614ea3ba3ab228ed36ece3204628959e58d1fd1d18fb55c56617f3c0612` |
+| ZIP 内 `DeskBox/DeskBox.exe` | `20f457cb92bb75f9d825f59f3468d858a2c456aa5a2f75d1c99f04c201e30b97` |
+
+`DeskBox-Setup.exe` 尚未生成，无安装器哈希或本轮 Windows 运行编号。详见[项目状态](PROJECT_STATE.md)。

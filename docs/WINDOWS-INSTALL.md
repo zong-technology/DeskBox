@@ -6,12 +6,12 @@
 - Microsoft .NET Framework 4.8 或更高版本。
 - 测试包为未签名候选版本，Windows 可能提示发布者无法验证。
 
-具体版本和源码提交以包内 `BUILD-MANIFEST.json` 为准。安装测试报告和 SHA-256 清单随候选包提供。
+下载后先核对配套的 SHA-256 清单。便携包内的 `BUILD-MANIFEST.json` 记录版本、构建者提供的源码提交和程序哈希。若 `NativeAndInstallerVerified=false`，该包尚未通过完整 Windows 验收。安装冒烟的单独回执为 `smoke.json`，完整验收的安装报告另行提供。
 
 ## 安装或升级
 
 1. 通过系统托盘退出正在运行的 DeskBox。安装器检测到应用运行时会阻止替换。
-2. 运行 `DeskBox-<版本>-Setup.exe`。首次安装默认使用当前 Windows 用户的 `%LOCALAPPDATA%\Programs\DeskBox`。已有 `D:\DeskBox\DeskBox.exe` 时优先使用该目录；已由此安装器登记的安装会沿用原目录。
+2. 运行 `DeskBox-<版本>-Setup.exe` 或 CI 候选包中的 `DeskBox-Setup.exe`。首次安装默认使用当前 Windows 用户的 `%LOCALAPPDATA%\Programs\DeskBox`。已有 `D:\DeskBox\DeskBox.exe` 时优先使用该目录。已由此安装器登记的安装会沿用原目录。
 3. 安装器在替换不同版本前备份旧程序。相同程序哈希的重复安装保留已有回退副本。
 4. 从开始菜单启动 DeskBox。卸载和程序回退不会删除用户数据。
 

@@ -26,7 +26,8 @@ R3.1 后续 Alpha 记录当前工程增量。此前基线与 alpha.1 至 alpha.6
 | CSV/XLSX、备份与恢复 | VERIFIED | 业务套件验证真实台账导出、禁止覆盖、损坏回退、并发令牌与应用备份。 |
 | 校准到期通知 | VERIFIED | alpha.5.1 通过 30 天边界、到期与逾期、按项目隔离、重启去重及重新校准清理的业务验收。 |
 | 资产与现场事件或验证记录直接关联 | VERIFIED | alpha.5.2 通过同项目关联、版本追溯、并发去重、撤回与异常恢复检查。Windows 验证实际关联和双向查询入口。 |
-| Modbus RTU/TCP、OPC UA 离线资料台账 | VERIFIED | alpha.5.3 原生 Windows 验证预览、错误拦截、版本、确定性差异、Tag 引用及恢复。在线诊断和其他协议的工程资料留待后续。 [通信资料验收](V5-ALPHA5-COMMUNICATION.md#验收) |
+| Modbus RTU/TCP、OPC UA 离线资料台账 | VERIFIED | alpha.5.3 原生 Windows 验证预览、错误拦截、版本、确定性差异、Tag 引用及恢复。[通信资料验收](V5-ALPHA5-COMMUNICATION.md#验收) |
+| OPC UA 单次只读诊断 | PARTIAL | 已接入匿名 None、Read、单层 Browse 和单点短订阅，已测 TCP 回环。签名、加密、信任链、持续订阅及授权实机仍待开发或验证。[使用条件](OPC-UA-READ.md) |
 | PI 历史数据预览和质量报告 | VERIFIED | alpha.5.4 原生 Windows 与 Mono 验证分隔文本、DAT、时区和列映射、数据质量、趋势、行级出处及 JSON 导出。 [专项验收](V5-ALPHA5-HISTORIAN.md#验收) |
 | UFL 配置 | PARTIAL | alpha.5.4 已实现静态字段及消息检查、有行号的诊断和报告。厂商环境中的脚本语义和实际归档等待独立验收。 [支持范围](V5-ALPHA5-HISTORIAN.md#ufl-静态检查) |
 | 项目工程知识正文检索 | VERIFIED | alpha.5.5 Windows 原生候选运行 `46472474963`：本地检索服务 10/10、UTF-8 BOM 管道夹具通过、96/120/144 DPI 下工程上下文 UI 各 152 项通过。支持当前项目内本地多词检索、词项相关度排序、PDF 页/Word 段落及表格/Excel 行/文本行定位、摘录和 SHA-256。每批最多扫描 100 份支持文档；这是确定性词项搜索，不是语义问答。持久全文索引和 OCR 仍未实现。大目录续查由 alpha.5.6 增量跟踪。 [操作、边界及验收](V5-ALPHA5-KNOWLEDGE.md#alpha55-windows-验收) |

@@ -8,19 +8,25 @@
 
 ## Windows 下载与开发状态
 
-**2026-12-27 · P0-D2 候选 B**（`agent/codex/p0-d2-candidate-b`，受测源码 `0ed700f`）。[全息 Web 预览](docs/SILVERWING-WEB-PREVIEW.md#验证)在 Linux 构建通过。[Windows 运行 52076098687](https://github.com/zong-technology/DeskBox/actions/runs/52076098687) 结论为 `failure`，主程序构建成功，13 组回归中 12 组通过，备份恢复组失败。[失败位置与复验步骤](windows-acceptance/ACCEPTANCE-STEPS.md)
+通信资料页的[匿名只读短订阅](docs/OPC-UA-READ.md)属于 `c15c546` 之后的本地源码增量。下方便携包不含此功能。仅在授权隔离环境手工诊断，未验证实机。
+
+**2026-12-28 · DeskBox 便携 ZIP 已产出，`DeskBox-Setup.exe` 待 Windows CI。** 锁定 `875dd28`（OPC UA 只读），打包代码 `affa875`，交接头 `6d34707` 仅含独立 workflow。Linux 指定范围 677 项通过。安装器流程用模拟接口验证，本轮未触发 CI，Windows 原生启动、实装、签名与实机 DPI 均为 BLOCKED。[证据和待推队列](docs/PROJECT_STATE.md) · [便携包校验](docs/V5-BUILD-PROVENANCE.md#p0-安装候选与便携包)
+
+本地交付的 `DeskBox-5.0.0-recovery.r3.1-Portable.zip` 沿用旧版文件名。核对 SHA-256 后，使用隔离 Windows 测试账户，先将 `DESKBOX_HOME` 指向新的可写测试目录。包内无安装器。
+
+据交接记录，候选 B 在 `0ed700f` 通过 12/13 组，修复后 `698267c` 通过 13/13 组（[Windows 运行 52080358993](https://github.com/zong-technology/DeskBox/actions/runs/52080358993)）。两次结果都早于本轮增量。[失败与复验记录](windows-acceptance/ACCEPTANCE-STEPS.md) · [全息 Web 预览](docs/SILVERWING-WEB-PREVIEW.md#验证)
 
 V5 Alpha 已在「现场工程 → 现场事件」增加照片和视频入口。可从当前项目多选或拖入原件，核对后随事件保存。手机与电脑各自保留本机影像，文字按原设置同步。[影像操作和移交](docs/V5-INCIDENT-MEDIA.md) · [当前受测版本](docs/PROJECT_STATE.md) · [双模式设计与分阶段路线](docs/UI-DESIGN-V5/IMPLEMENTATION-ROADMAP.md)
 
-下表保留历史版本与分支。候选 B 尚未发布，旧包的验收结果仅适用于各自的源码。
+下表保留历史版本与分支。已过标注保留期的链接仅供追溯。候选 B 尚未发布，旧包的验收结果仅适用于各自的源码。
 
 | 版本或分支 | 用途 |
 | --- | --- |
-| [Alpha 现场影像安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17186028322) | Windows 未签名测试包，源码 `984ee2c7`，版本字段沿用 R3.1。登录 GitHub 下载，归档保留到 2026-12-25 01:54 UTC。[操作与原生截图](docs/RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [校验](docs/V5-BUILD-PROVENANCE.md#alpha-现场事件窗口复测构建) |
+| [Alpha 现场影像安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/50203675737/artifacts/17186028322) | Windows 未签名测试包，源码 `984ee2c7`，版本字段沿用 R3.1。归档保留期至 2026-12-25 01:54 UTC。[操作与原生截图](docs/RECOVERY-ACCEPTANCE.md#alpha-现场事件窗口复测) · [校验](docs/V5-BUILD-PROVENANCE.md#alpha-现场事件窗口复测构建) |
 | [Recovery R3.1 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/48684228003/artifacts/16474566014) | 恢复阶段的 Windows 基线。十二页共用自适应导航，驾驶舱、项目目录、AI、搜索与验证台账按当前任务分配空间。归档保留到 2026-12-18 00:59 UTC。 [改版对照](docs/recovery-evidence/r31-layout-comparison.jpg) · [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r31) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r31-候选-sha-256) |
-| [Recovery R1.6 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47502093260/artifacts/15925187958) | 上一个 Windows 候选。PLC Studio 支持从诊断定位离线 SCL 原文。登录 GitHub 可下载完整归档，保留到 2026-12-12 09:10 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r16) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r16-候选-sha-256) |
-| [Recovery R1.5 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) | 智能桌面与便携启动的上一版候选。登录 GitHub 下载 ZIP，其中含安装器、便携 ZIP、哈希与启动回执。归档保留到 2026-12-11 08:23 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r15) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r15-候选-sha-256) |
-| [Recovery R1.4 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) | R1.4 对照候选。GitHub 登录后下载 ZIP，内含安装器、便携版、安装报告和 SHA-256 清单。 [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256) |
+| [Recovery R1.6 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47502093260/artifacts/15925187958) | 历史 Windows 候选。PLC Studio 支持从诊断定位离线 SCL 原文。归档保留期至 2026-12-12 09:10 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r16) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r16-候选-sha-256) |
+| [Recovery R1.5 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47295972360/artifacts/15823011464) | 智能桌面与便携启动的历史候选。当时的 ZIP 含安装器、便携 ZIP、哈希与启动回执。归档保留到 2026-12-11 08:23 UTC。 [实测](docs/RECOVERY-ACCEPTANCE.md#recovery-r15) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r15-候选-sha-256) |
+| [Recovery R1.4 安装器与便携版](https://github.com/zong-technology/DeskBox/actions/runs/47250980540/artifacts/15801946128) | R1.4 对照候选。历史 ZIP 内含安装器、便携版、安装报告和 SHA-256 清单。 [验收](docs/RECOVERY-ACCEPTANCE.md#recovery-r1) · [校验](docs/V5-BUILD-PROVENANCE.md#recovery-r14-候选-sha-256) |
 | [Recovery R0.2 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47127016557/artifacts/15734880760) | R1 以前的已验收对照，可用于回退。 |
 | [V5 alpha.6.4 Windows 候选](https://github.com/zong-technology/DeskBox/actions/runs/47004815346/artifacts/15671716541) | 原 V5 开发分支的已验收基准。用于对照和必要时回退。 |
 | [Windows 历史安装包](https://github.com/zong-technology/DeskBox/releases/tag/v4.3.0-alpha.3) | V4.3 alpha.3 公开预发行，含安装报告与 TIA 截图。 |
@@ -188,4 +194,4 @@ deskbox/
 - 备份恢复：设置中心可备份、验证并安排下次启动恢复；恢复前自动创建安全快照。
 - 安装安全：升级绝不复制开发目录的 `dist\data`，保留用户数据与上一版 EXE。
 
-当前完整审查、测试与已知限制见 `docs/AUDIT-REPORT.md` 和 `docs/DELIVERY-REPORT.md`。
+v3 当时的审查、测试与已知限制见 `docs/AUDIT-REPORT.md` 和 `docs/DELIVERY-REPORT.md`。

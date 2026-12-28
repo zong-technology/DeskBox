@@ -61,9 +61,19 @@ New-Item -ItemType Directory -Path (Join-Path $PSScriptRoot 'dist/installer') | 
 'fixture installer, not executable' | Set-Content -LiteralPath (Join-Path $PSScriptRoot ('dist/installer/DeskBox-'+$release+'-Setup.exe'))
 $global:LASTEXITCODE=0
 '@ | Set-Content -LiteralPath (Join-Path $packageRoot 'iscc-fixture.ps1')
-    & (Join-Path $packageRoot 'tools/package-windows.ps1') -Iscc (Join-Path $packageRoot 'iscc-fixture.ps1')
+    $packager = Join-Path $packageRoot 'tools/package-windows.ps1'
+    $compiler = Join-Path $packageRoot 'iscc-fixture.ps1'
+    & $packager -Iscc $compiler -StageCandidate
     $options = Get-Content -LiteralPath (Join-Path $packageRoot 'arguments.json') -Raw | ConvertFrom-Json
     if ($options -notcontains '/DFileVersion=99.3.7.4' -or $options -notcontains '/DReleaseVersion=99.3.7-fixture') { throw 'Installer versions did not follow the compiled fixture metadata.' }
-    if (-not (Test-Path -LiteralPath (Join-Path $packageRoot 'dist/installer/DeskBox-99.3.7-fixture-Setup.exe'))) { throw 'Versioned package was not produced.' }
+    $versioned = Join-Path $packageRoot 'dist/installer/DeskBox-99.3.7-fixture-Setup.exe'
+    $hash = (Get-FileHash -LiteralPath $versioned -Algorithm SHA256).Hash.ToLowerInvariant()
+    $candidate = Join-Path $packageRoot 'dist/setup-candidate'
+    if ((Get-FileHash -LiteralPath (Join-Path $candidate 'DeskBox-Setup.exe')).Hash -ne $hash -or
+        (Get-Content -Raw -LiteralPath (Join-Path $candidate 'SHA256SUMS.txt')).Trim() -cne ($hash + '  DeskBox-Setup.exe')) {
+        throw 'Candidate setup or relative checksum differs from the versioned installer.'
+    }
+    Expect-Blocked { & $packager -Iscc $compiler -StageCandidate }
+    Write-Output 'PASS candidate name, byte identity, relative SHA256SUMS and stale installer rejection (ISCC fixture).'
     Write-Output 'PASS local release checks: PowerShell parsing, draft-only upload, checksum tamper rejection, dirty-source rejection, upload failure retains files, installer version follows PE metadata; fake gh/ISCC, no network.'
 } finally { Remove-Item -LiteralPath $fixture -Recurse -Force }

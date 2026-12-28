@@ -67,7 +67,7 @@ namespace DeskBox.UI
             project = scope;
             active = current;
             Name = "engineering-data-dialog";
-            Text = (category == "通信资料" ? "离线通信资料" : category == "PI/UFL" ? "PI/UFL 离线分析" :
+            Text = (category == "通信资料" ? "通信资料及 OPC UA 只读诊断" : category == "PI/UFL" ? "PI/UFL 离线分析" :
                 category == null ? "统一工程 Tag" : category + " · 只读资料") + " · " + scope.Name;
             StartPosition = FormStartPosition.CenterParent;
             AutoScaleMode = AutoScaleMode.Font;
@@ -192,6 +192,7 @@ namespace DeskBox.UI
             if (!project.SameScope(active())) return;
             var operation = new CancellationTokenSource();
             work = operation;
+            UpdateOpcUaActions();
             status.Text = activity + "…";
             stop.Enabled = true;
             try
@@ -212,8 +213,13 @@ namespace DeskBox.UI
             catch (Exception error) { if (!IsDisposed) status.Text = "操作失败 · " + error.Message; }
             finally
             {
+                if (ReferenceEquals(opcWork, operation))
+                {
+                    opcWork = null;
+                    if (!IsDisposed && work == operation && showingOpcResult) ResetOpcUa();
+                }
                 if (ReferenceEquals(work, operation)) work = null;
-                if (!IsDisposed) stop.Enabled = work != null;
+                if (!IsDisposed) { stop.Enabled = work != null; UpdateOpcUaActions(); }
                 operation.Dispose();
             }
         }

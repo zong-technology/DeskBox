@@ -86,8 +86,8 @@ begin
   Result := RegQueryDWordValue(HKLM32, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', FrameworkRelease)
     and (FrameworkRelease >= 528040);
   if not Result then
-    MsgBox('需要 Microsoft .NET Framework 4.8 或更新版本。请安装后重新运行本安装包。' + #13#10 +
-      '官方下载：https://dotnet.microsoft.com/download/dotnet-framework/net48', mbError, MB_OK);
+    SuppressibleMsgBox('需要 Microsoft .NET Framework 4.8 或更新版本。请安装后重新运行本安装包。' + #13#10 +
+      '官方下载：https://dotnet.microsoft.com/download/dotnet-framework/net48', mbError, MB_OK, IDOK);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;

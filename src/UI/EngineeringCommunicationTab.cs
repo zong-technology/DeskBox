@@ -3,9 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Windows.Forms;
 using DeskBox.AppServices;
 using DeskBox.Domain;
+using DeskBox.Engineering;
+using DeskBox.Integration.OpcUa;
 
 namespace DeskBox.UI
 {
@@ -25,6 +28,12 @@ namespace DeskBox.UI
         private readonly ListView communicationRows = Grid("通信点位", "点位", "协议", "设备", "离线地址／NodeId", "来源位置");
         private readonly TextBox communicationDetails = Detail("通信资料详情与诊断");
         private readonly List<CommunicationRevision> communicationRevisions = new List<CommunicationRevision>();
+        private readonly TextBox opcEndpoint = Input("OPC UA 端点，例如 opc.tcp://主机:4840/路径", 236);
+        private readonly CheckBox opcConsent = new CheckBox { Name = "opcua-consent", AutoSize = true,
+            Text = "已获授权，允许匿名明文只读", Margin = new Padding(6, 7, 2, 0) };
+        private Button opcRead, opcBrowse, opcSubscribe;
+        private CancellationTokenSource opcWork;
+        private bool showingOpcResult;
         private TabPage communicationTab;
         private Button communicationCommit, communicationRestore;
         private CommunicationPreview communicationPreview;
@@ -76,17 +85,153 @@ namespace DeskBox.UI
             ActionButton(actions, "导出点位…", ExportCommunication);
             ActionButton(actions, "导出差异…", ExportCommunicationDiff);
 
+            var online = Bar();
+            opcEndpoint.Name = "opcua-endpoint";
+            online.Controls.AddRange(new Control[] { Caption("OPC UA 端点"), opcEndpoint, opcConsent });
+            opcRead = ActionButton(online, "读取选中值", () => QueryOpcUa(opcRead));
+            opcRead.Name = "opcua-read";
+            opcBrowse = ActionButton(online, "浏览下一级", () => QueryOpcUa(opcBrowse));
+            opcBrowse.Name = "opcua-browse";
+            opcSubscribe = ActionButton(online, "订阅 " + OpcUaReadClient.PublishLimit + " 帧", () => QueryOpcUa(opcSubscribe));
+            opcSubscribe.Name = "opcua-subscribe";
+            opcSubscribe.AccessibleDescription = "只订阅选中值，帧数含保活，可取消，结束后自动断开";
+            online.Controls.Add(Caption("无签名或加密，禁止写入"));
+            tabs.Deselected += delegate(object sender, TabControlEventArgs e)
+            {
+                if (e.TabPage == tab) ResetOpcUa();
+            };
+            opcEndpoint.TextChanged += delegate
+            {
+                bool hadResult = showingOpcResult;
+                ResetOpcUa();
+                if (hadResult) ShowCommunicationRecord();
+            };
+            opcConsent.CheckedChanged += delegate { UpdateOpcUaActions(); };
+
             communicationPath.TextChanged += delegate { ClearCommunicationPreview(); };
             communicationVersion.TextChanged += delegate { ClearCommunicationPreview(); };
             communicationSheet.TextChanged += delegate { ClearCommunicationPreview(); };
             communicationEncoding.SelectedIndexChanged += delegate { ClearCommunicationPreview(); };
             communicationCurrent.SelectedIndexChanged += delegate { if (!updatingVersions) ShowCurrentCommunication(); };
             communicationFilter.TextChanged += delegate { RenderCommunicationRows(); };
-            communicationRows.SelectedIndexChanged += delegate { ShowCommunicationRecord(); };
+            communicationRows.SelectedIndexChanged += delegate { ResetOpcUa(); ShowCommunicationRecord(); };
             communicationRows.DoubleClick += delegate { LocateCommunication(); };
-            Fill(tab, communicationRows, communicationDetails, actions, versions, source);
+            Fill(tab, communicationRows, communicationDetails, online, actions, versions, source);
             ShowCurrentCommunication();
             return tab;
+        }
+
+        private void ResetOpcUa()
+        {
+            if (opcWork != null) opcWork.Cancel();
+            if (showingOpcResult) { communicationDetails.Clear(); showingOpcResult = false; }
+            opcConsent.Checked = false;
+            UpdateOpcUaActions();
+        }
+
+        private void UpdateOpcUaActions()
+        {
+            if (opcRead == null) return;
+            var row = SelectedCommunication;
+            opcEndpoint.Enabled = work == null;
+            opcConsent.Enabled = work == null && !communicationRecovered && communicationPreview == null &&
+                communicationDiff == null && CurrentCommunication != null && row != null && row.Kind == "OPC UA" &&
+                opcEndpoint.Text.Trim().Length > 0;
+            opcRead.Enabled = opcBrowse.Enabled = opcSubscribe.Enabled = opcConsent.Enabled && opcConsent.Checked;
+        }
+
+        private void QueryOpcUa(Button action)
+        {
+            if (!action.Enabled || work != null || !opcConsent.Checked) return;
+            var row = SelectedCommunication;
+            var revision = CurrentCommunication;
+            string endpoint = opcEndpoint.Text.Trim();
+            bool read = action == opcRead;
+            var consent = action == opcSubscribe ? new OpcUaSubscriptionConsent(project, revision.Id, row.Key,
+                row.Fields["NodeId"], endpoint, opcConsent.Checked) : null;
+            ResetOpcUa();
+            ShowCommunicationRecord();
+            CancellationTokenSource operation = null;
+            Func<bool> sameTarget = () => CurrentCommunication == revision && SelectedCommunication == row &&
+                endpoint == opcEndpoint.Text.Trim() && tabs.SelectedTab == communicationTab;
+            Func<bool> pending = () => !IsDisposed && operation != null && operation == work &&
+                !operation.IsCancellationRequested && project.SameScope(active()) && sameTarget();
+            Action<string> display = text =>
+            {
+                showingOpcResult = true;
+                communicationDetails.Text = text + "\r\n" + row.Key + " · " + row.Fields["NodeId"] + "\r\n" + endpoint;
+            };
+            var progress = new Progress<UaConnectionState>(state =>
+            {
+                if (!pending()) return;
+                if (state == UaConnectionState.ChannelOpen) status.Text = "OPC UA 通道已打开，正在创建会话…";
+                if (state == UaConnectionState.SessionCreated) status.Text = "正在激活匿名会话…";
+                if (state == UaConnectionState.Active) status.Text = consent != null ? "正在订阅选中值（帧数含保活）…" :
+                    action == opcBrowse ? "已连接，正在浏览…" : "已连接，正在读取…";
+                if (state == UaConnectionState.Closing) status.Text = "正在关闭 OPC UA 会话…";
+            });
+            IProgress<string> updates = new Progress<string>(text =>
+            {
+                if (!pending()) return;
+                display(text);
+                status.Text = "OPC UA 订阅中，可取消。";
+            });
+            Run("连接 OPC UA（匿名明文）", token =>
+            {
+                if (consent != null) return SubscribeOpcUa(consent, token, progress, updates);
+                if (read) return FormatSample(communication.ReadOpcUa(project, revision.Id, row.Key, endpoint, token, progress));
+                var refs = communication.BrowseOpcUa(project, revision.Id, row.Key, endpoint, token, progress);
+                return "下一级共 " + refs.Length + " 项" + (refs.Length > 500 ? "，仅展示前 500 项" : "") +
+                    "\r\n" + string.Join("\r\n", refs.Take(500).Select(r => DisplayValue(r.BrowseName) + " · " + DisplayValue(r.NodeId)));
+            }, text =>
+            {
+                if (!sameTarget()) { status.Text = "已断开。点位、版本或端点已变更，结果已丢弃。"; return; }
+                display(text);
+                status.Text = "OPC UA 单次诊断完成，已断开。结果仅在本次查看时显示。";
+            });
+            opcWork = operation = work;
+        }
+
+        private string SubscribeOpcUa(OpcUaSubscriptionConsent consent, CancellationToken token,
+            IProgress<UaConnectionState> progress, IProgress<string> updates)
+        {
+            var frames = new List<string>();
+            string summary = null;
+            int samples = 0;
+            communication.SubscribeOpcUa(consent, token, update =>
+            {
+                samples += update.Samples.Length;
+                string frame = update.Samples.Length == 0 ? "保活 · 下一序列号 " + update.SequenceNumber :
+                    "序列号 " + update.SequenceNumber + " · " + update.Samples.Length + " 项（新到旧）";
+                frame += " · 发布 " + DisplayValue(update.PublishUtc);
+                foreach (var sample in update.Samples.Reverse()) frame += "\r\n" + FormatSample(sample, 128);
+                frames.Insert(0, frame);
+                summary = "订阅 " + update.SubscriptionId + " · " + frames.Count + "/" + OpcUaReadClient.PublishLimit +
+                    " 帧（含保活） · " + samples + " 项通知" + (update.MoreNotifications ? " · 服务端仍有待发通知" : "") +
+                    "\r\n" + string.Join("\r\n", frames);
+                updates.Report(summary);
+            }, progress);
+            return summary;
+        }
+
+        private static string FormatSample(UnifiedTag tag, int limit = int.MaxValue)
+        {
+            string value = DisplayValue(tag.Value);
+            if (value.Length > limit) value = value.Substring(0, limit) + "…";
+            return UaStatus.Describe(tag.StatusCode) + " · " + tag.Type + " · 值 " + value +
+                "\r\n源时间 " + DisplayValue(tag.SourceUtc) +
+                "\r\n服务器时间 " + DisplayValue(tag.ServerUtc) + "\r\n本地接收 " + DisplayValue(tag.TimestampUtc);
+        }
+
+        private static string DisplayValue(object value)
+        {
+            if (value == null) return "（无）";
+            if (value is DateTime) return ((DateTime)value).ToString("O", CultureInfo.InvariantCulture);
+            var array = value as object[];
+            if (array != null) return "[" + string.Join(", ", array.Take(32).Select(DisplayValue)) + (array.Length > 32 ? ", …]" : "]");
+            string text = value is byte[] ? Convert.ToBase64String((byte[])value) : Convert.ToString(value, CultureInfo.InvariantCulture);
+            if (text.Length > 1024) text = text.Substring(0, 1024) + "…";
+            return new string(text.Select(c => char.IsControl(c) ? ' ' : c).ToArray());
         }
 
         private void LoadCommunication(string selected = null)
@@ -184,6 +329,7 @@ namespace DeskBox.UI
 
         private void RenderCommunicationRows()
         {
+            ResetOpcUa();
             string query = communicationFilter.Text.Trim();
             var headers = communicationDiff == null ? new[] { "点位", "协议", "设备", "离线地址／NodeId", "来源位置" } :
                 new[] { "点位", "变更状态", "变更字段", "旧值 → 新值", "来源位置" };
